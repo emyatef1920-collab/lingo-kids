@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "stories": [
+    {
+      "id": "original-kite-library",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "المظلة التي زرعت ظلًا",
+      "languageId": "ar",
+      "audience": "children",
+      "ageRange": "6-9 سنوات",
+      "author": "نص أصلي مولّد لمنصة نبض",
+      "summary": "تكتشف سلمى أن المساعدة الصغيرة قد تمنح الحي مكانًا أجمل.",
+      "license_proof": "original_platform_content",
+      "source_name": "محتوى أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-12-24",
+      "is_published": true,
+      "chapters": [
+        {
+          "title": "يوم مشمس",
+          "text": "خرجت سلمى إلى الساحة تحمل مظلة صفراء، مع أن السماء كانت صافية. لم تكن تريد المطر؛ أرادت أن تحمي شتلة صغيرة من شمس الظهيرة."
+        },
+        {
+          "title": "ظل للجميع",
+          "text": "رأى الجيران فكرتها، فأحضر كل واحد منهم شتلة. زرعوها معًا، وصارت المظلة علامة على حديقتهم الجديدة."
+        }
+      ]
+    },
+    {
+      "id": "original-paper-boat",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "القارب الورقي",
+      "languageId": "ar",
+      "audience": "children",
+      "ageRange": "8-12 سنة",
+      "author": "نص أصلي مولّد لمنصة نبض",
+      "summary": "يتعلم رامي وأخته أن التعاون يصلح ما لا يستطيع أحدهما إصلاحه وحده.",
+      "license_proof": "original_platform_content",
+      "source_name": "محتوى أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-12-24",
+      "is_published": true,
+      "chapters": [
+        {
+          "title": "سباق في الجدول",
+          "text": "صنع رامي قاربًا من ورقة زرقاء، وصنعت أخته هدى قاربًا أحمر. وضعاهما في جدول الحديقة وانتظرا نسمة تحركهما."
+        },
+        {
+          "title": "خطة جديدة",
+          "text": "علق القاربان عند ورقة كبيرة. أزاحها رامي، وثبتت هدى ضفة صغيرة من الحصى. انطلق القاربان جنبًا إلى جنب، وصفق الاثنان لخطتهما المشتركة."
+        }
+      ]
+    },
+    {
+      "id": "original-rooftop-star",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "نجمة فوق السطح",
+      "languageId": "ar",
+      "audience": "children",
+      "ageRange": "8-12 سنة",
+      "author": "نص أصلي مولّد لمنصة نبض",
+      "summary": "تبحث ليان عن نجمة بعيدة وتجد صديقة جديدة تشاركها الفضول.",
+      "license_proof": "original_platform_content",
+      "source_name": "محتوى أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-12-24",
+      "is_published": true,
+      "chapters": [
+        {
+          "title": "منظار صغير",
+          "text": "صعدت ليان إلى السطح ومعها منظار صنعته من أنبوب كرتوني. رأت نقطة لامعة قرب القمر، لكنها لم تعرف اسمها."
+        },
+        {
+          "title": "سؤال وجواب",
+          "text": "سمعت جارتها مريم السؤال، فأحضرت كتابًا عن النجوم. بحثتا معًا حتى وجدتا الإجابة، ثم كتبت ليان سؤالًا جديدًا لليلة التالية."
+        }
+      ]
+    }
+  ]
+}

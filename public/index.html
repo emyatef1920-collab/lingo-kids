@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nabd - منصة التعلم الذكي</title>
+  <meta name="description" content="منصة نبض للتعلم الإلكتروني والدورات والمسارات المهنية">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="#" aria-label="نبض">
+        <span class="brand-mark">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 11v18L20 36 7 29V11Z"/><path d="M20 10v20M13 14l7-4 7 4v12l-7 4-7-4Z"/></svg>
+        </span>
+        <span>نبض<span class="brand-dot">.</span></span>
+      </a>
+      <span class="auth-icon"><i data-lucide="graduation-cap"></i></span>
+      <h1 id="authTitle">تعلّم لغة جديدة، وافتح عالماً جديداً</h1>
+      <p>اختاري طريقة الدخول لمتابعة دوراتك وقصصك التعليمية.</p>
+      <button class="google-btn" id="googleSignInBtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.63 5.91c4.45-4.11 7.14-10.16 7.14-17.56Z"/><path fill="#FBBC05" d="M10.53 28.59A14.38 14.38 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.92 23.92 0 0 0 0 24c0 3.88.93 7.55 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.63-5.91c-2.12 1.42-4.84 2.27-8.27 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg> المتابعة باستخدام Google</button>
+      <div class="auth-divider"><span>أو اختاري طريقة أخرى</span></div>
+      <div class="auth-method-tabs" role="tablist" aria-label="طرق الدخول">
+        <button class="auth-method-tab active" id="emailMethodBtn" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="emailAuthPanel">البريد الإلكتروني</button>
+        <button class="auth-method-tab" id="phoneMethodBtn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="phoneAuthPanel">رقم الهاتف</button>
+      </div>
+      <section class="auth-method-panel" id="emailAuthPanel" role="tabpanel" aria-labelledby="emailMethodBtn">
+        <form class="auth-form" id="emailAuthForm">
+          <label for="authEmail">البريد الإلكتروني</label>
+          <input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="name@example.com">
+          <label for="authPassword">كلمة المرور</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="6 أحرف على الأقل">
+          <button class="auth-submit" id="emailSubmitBtn" type="submit">تسجيل الدخول بالبريد</button>
+        </form>
+        <button class="auth-mode-toggle" id="emailModeToggle" type="button">ليس لديك حساب؟ أنشئ حسابًا</button>
+      </section>
+      <section class="auth-method-panel" id="phoneAuthPanel" role="tabpanel" aria-labelledby="phoneMethodBtn" hidden>
+        <form class="auth-form" id="phoneAuthForm">
+          <label for="authPhone">رقم الهاتف بصيغة دولية</label>
+          <input id="authPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+9665XXXXXXXX">
+          <div class="recaptcha-container" id="phoneRecaptcha"></div>
+          <button class="auth-submit" id="sendPhoneCodeBtn" type="submit">إرسال رمز التحقق</button>
+        </form>
+        <form class="auth-form phone-code-form" id="phoneCodeForm" hidden>
+          <label for="phoneVerificationCode">رمز التحقق المرسل برسالة SMS</label>
+          <input id="phoneVerificationCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="••••••">
+          <button class="auth-submit" type="submit">تأكيد الرمز والدخول</button>
+          <button class="auth-mode-toggle" id="resendPhoneCodeBtn" type="button">إرسال رمز جديد</button>
+        </form>
+      </section>
+      <button class="anonymous-btn" id="anonymousSignInBtn" type="button">المتابعة كضيف دون إنشاء حساب</button>
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite">جارٍ التحقق من إعدادات تسجيل الدخول...</p>
+      <small>تسجيل الدخول برقم الهاتف يحتاج إلى رمز تحقق ورسوم/حدود الرسائل حسب إعدادات Firebase.</small>
+    </div>
+  </section>
+
+  <div class="theme-decoration" aria-hidden="true"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#" aria-label="نبض الرئيسية">
+      <span class="brand-mark">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 33 11v18L20 36 7 29V11Z"/><path d="M20 10v20M13 14l7-4 7 4v12l-7 4-7-4Z"/></svg>
+      </span>
+      <span>نبض<span class="brand-dot">.</span></span>
+    </a>
+
+    <nav class="nav-list" aria-label="القائمة الرئيسية">
+      <button class="nav-item active" data-view="الرئيسية"><i data-lucide="layout-dashboard"></i><span>الرئيسية</span></button>
+      <button class="nav-item" data-view="دوراتي"><i data-lucide="book-open"></i><span>دوراتي</span><b class="nav-badge" id="coursesBadge" hidden>0</b></button>
+      <button class="nav-item" data-view="المكتبة"><i data-lucide="library"></i><span>المكتبة</span></button>
+      <button class="nav-item" data-view="الاختبارات"><i data-lucide="clipboard-check"></i><span>الاختبارات</span></button>
+      <button class="nav-item" data-view="الجدول"><i data-lucide="calendar-days"></i><span>الجدول</span></button>
+      <button class="nav-item" data-view="الرسائل"><i data-lucide="messages-square"></i><span>الرسائل</span></button>
+      <button class="nav-item" data-view="تعلم الأطفال"><i data-lucide="toy-brick"></i><span>تعلم الأطفال</span></button>
+      <button class="nav-item" data-view="تعلم الكبار"><i data-lucide="graduation-cap"></i><span>تعلم الكبار</span></button>
+      <button class="nav-item" data-view="القصص"><i data-lucide="book-heart"></i><span>القصص</span></button>
+      <button class="nav-item" data-view="القرآن والأذكار"><i data-lucide="book-heart"></i><span>القرآن والأذكار</span></button>
+      <button class="nav-item" data-view="لوحة الإدارة" id="adminNavItem" hidden><i data-lucide="shield"></i><span>لوحة الإدارة</span></button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button class="nav-item" data-view="الخلفيات"><i data-lucide="image"></i><span>الخلفيات</span></button>
+      <button class="nav-item" data-view="الإعدادات"><i data-lucide="settings"></i><span>الإعدادات</span></button>
+      <button class="nav-item logout" id="logoutBtn"><i data-lucide="log-out"></i><span>تسجيل الخروج</span></button>
+    </div>
+  </aside>
+
+  <main class="main-shell">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="فتح القائمة"><i data-lucide="menu"></i></button>
+      <div class="search-wrap">
+        <i data-lucide="search"></i>
+        <input type="search" id="searchInput" placeholder="ابحث عن دورة، محاضرة أو اختبار..." aria-label="البحث">
+        <kbd>⌘ K</kbd>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="تبديل المظهر"><i data-lucide="moon"></i></button>
+        <button class="icon-btn notification-btn" aria-label="الإشعارات"><i data-lucide="bell"></i><span></span></button>
+        <button class="profile-btn" id="profileBtn" aria-label="قائمة الحساب">
+          <img id="profilePhoto" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80" alt="صورة الحساب">
+          <span class="profile-copy"><strong id="profileName">حسابي</strong><small>متعلّم</small></span>
+          <i data-lucide="chevron-down"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow" id="todayDate">الأربعاء، 24 ديسمبر</p>
+          <h1 id="userGreeting">أهلًا بك <span>👋</span></h1>
+        </div>
+        <button class="primary-btn" id="browseBtn"><i data-lucide="plus"></i> استكشف الدورات</button>
+      </section>
+
+      <section class="hero-card">
+        <div class="hero-copy">
+          <span class="hero-tag"><i data-lucide="zap"></i> تقدّم هذا الأسبوع</span>
+          <h2>أنت على الطريق الصحيح!</h2>
+          <p>أكملت <strong>75%</strong> من أهدافك الأسبوعية. استمر بهذا الأداء المميز!</p>
+          <div class="hero-progress">
+            <div class="hero-progress-head"><span>الأهداف الأسبوعية</span><b>75%</b></div>
+            <div class="progress-track"><div class="progress-fill" style="width:75%"></div></div>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orb orb-one"></div>
+          <div class="orb orb-two"></div>
+          <div class="main-orb">
+            <i data-lucide="graduation-cap"></i>
+          </div>
+          <div class="float-card float-card-one"><i data-lucide="book-open-check"></i><span><b>12</b><small>درس منجز</small></span></div>
+          <div class="float-card float-card-two"><i data-lucide="flame"></i><span><b>7 أيام</b><small>سلسلة متواصلة</small></span></div>
+          <svg class="spark-lines" viewBox="0 0 180 150"><path d="M20 110c25-35 42-54 67-49 23 5 22 42 48 45"/><circle cx="20" cy="110" r="4"/><circle cx="135" cy="106" r="4"/></svg>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-icon purple"><i data-lucide="clock-3"></i></div>
+          <div><span>ساعات التعلم</span><strong>42.5</strong><small><b>+8.2%</b> هذا الشهر</small></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon green"><i data-lucide="circle-check-big"></i></div>
+          <div><span>الدروس المكتملة</span><strong>28</strong><small><b>+5</b> هذا الأسبوع</small></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon orange"><i data-lucide="trophy"></i></div>
+          <div><span>النقاط المكتسبة</span><strong>1,840</strong><small><b>+320</b> هذا الشهر</small></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon blue"><i data-lucide="award"></i></div>
+          <div><span>الشهادات</span><strong>6</strong><small><b>شهادة جديدة</b> متاحة</small></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <div class="courses-section">
+          <div class="section-heading">
+            <div><p class="section-kicker">استمر في التعلم</p><h3>تعلّمك الحالي</h3></div>
+            <button class="text-btn" id="viewAllBtn">عرض الكل <i data-lucide="arrow-left"></i></button>
+          </div>
+          <div class="course-grid">
+            <article class="course-card" data-course="تصميم تجربة المستخدم">
+              <div class="course-cover cover-purple">
+                <span class="course-category">تصميم</span>
+                <img src="https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=700&q=82" alt="تصميم تجربة المستخدم">
+                <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
+              </div>
+              <div class="course-body">
+                <h4>تصميم تجربة المستخدم UI/UX</h4>
+                <p>د. سارة الأحمدي</p>
+                <div class="course-meta"><span><i data-lucide="book-open"></i> 18 درس</span><span><i data-lucide="clock-3"></i> 12 ساعة</span></div>
+                <div class="course-progress-row"><div class="progress-track"><div class="progress-fill purple-fill" style="width:72%"></div></div><strong>72%</strong></div>
+              </div>
+            </article>
+            <article class="course-card" data-course="تطوير تطبيقات الويب">
+              <div class="course-cover cover-blue">
+                <span class="course-category">برمجة</span>
+                <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=700&q=82" alt="تطوير الويب">
+                <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
+              </div>
+              <div class="course-body">
+                <h4>تطوير تطبيقات الويب المتقدمة</h4>
+                <p>م. خالد المنصور</p>
+                <div class="course-meta"><span><i data-lucide="book-open"></i> 24 درس</span><span><i data-lucide="clock-3"></i> 18 ساعة</span></div>
+                <div class="course-progress-row"><div class="progress-track"><div class="progress-fill blue-fill" style="width:45%"></div></div><strong>45%</strong></div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="section-heading compact">
+            <div><p class="section-kicker">مواعيدك القادمة</p><h3>جدول اليوم</h3></div>
+            <button class="icon-btn small" id="scheduleShortcut" aria-label="عرض الجدول"><i data-lucide="calendar-days"></i></button>
+          </div>
+          <div class="schedule-list">
+            <article class="schedule-item live">
+              <time>10:00<small>ص</small></time>
+              <div class="schedule-line"></div>
+              <div class="schedule-info"><span class="live-tag">مباشر الآن</span><h4>تصميم واجهات المستخدم</h4><p><i data-lucide="video"></i> الجلسة السادسة</p></div>
+              <button class="join-btn" aria-label="انضمام"><i data-lucide="arrow-left"></i></button>
+            </article>
+            <article class="schedule-item">
+              <time>02:30<small>م</small></time>
+              <div class="schedule-line"></div>
+              <div class="schedule-info"><h4>اختبار JavaScript</h4><p><i data-lucide="clipboard-list"></i> اختبار قصير · 30 دقيقة</p></div>
+            </article>
+            <article class="schedule-item">
+              <time>05:00<small>م</small></time>
+              <div class="schedule-line"></div>
+              <div class="schedule-info"><h4>جلسة نقاش مباشرة</h4><p><i data-lucide="users"></i> مشروع التخرج</p></div>
+            </article>
+          </div>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel ranking-panel">
+          <div class="section-heading compact">
+            <div><p class="section-kicker">الأسبوعية</p><h3>لوحة المتصدرين</h3></div>
+            <button class="text-btn" id="rankBtn">التفاصيل</button>
+          </div>
+          <div class="rank-list">
+            <div class="rank-row"><b class="rank-place gold">1</b><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>عبدالله خالد</strong><small>المستوى 12</small></span><em>2,850 نقطة</em></div>
+            <div class="rank-row"><b class="rank-place silver">2</b><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>نورة سامي</strong><small>المستوى 11</small></span><em>2,620 نقطة</em></div>
+            <div class="rank-row current"><b class="rank-place bronze">3</b><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>ريم العتيبي</strong><small>المستوى 10</small></span><em>1,840 نقطة</em></div>
+          </div>
+        </article>
+
+        <article class="panel activity-panel">
+          <div class="section-heading compact">
+            <div><p class="section-kicker">نشاطك</p><h3>ساعات التعلم</h3></div>
+            <select id="chartPeriod" aria-label="فترة الرسم"><option>هذا الأسبوع</option><option>هذا الشهر</option></select>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-y"><span>6س</span><span>4س</span><span>2س</span><span>0</span></div>
+            <div class="bar-chart" id="barChart">
+              <div class="bar-col"><div class="bar" style="height:42%"></div><span>السبت</span></div>
+              <div class="bar-col"><div class="bar" style="height:58%"></div><span>الأحد</span></div>
+              <div class="bar-col"><div class="bar" style="height:48%"></div><span>الاثنين</span></div>
+              <div class="bar-col active"><div class="bar" style="height:82%"><b>5.2س</b></div><span>الثلاثاء</span></div>
+              <div class="bar-col"><div class="bar" style="height:68%"></div><span>الأربعاء</span></div>
+              <div class="bar-col"><div class="bar" style="height:36%"></div><span>الخميس</span></div>
+              <div class="bar-col"><div class="bar" style="height:54%"></div><span>الجمعة</span></div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <div class="overlay" id="overlay"></div>
+  <div class="toast" id="toast"><i data-lucide="circle-check"></i><span id="toastText">تم بنجاح</span></div>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="script.js"></script>
+</body>
+</html>

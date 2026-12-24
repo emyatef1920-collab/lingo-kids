@@ -1,0 +1,2562 @@
+import { hasFirebaseConfig } from "./auth/firebase-config.js";
+import {
+  clearPhoneVerification,
+  confirmPhoneVerification,
+  createEmailAccount,
+  observeAuthState,
+  sendPhoneVerification,
+  signInAnonymously,
+  signInWithEmailPassword,
+  signInWithGoogle,
+  signOut,
+  updateUserPassword,
+  uploadProfilePhoto,
+  updateUserProfile
+} from "./auth/firebase-auth.js";
+import {
+  adultCourses,
+  childrenCourses,
+  getCourseLevel,
+  getNovelById,
+  getStoryById,
+  languages,
+  novels,
+  stories
+} from "./data/catalog.js";
+import { adhkar, adhkarCategories } from "./data/adhkar.js";
+import { createSectionController } from "./app/section-controller.js";
+import { appStore, backgroundOptions } from "./state/app-store.js";
+import {
+  blockUser,
+  deleteAdminUser,
+  findUserByEmail,
+  getPublicUserProfile,
+  listAdminUsers,
+  respondToFriendRequest,
+  sendDirectMessage,
+  sendFriendRequest,
+  sendPublicMessage,
+  setAdminUserBan,
+  subscribeBlockedUsers,
+  subscribeDirectMessages,
+  subscribeFriendships,
+  subscribePublicMessages,
+  syncChatProfile,
+  unblockUser
+} from "./data/chat-service.js";
+import {
+  clearManagedNovels,
+  isNovelPublic,
+  makeNovelUnpublished,
+  parseNovelImport,
+  publishVerifiedNovel,
+  readManagedNovels,
+  saveManagedNovels
+} from "./data/novel-library.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  if (window.lucide) window.lucide.createIcons();
+
+  const sidebar = document.getElementById("sidebar");
+  const overlay = document.getElementById("overlay");
+  const menuBtn = document.getElementById("menuBtn");
+  const toast = document.getElementById("toast");
+  const toastText = document.getElementById("toastText");
+  const authMessage = document.getElementById("authMessage");
+  const signInButton = document.getElementById("googleSignInBtn");
+  const emailMethodButton = document.getElementById("emailMethodBtn");
+  const phoneMethodButton = document.getElementById("phoneMethodBtn");
+  const emailAuthPanel = document.getElementById("emailAuthPanel");
+  const phoneAuthPanel = document.getElementById("phoneAuthPanel");
+  const emailAuthForm = document.getElementById("emailAuthForm");
+  const emailSubmitButton = document.getElementById("emailSubmitBtn");
+  const phoneAuthForm = document.getElementById("phoneAuthForm");
+  const phoneCodeForm = document.getElementById("phoneCodeForm");
+  const sendPhoneCodeButton = document.getElementById("sendPhoneCodeBtn");
+  const anonymousSignInButton = document.getElementById("anonymousSignInBtn");
+  let emailAuthMode = "signIn";
+  let managedNovels = [];
+  let novelStorageError = "";
+  let novelManagerMessage = "";
+  try {
+    managedNovels = readManagedNovels();
+  } catch (error) {
+    novelStorageError = error.message;
+  }
+  const content = document.querySelector(".content");
+  let toastTimer;
+  let recording;
+  let sectionController;
+  let chatProfileUid = null;
+  let chatProfileReadyUid = null;
+  let unsubscribePublicMessages;
+  let unsubscribeFriendships;
+  let unsubscribeBlockedUsers;
+  let unsubscribeDirectMessages;
+  let currentFriendships = [];
+  let currentBlockedUsers = [];
+  let activeFriendshipId = null;
+  let activeDirectUserUid = null;
+  let adminUsersPageToken = null;
+  let adminUsers = [];
+
+  function showToast(message) {
+    toastText.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  function setAuthMessage(message, isError = false) {
+    authMessage.textContent = message;
+    authMessage.classList.toggle("error", isError);
+  }
+
+  function getAuthErrorMessage(error) {
+    const messages = {
+      "auth/email-already-in-use": "هذا البريد مسجّل بالفعل. سجّلي الدخول بدل إنشاء حساب جديد.",
+      "auth/invalid-email": "تحققي من صيغة البريد الإلكتروني.",
+      "auth/weak-password": "كلمة المرور ضعيفة؛ استخدمي كلمة مرور أقوى.",
+      "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "auth/invalid-login-credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "auth/wrong-password": "كلمة المرور غير صحيحة.",
+      "auth/user-not-found": "لا يوجد حساب بهذا البريد.",
+      "auth/operation-not-allowed": "طريقة الدخول هذه غير مفعّلة في Firebase Authentication.",
+      "auth/unauthorized-domain": "أضيفي نطاق الموقع إلى Authorized domains في إعدادات Firebase Authentication.",
+      "auth/invalid-phone-number": "أدخلي رقم الهاتف بصيغة دولية مثل ‎+9665XXXXXXXX.",
+      "auth/missing-phone-number": "أدخلي رقم الهاتف أولًا.",
+      "auth/captcha-check-failed": "تعذّر التحقق من reCAPTCHA. أعيدي المحاولة.",
+      "auth/invalid-app-credential": "تعذّر التحقق من reCAPTCHA أو صلاحية التطبيق.",
+      "auth/quota-exceeded": "تجاوز إرسال الرسائل الحد المتاح لهذا المشروع.",
+      "auth/too-many-requests": "محاولات كثيرة؛ انتظري قليلًا ثم أعيدي المحاولة.",
+      "auth/invalid-verification-code": "رمز التحقق غير صحيح.",
+      "auth/code-expired": "انتهت صلاحية الرمز؛ أرسلي رمزًا جديدًا.",
+      "auth/network-request-failed": "تعذّر الاتصال بالشبكة. تحققي من اتصال الإنترنت."
+    };
+    return messages[error.code] || error.message || "حدث خطأ غير متوقع أثناء تسجيل الدخول.";
+  }
+
+  function requireFirebaseConfig() {
+    if (hasFirebaseConfig()) return true;
+    setAuthMessage("أكملي إعداد Firebase في auth/firebase-config.js قبل استخدام تسجيل الدخول.", true);
+    return false;
+  }
+
+  function setAuthMethod(method) {
+    const isEmail = method === "email";
+    emailMethodButton.classList.toggle("active", isEmail);
+    phoneMethodButton.classList.toggle("active", !isEmail);
+    emailMethodButton.setAttribute("aria-selected", String(isEmail));
+    phoneMethodButton.setAttribute("aria-selected", String(!isEmail));
+    emailMethodButton.tabIndex = isEmail ? 0 : -1;
+    phoneMethodButton.tabIndex = isEmail ? -1 : 0;
+    emailAuthPanel.hidden = !isEmail;
+    phoneAuthPanel.hidden = isEmail;
+    if (isEmail) {
+      clearPhoneVerification();
+      phoneCodeForm.hidden = true;
+      phoneCodeForm.reset();
+    }
+    setAuthMessage("");
+  }
+
+  function setEmailAuthMode(mode) {
+    emailAuthMode = mode;
+    const registering = mode === "register";
+    emailSubmitButton.textContent = registering ? "إنشاء الحساب" : "تسجيل الدخول بالبريد";
+    emailAuthForm.elements.password.autocomplete = registering ? "new-password" : "current-password";
+    document.getElementById("emailModeToggle").textContent = registering
+      ? "لديك حساب بالفعل؟ سجّل الدخول"
+      : "ليس لديك حساب؟ أنشئ حسابًا";
+    setAuthMessage("");
+  }
+
+  function closeMobileMenu() {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;"
+    })[character]);
+  }
+
+  function addView(name, className, html) {
+    const section = document.createElement("section");
+    section.className = className;
+    section.dataset.viewSection = name;
+    section.hidden = true;
+    section.innerHTML = html;
+    content.appendChild(section);
+    return section;
+  }
+
+  function getNovelCollection() {
+    return [
+      ...novels,
+      ...managedNovels.filter((item) => item.contentType === "novel")
+    ];
+  }
+
+  function getStoryCollection() {
+    const managedStories = managedNovels
+      .filter((item) => item.contentType === "story")
+      .map((story) => {
+        const language = languages.find((item) => item.id === story.languageId);
+        return {
+          ...story,
+          language: language.label,
+          ageLabel: story.ageRange,
+          level: story.level || "قراءة إضافية",
+          cover: story.cover || "📖",
+          text: story.parts.flatMap((part) => part.chapters.map((chapter) => chapter.text)).join("\n\n")
+        };
+      });
+    return [...stories, ...managedStories];
+  }
+
+  function getAllLibraryContent() {
+    return [...getNovelCollection(), ...getStoryCollection()];
+  }
+
+  function hasSecureUrl(value) {
+    try {
+      return new URL(value).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  function showView(viewName, navView = appStore.getState().activeNavView) {
+    sectionController.show(viewName, navView);
+  }
+
+  const homeSections = content.querySelectorAll(":scope > section");
+  homeSections.forEach((section) => {
+    section.dataset.viewSection = "الرئيسية";
+  });
+
+  const languageOptions = () => languages
+    .map(({ id, label }) => `<option value="${id}">${escapeHtml(label)}</option>`)
+    .join("");
+  const backgroundGroups = [
+    { id: "basic", label: "الخلفية الأساسية" },
+    { id: "boys", label: "خلفيات كرتونية للأطفال - أولاد" },
+    { id: "girls", label: "خلفيات كرتونية للأطفال - بنات" },
+    { id: "adults", label: "خلفيات هادئة للكبار" }
+  ];
+  const backgroundCards = backgroundGroups.map((group) => {
+    const cards = backgroundOptions
+      .filter((option) => option.group === group.id)
+      .map((option) => `
+        <button class="background-card" type="button"
+          data-background-choice="${escapeHtml(option.id)}"
+          data-background-name="${escapeHtml(option.label)}"
+          aria-pressed="false">
+          <span class="background-preview" style="--preview-background: ${option.preview}" aria-hidden="true">${option.icon}</span>
+          <span class="background-card-copy">
+            <strong>${escapeHtml(option.label)}</strong>
+            <small>${escapeHtml(option.description)}</small>
+          </span>
+          <span class="background-card-check" aria-hidden="true"><i data-lucide="check"></i></span>
+        </button>
+      `)
+      .join("");
+    return `
+      <section class="background-group" aria-labelledby="backgroundGroup-${group.id}">
+        <h3 id="backgroundGroup-${group.id}">${group.label}</h3>
+        <div class="background-card-grid">${cards}</div>
+      </section>
+    `;
+  }).join("");
+
+  const childrenView = addView("تعلم الأطفال", "learning-view kids-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">نتعلم باللعب 🌈</span><h2>مغامرات اللغة للأطفال</h2>
+      <p>اختر اللغة والمستوى، ثم استمع للكلمات وسجّل صوتك.</p></div>
+      <div class="cartoon-mascot" aria-hidden="true">🦊</div>
+    </div>
+    <div class="learning-filters">
+      <label>اللغة<select id="kidsLanguage">${languageOptions()}</select></label>
+      <label>المستوى<select id="kidsLevel"><option value="beginner">المستوى الأول</option><option value="intermediate">المستوى الثاني</option></select></label>
+      <button class="primary-btn level-open-btn" id="kidsOpenLevel">عرض محتوى المستوى</button>
+    </div>
+    <div class="lesson-grid" id="kidsLessons"></div>
+  `);
+
+  const adultsView = addView("تعلم الكبار", "learning-view adults-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">تعلّم وفق وتيرتك</span><h2>مسارات اللغة للكبار</h2>
+      <p>تدرّج واضح من المبتدئ إلى المتقدم، مع قراءة روايات مناسبة لمستواك.</p></div>
+      <div class="adult-mascot" aria-hidden="true">✍️</div>
+    </div>
+    <div class="learning-filters">
+      <label>اللغة<select id="adultsLanguage">${languageOptions()}</select></label>
+    </div>
+    <h3 class="subheading">المستويات التعليمية</h3>
+    <div class="level-grid" id="adultLevels"></div>
+  `);
+
+  const storiesView = addView("القصص", "learning-view stories-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">اقرأ، تخيّل، وتعلّم</span><h2>مكتبة القصص</h2>
+      <p>اكتشف حكايات بلغات مختلفة ومختارة لكل فئة عمرية.</p></div>
+      <div class="adult-mascot" aria-hidden="true">📚</div>
+    </div>
+    <div class="learning-filters">
+      <label>اللغة<select id="storiesLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
+      <label>الفئة العمرية<select id="storiesAudience"><option value="all">كل الأعمار</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label>
+    </div>
+    <div class="story-grid" id="storyList"></div>
+  `);
+
+  const religiousView = addView("القرآن والأذكار", "learning-view religious-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">سكينة وتدبّر</span><h2>القرآن الكريم والأذكار</h2>
+      <p>اقرأ واستمع للآيات، أو راجع أذكارًا مرتبة للمواقف اليومية.</p></div>
+      <div class="adult-mascot" aria-hidden="true">📿</div>
+    </div>
+    <p class="quran-connectivity" id="quranConnectivity" role="status" aria-live="polite"></p>
+    <div class="religious-tabs" role="tablist" aria-label="أقسام المحتوى الديني">
+      <button class="religious-tab active" id="quranTabButton" type="button" role="tab" aria-selected="true" aria-controls="quranPanel" data-religious-tab="quran">القرآن الكريم</button>
+      <button class="religious-tab" id="adhkarTabButton" type="button" role="tab" aria-selected="false" aria-controls="adhkarPanel" data-religious-tab="adhkar">الأذكار</button>
+    </div>
+    <div id="quranPanel" role="tabpanel" aria-labelledby="quranTabButton">
+      <div class="quran-controls">
+        <label>السورة<select id="quranSurah" aria-label="اختر السورة"><option value="">جارٍ تحميل السور...</option></select></label>
+        <label>القارئ<select id="quranReciter" aria-label="اختر القارئ">
+          <option value="ar.alafasy">مشاري راشد العفاسي</option>
+          <option value="ar.husary">محمود خليل الحصري — مرتّل</option>
+          <option value="ar.husarymujawwad">محمود خليل الحصري — مجوّد</option>
+        </select></label>
+        <label>من الآية<select id="quranStartAyah" aria-label="بداية نطاق التلاوة" disabled><option value="1">1</option></select></label>
+        <label>إلى الآية<select id="quranEndAyah" aria-label="نهاية نطاق التلاوة" disabled><option value="1">1</option></select></label>
+        <label>تكرار كل آية<input id="quranRepeatCount" type="number" min="1" max="50" value="3" inputmode="numeric"></label>
+        <div class="quran-actions">
+          <button class="primary-btn" id="quranPlayButton" type="button">تشغيل النطاق</button>
+          <button class="soft-action" id="quranStopButton" type="button" disabled>إيقاف</button>
+        </div>
+      </div>
+      <p class="quran-reciter-note">توفّر Quran Cloud إصدار الحصري المرتّل والمجوّد؛ لم أضع وصف «المعلّم» لقارئ دون إصدار مؤكد بهذا الاسم.</p>
+      <audio id="quranAudio" controls preload="none" playsinline aria-label="مشغل تلاوة القرآن"></audio>
+      <p class="quran-playback-status" id="quranPlaybackStatus" role="status" aria-live="polite">اختاري سورة لعرض الآيات.</p>
+      <div class="quran-surah-heading">
+        <h3 id="quranSurahTitle">القرآن الكريم</h3>
+        <span id="quranAyahCount"></span>
+      </div>
+      <div class="quran-ayah-list" id="quranAyahList" aria-label="آيات السورة"></div>
+      <p class="quran-source">النص والتلاوة من <a href="https://alquran.cloud/api" target="_blank" rel="noopener noreferrer">Quran Cloud API</a>.</p>
+    </div>
+    <div id="adhkarPanel" role="tabpanel" aria-labelledby="adhkarTabButton" hidden>
+      <div class="learning-filters">
+        <label>التصنيف<select id="adhkarCategory">${adhkarCategories.map(({ id, label }) => `<option value="${id}">${escapeHtml(label)}</option>`).join("")}</select></label>
+      </div>
+      <p class="adhkar-guidance">اضغطي «تم الذكر» لتسجيل التكرار؛ يمكنك إعادة العداد لكل ذكر في أي وقت.</p>
+      <div class="adhkar-grid" id="adhkarList"></div>
+    </div>
+  `);
+
+  const levelDetailView = addView("تفاصيل المستوى", "learning-view level-detail-view", "");
+  const lessonView = addView("صفحة الدرس", "learning-view lesson-page", "");
+  const testView = addView("صفحة الاختبار", "learning-view test-page", "");
+  const storyReaderView = addView("صفحة القصة", "learning-view story-reader-page", "");
+  const novelReaderView = addView("صفحة الرواية", "learning-view novel-reader-page", "");
+
+  const coursesView = addView("دوراتي", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">مساراتك التعليمية</span><h2>دوراتي</h2>
+    <p>تابع المستويات التي أضفتها إلى مسارك التعليمي.</p></div><div class="adult-mascot" aria-hidden="true">🎓</div></div>
+    <div class="section-toolbar"><label>تصفية حسب اللغة<select id="myCoursesLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
+    <button class="primary-btn" type="button" data-go-view="تعلم الكبار">استكشف المسارات</button></div>
+    <div class="catalog-list" id="myCoursesList"></div>
+  `);
+  const libraryView = addView("المكتبة", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">قراءات تناسب مستواك</span><h2>المكتبة</h2>
+    <p>استعرض القصص والروايات المنشورة بعد تأكيد الترخيص فقط.</p></div>
+    <button class="soft-action" id="manageNovelLibraryBtn" type="button">إدارة / استيراد قصة أو رواية</button></div>
+    <div class="learning-filters"><label>اللغة<select id="libraryLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
+    <label>الفئة<select id="libraryAudience"><option value="all">كل الأعمار</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label>
+    <label>نوع القراءة<select id="libraryType"><option value="all">الكل</option><option value="story">قصص</option><option value="novel">روايات</option></select></label></div>
+    <div class="recommendation-grid" id="libraryList"></div>
+  `);
+  const novelManagerView = addView("إدارة المكتبة", "learning-view dynamic-view novel-manager-view", `
+    <button class="back-btn" data-back-view="المكتبة" data-nav-view="المكتبة"><i data-lucide="arrow-right"></i> العودة للمكتبة</button>
+    <div class="learning-heading"><div><span class="view-kicker">إدارة محلية</span><h2>إدارة القصص والروايات</h2>
+    <p>المحتوى غير المنشور مخفي. لا يظهر للجمهور إلا بعد توثيق إثبات الترخيص وتاريخ المراجعة.</p></div><div class="adult-mascot" aria-hidden="true">📚</div></div>
+    <form class="novel-import-form" id="novelImportForm">
+      <label>استيراد قصة أو رواية من ملف JSON أو Markdown
+        <input name="novelFile" type="file" accept=".json,.md,.markdown,application/json,text/markdown" required>
+      </label>
+      <div class="novel-import-actions">
+        <button class="primary-btn" type="submit">استيراد المحتوى</button>
+        <button class="soft-action" id="downloadNovelTemplate" type="button">تنزيل قالب JSON</button>
+      </div>
+    </form>
+    <p class="form-status" id="novelManagerStatus" role="status" aria-live="polite"></p>
+    <button class="text-action" id="resetNovelStorage" type="button" hidden>مسح بيانات الروايات المحلية التالفة</button>
+    <div class="catalog-list" id="novelManagerList"></div>
+  `);
+  const testsView = addView("الاختبارات", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">اختبر تقدمك</span><h2>الاختبارات</h2>
+    <p>اختر اختبارًا من أحد مسارات اللغات، وستُحفظ نتيجتك في سجل هذه الجلسة.</p></div><div class="adult-mascot" aria-hidden="true">✅</div></div>
+    <div class="learning-filters"><label>اللغة<select id="testsLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
+    <label>الفئة<select id="testsAudience"><option value="all">الجميع</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label></div>
+    <div class="catalog-list" id="testsList"></div>
+    <h3 class="subheading">آخر النتائج</h3><div class="catalog-list" id="quizResultsList"></div>
+  `);
+  const scheduleView = addView("الجدول", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">خطتك القادمة</span><h2>جدولي</h2>
+    <p>أضف موعدًا للدراسة أو الاختبارات، ثم راجعه أو احذفه من قائمتك.</p></div><div class="adult-mascot" aria-hidden="true">🗓️</div></div>
+    <form class="schedule-form" id="scheduleForm">
+      <label>عنوان الموعد<input name="title" maxlength="80" required placeholder="مثال: مراجعة درس التعارف"></label>
+      <label>التاريخ والوقت<input name="startsAt" type="datetime-local" required></label>
+      <button class="primary-btn" type="submit">إضافة إلى الجدول</button>
+    </form>
+    <div class="catalog-list" id="scheduleList"></div>
+  `);
+  const messagesView = addView("الرسائل", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">تواصل فوري</span><h2>المحادثات</h2>
+    <p>رسائل مباشرة، وطلبات صداقة، وتحكم في المستخدمين المحظورين.</p></div><div class="adult-mascot" aria-hidden="true">💬</div></div>
+    <p class="chat-status" id="chatAuthStatus" role="status" aria-live="polite">سجّلي الدخول بحساب غير مجهول لاستخدام المحادثات.</p>
+    <div class="chat-tabs" role="tablist" aria-label="أقسام المحادثات">
+      <button class="chat-tab active" type="button" role="tab" aria-selected="true" aria-controls="publicChatPanel" data-chat-tab="public">المحادثة العامة</button>
+      <button class="chat-tab" type="button" role="tab" aria-selected="false" aria-controls="friendsPanel" data-chat-tab="friends">الأصدقاء والخاص</button>
+      <button class="chat-tab" type="button" role="tab" aria-selected="false" aria-controls="blockedPanel" data-chat-tab="blocked">المحظورون</button>
+    </div>
+    <section class="chat-panel" id="publicChatPanel" role="tabpanel">
+      <p class="chat-status" id="publicChatStatus" role="status" aria-live="polite"></p>
+      <div class="chat-thread" id="publicChatMessages" aria-live="polite" aria-label="رسائل المحادثة العامة"></div>
+      <form class="chat-compose" id="publicChatForm">
+        <label for="publicChatInput">رسالتك</label>
+        <textarea id="publicChatInput" name="body" maxlength="2000" rows="2" required placeholder="اكتبي رسالة للمجموعة..."></textarea>
+        <button class="primary-btn" type="submit">إرسال</button>
+      </form>
+    </section>
+    <section class="chat-panel" id="friendsPanel" role="tabpanel" hidden>
+      <form class="friend-search-form" id="friendSearchForm">
+        <label for="friendEmailInput">البحث عن صديقة بالبريد الإلكتروني</label>
+        <div><input id="friendEmailInput" name="email" type="email" maxlength="254" required placeholder="name@example.com">
+        <button class="primary-btn" type="submit">إرسال طلب صداقة</button></div>
+        <p class="form-status" id="friendSearchStatus" role="status" aria-live="polite"></p>
+      </form>
+      <h3 class="subheading">الأصدقاء وطلبات الصداقة</h3>
+      <div class="catalog-list" id="friendshipsList"></div>
+      <section class="direct-chat" id="directChatPanel" hidden>
+        <div class="direct-chat-heading"><h3 id="directChatTitle">محادثة خاصة</h3>
+        <button class="soft-action" type="button" id="blockDirectUserBtn">حظر المستخدم</button></div>
+        <p class="chat-status" id="directChatStatus" role="status" aria-live="polite"></p>
+        <div class="chat-thread" id="directChatMessages" aria-live="polite" aria-label="الرسائل الخاصة"></div>
+        <form class="chat-compose" id="directChatForm">
+          <label for="directChatInput">رسالتك الخاصة</label>
+          <textarea id="directChatInput" name="body" maxlength="2000" rows="2" required placeholder="اكتبي رسالة خاصة..."></textarea>
+          <button class="primary-btn" type="submit">إرسال</button>
+        </form>
+      </section>
+    </section>
+    <section class="chat-panel" id="blockedPanel" role="tabpanel" hidden>
+      <p class="chat-status" id="blockedUsersStatus" role="status" aria-live="polite"></p>
+      <div class="catalog-list" id="blockedUsersList"></div>
+    </section>
+  `);
+  const settingsView = addView("الإعدادات", "learning-view dynamic-view", `
+    <div class="learning-heading"><div><span class="view-kicker">إدارة الحساب</span><h2>الإعدادات</h2>
+    <p>حدّث ملفك الشخصي وكلمة المرور وإعدادات المظهر.</p></div><div class="adult-mascot" aria-hidden="true">⚙️</div></div>
+    <form class="settings-form" id="profileForm">
+      <label>الاسم الظاهر<input name="displayName" maxlength="80" required></label>
+      <label>البريد الإلكتروني<input name="email" type="email" readonly></label>
+      <button class="primary-btn" type="submit">حفظ الاسم</button>
+      <p class="form-status" id="profileStatus" role="status" aria-live="polite"></p>
+    </form>
+    <div class="profile-photo-settings">
+      <img id="profilePhotoPreview" alt="معاينة صورة الملف الشخصي">
+      <label>تغيير صورة الملف الشخصي (JPG أو PNG أو WebP، حتى 5 ميغابايت)
+        <input id="profilePhotoFile" type="file" accept="image/jpeg,image/png,image/webp">
+      </label>
+      <p class="form-status" id="photoStatus" role="status" aria-live="polite"></p>
+    </div>
+    <form class="settings-form" id="passwordForm">
+      <h3>تغيير كلمة المرور</h3>
+      <label>كلمة المرور الحالية<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+      <label>كلمة المرور الجديدة<input name="newPassword" type="password" minlength="6" autocomplete="new-password" required></label>
+      <button class="primary-btn" type="submit">تحديث كلمة المرور</button>
+      <p class="form-status" id="passwordStatus" role="status" aria-live="polite"></p>
+      <small>الميزة متاحة لحسابات البريد وكلمة المرور؛ قد تتطلب طرق الدخول الأخرى إعادة ربط الحساب.</small>
+    </form>
+    <div class="appearance-settings">
+      <p class="appearance-hint">غيّر بين الوضع النهاري والليلي من هنا، واختر الخلفية من قسم الخلفيات.</p>
+      <button class="soft-action" id="settingsThemeBtn" type="button">التبديل بين النهاري والليلي</button>
+    </div>
+    <div class="settings-actions">
+    <button class="soft-action" id="settingsLogoutBtn" type="button">تسجيل الخروج</button></div>
+  `);
+  const backgroundsView = addView("الخلفيات", "learning-view dynamic-view backgrounds-view", `
+    <div class="learning-heading">
+      <div>
+        <span class="view-kicker">خصّص أجواء منصتك</span>
+        <h2>الخلفيات</h2>
+        <p>اضغط على أي بطاقة لتطبيقها فورًا. سيبقى اختيارك محفوظًا على هذا الجهاز حتى تغيّره.</p>
+      </div>
+      <div class="adult-mascot" aria-hidden="true">🎨</div>
+    </div>
+    <div class="background-groups">${backgroundCards}</div>
+    <p class="background-selection-status" id="backgroundSelectionStatus" role="status" aria-live="polite"></p>
+  `);
+  const adminView = addView("لوحة الإدارة", "learning-view dynamic-view admin-view", `
+    <div class="learning-heading"><div><span class="view-kicker">صلاحيات الإدارة</span><h2>إدارة المستخدمين</h2>
+    <p>الإجراءات الإدارية تُنفّذ عبر Cloud Functions وتتحقق من custom claim على الخادم.</p></div><div class="adult-mascot" aria-hidden="true">🛡️</div></div>
+    <button class="soft-action" id="reloadAdminUsers" type="button">تحديث القائمة</button>
+    <p class="chat-status" id="adminUsersStatus" role="status" aria-live="polite"></p>
+    <div class="catalog-list" id="adminUsersList"></div>
+    <button class="soft-action" id="loadMoreAdminUsers" type="button" hidden>تحميل المزيد</button>
+  `);
+
+  sectionController = createSectionController(appStore, closeMobileMenu);
+
+  function renderLevelDetails(audience, languageId, levelId) {
+    const { course, level } = getCourseLevel(audience, languageId, levelId);
+    const rootView = audience === "children" ? "تعلم الأطفال" : "تعلم الكبار";
+    appStore.setCurrentLevel({ audience, languageId, levelId, rootView, returnView: "تفاصيل المستوى" });
+
+    const lessonCards = level.lessons.map((lesson, index) => `
+      <article class="catalog-item">
+        <span class="catalog-item-icon">${index + 1}</span>
+        <div><h4>${escapeHtml(lesson.title)}</h4><p>${escapeHtml(lesson.content)}</p></div>
+        <button class="catalog-open-btn" data-open-lesson="${escapeHtml(lesson.id)}" aria-label="فتح درس ${escapeHtml(lesson.title)}">افتح الدرس</button>
+      </article>
+    `).join("");
+    const testCards = level.tests.map((test) => `
+      <article class="catalog-item">
+        <span class="catalog-item-icon"><i data-lucide="clipboard-check"></i></span>
+        <div><h4>${escapeHtml(test.title)}</h4><p>${test.questions.length} سؤال</p></div>
+        <button class="catalog-open-btn" data-open-test="${escapeHtml(test.id)}">ابدأ الاختبار</button>
+      </article>
+    `).join("");
+    const storyCards = level.recommendedStories.map((storyId) => {
+      const story = getStoryById(storyId, getStoryCollection());
+      if (!isNovelPublic(story)) return "";
+      return `
+        <article class="recommendation-card">
+          <span class="recommendation-cover">${escapeHtml(story.cover)}</span>
+          <div><span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}</span>
+          <h4>${escapeHtml(story.title)}</h4><p>${escapeHtml(story.summary)}</p>
+          <button class="catalog-open-btn" data-open-story="${escapeHtml(story.id)}" data-back-view="تفاصيل المستوى" data-nav-view="${escapeHtml(rootView)}">افتح القصة</button></div>
+        </article>
+      `;
+    }).join("");
+    const novelCards = level.recommendedNovels.map((novelId) => {
+      const novel = getNovelById(novelId, getNovelCollection());
+      if (!isNovelPublic(novel)) return "";
+      return `
+        <article class="recommendation-card">
+          <span class="recommendation-cover">📖</span>
+          <div><span class="novel-level">${escapeHtml(course.language)}</span>
+          <h4>${escapeHtml(novel.title)}</h4><p>${escapeHtml(novel.author)}</p>
+          <button class="catalog-open-btn" data-open-novel="${escapeHtml(novel.id)}" data-back-view="تفاصيل المستوى" data-nav-view="${escapeHtml(rootView)}">تفاصيل الرواية</button></div>
+        </article>
+      `;
+    }).join("");
+    const novelRecommendations = audience === "adults" ? `
+      <h3 class="subheading">روايات مقترحة</h3>
+      <div class="recommendation-grid">${novelCards || '<p class="empty-state">لا توجد رواية مقترحة لهذا المستوى بعد.</p>'}</div>
+    ` : "";
+
+    levelDetailView.innerHTML = `
+      <button class="back-btn" data-back-view="${escapeHtml(rootView)}" data-nav-view="${escapeHtml(rootView)}"><i data-lucide="arrow-right"></i> العودة للمستويات</button>
+      <div class="learning-heading">
+        <div><span class="view-kicker">${escapeHtml(course.language)}</span><h2>${escapeHtml(level.label)}</h2>
+        <p>${escapeHtml(level.description || "مسار تعليمي متدرج.")}</p>
+        <button class="primary-btn" type="button" data-enroll-level data-audience="${escapeHtml(audience)}" data-language="${escapeHtml(languageId)}" data-level="${escapeHtml(levelId)}">أضف المستوى إلى دوراتي</button></div>
+        <div class="adult-mascot" aria-hidden="true">${audience === "children" ? "🌈" : "📘"}</div>
+      </div>
+      <h3 class="subheading">الدروس (${level.lessons.length})</h3>
+      <div class="catalog-list">${lessonCards}</div>
+      <h3 class="subheading">الاختبارات (${level.tests.length})</h3>
+      <div class="catalog-list">${testCards}</div>
+      <h3 class="subheading">قصص مقترحة</h3>
+      <div class="recommendation-grid">${storyCards || '<p class="empty-state">لا توجد قصة مقترحة لهذا المستوى بعد.</p>'}</div>
+      ${novelRecommendations}
+    `;
+    if (window.lucide) window.lucide.createIcons();
+    showView("تفاصيل المستوى", rootView);
+  }
+
+  function openLesson(lessonId) {
+    const { audience, languageId, levelId, rootView, returnView } = appStore.getState().currentLevel;
+    const { course, level } = getCourseLevel(audience, languageId, levelId);
+    const lesson = level.lessons.find((item) => item.id === lessonId);
+    if (!lesson) throw new Error(`الدرس غير موجود في المستوى: ${lessonId}`);
+    const language = languages.find((item) => item.id === languageId);
+
+    lessonView.innerHTML = `
+      <button class="back-btn" data-back-view="${escapeHtml(returnView || "تفاصيل المستوى")}" data-nav-view="${escapeHtml(rootView)}"><i data-lucide="arrow-right"></i> رجوع</button>
+      <span class="view-kicker">${escapeHtml(course.language)} · ${escapeHtml(level.label)}</span>
+      <h2 class="page-title">${escapeHtml(lesson.title)}</h2>
+      <article class="lesson-reading" lang="${languageId}" dir="${languageId === "ar" ? "rtl" : "ltr"}">
+        <p>${escapeHtml(lesson.content)}</p>
+      </article>
+      <button class="soft-action page-speak-btn" data-speak="${escapeHtml(lesson.content)}" data-language="${language.speechCode}"><i data-lucide="volume-2"></i> استمع إلى الدرس</button>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+    showView("صفحة الدرس", rootView);
+  }
+
+  function openTest(testId) {
+    const { audience, languageId, levelId, rootView, returnView } = appStore.getState().currentLevel;
+    const { course, level } = getCourseLevel(audience, languageId, levelId);
+    const test = level.tests.find((item) => item.id === testId);
+    if (!test) throw new Error(`الاختبار غير موجود في المستوى: ${testId}`);
+    const questions = test.questions.map((question, index) => `
+      <fieldset class="quiz-question">
+        <legend>${index + 1}. ${escapeHtml(question.prompt)}</legend>
+        ${question.choices.map((choice, choiceIndex) => `
+          <label class="quiz-choice">
+            <input type="radio" name="question-${index}" value="${choiceIndex}">
+            <span>${escapeHtml(choice)}</span>
+          </label>
+        `).join("")}
+      </fieldset>
+    `).join("");
+
+    testView.innerHTML = `
+      <button class="back-btn" data-back-view="${escapeHtml(returnView || "تفاصيل المستوى")}" data-nav-view="${escapeHtml(rootView)}"><i data-lucide="arrow-right"></i> رجوع</button>
+      <span class="view-kicker">${escapeHtml(course.language)} · ${escapeHtml(level.label)}</span>
+      <h2 class="page-title">${escapeHtml(test.title)}</h2>
+      <form id="levelQuiz">${questions}<button class="primary-btn" type="submit">تحقق من الإجابات</button></form>
+      <p id="quizResult" class="quiz-result" role="status" aria-live="polite"></p>
+    `;
+    testView.querySelector("#levelQuiz").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const answers = test.questions.map((_, index) => form.querySelector(`[name="question-${index}"]:checked`));
+      if (answers.some((answer) => !answer)) {
+        testView.querySelector("#quizResult").textContent = "أجيبي عن جميع الأسئلة أولًا.";
+        return;
+      }
+      const score = answers.reduce((total, answer, index) =>
+        total + (Number(answer.value) === test.questions[index].answerIndex ? 1 : 0), 0);
+      testView.querySelector("#quizResult").textContent = `نتيجتك: ${score} من ${test.questions.length}`;
+      appStore.addQuizResult({
+        id: `${test.id}-${Date.now()}`,
+        title: test.title,
+        language: course.language,
+        score,
+        total: test.questions.length,
+        completedAt: new Date().toISOString()
+      });
+      renderQuizResults();
+    });
+    showView("صفحة الاختبار", rootView);
+  }
+
+  function openStory(storyId, backView, navView) {
+    const story = getStoryById(storyId, getStoryCollection());
+    if (!isNovelPublic(story)) {
+      throw new Error("هذه القصة غير متاحة؛ يلزم توثيق الترخيص والمراجعة قبل العرض.");
+    }
+    const parts = story.parts || [];
+    const firstChapter = parts[0]?.chapters[0];
+    const storyText = firstChapter ? firstChapter.text : story.text;
+    const proofText = hasSecureUrl(story.license_proof)
+      ? `<a href="${escapeHtml(story.license_proof)}" target="_blank" rel="noopener noreferrer">فتح إثبات الترخيص</a>`
+      : escapeHtml(story.license_proof);
+    const chapterButtons = parts.map((part, partIndex) => `
+      <section class="novel-part">
+        <h3>${escapeHtml(part.title)}</h3>
+        <div class="novel-chapter-list">${part.chapters.map((chapter, chapterIndex) => `
+          <button class="novel-chapter-btn${partIndex === 0 && chapterIndex === 0 ? " active" : ""}" type="button"
+            data-show-story-chapter data-story-id="${escapeHtml(story.id)}"
+            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}">${escapeHtml(chapter.title)}</button>
+        `).join("")}</div>
+      </section>
+    `).join("");
+    storyReaderView.innerHTML = `
+      <button class="back-btn" data-back-view="${escapeHtml(backView)}" data-nav-view="${escapeHtml(navView)}"><i data-lucide="arrow-right"></i> رجوع</button>
+      <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)} · ${escapeHtml(story.level)}</span>
+      <h2 class="page-title">${escapeHtml(story.title)}</h2>
+      <p class="reader-summary">${escapeHtml(story.summary)}</p>
+      <section class="novel-rights" aria-label="بيانات الترخيص والمصدر">
+        <h3>توثيق الحقوق</h3>
+        <p><strong>إثبات الترخيص:</strong> ${proofText}</p>
+        <p><strong>المصدر:</strong> ${escapeHtml(story.source_name || "غير محدد")}
+          ${hasSecureUrl(story.source_url) ? `· <a href="${escapeHtml(story.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر</a>` : ""}</p>
+        <p><strong>تاريخ المراجعة:</strong> ${escapeHtml(story.reviewed_at)}</p>
+      </section>
+      <article class="lesson-reading" lang="${story.languageId}" dir="${story.languageId === "ar" ? "rtl" : "ltr"}">
+        ${firstChapter ? `<h3 id="storyChapterTitle">${escapeHtml(firstChapter.title)}</h3>` : ""}
+        <p id="storyChapterText">${escapeHtml(storyText)}</p>
+      </article>
+      ${chapterButtons ? `<div class="novel-parts">${chapterButtons}</div>` : ""}
+      <button class="soft-action page-speak-btn" data-speak="${escapeHtml(story.text)}" data-language="${languages.find((item) => item.id === story.languageId).speechCode}"><i data-lucide="volume-2"></i> استمع للقصة</button>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+    showView("صفحة القصة", navView);
+  }
+
+  function openNovel(novelId, backView, navView) {
+    const novel = getNovelById(novelId, getNovelCollection());
+    if (!isNovelPublic(novel)) {
+      throw new Error("هذه الرواية غير متاحة؛ يلزم توثيق الترخيص وتاريخ المراجعة أولًا.");
+    }
+    const language = languages.find((item) => item.id === novel.languageId);
+    const firstChapter = novel.parts[0].chapters[0];
+    const sourceLink = hasSecureUrl(novel.source_url)
+      ? `<a href="${escapeHtml(novel.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر الرسمي</a>`
+      : "لا يوجد رابط مصدر";
+    const licenseProof = hasSecureUrl(novel.license_proof)
+      ? `<a href="${escapeHtml(novel.license_proof)}" target="_blank" rel="noopener noreferrer">فتح إثبات الترخيص</a>`
+      : escapeHtml(novel.license_proof);
+    const chapterButtons = novel.parts.map((part, partIndex) => `
+      <section class="novel-part">
+        <h3>${escapeHtml(part.title)}</h3>
+        <div class="novel-chapter-list">${part.chapters.map((chapter, chapterIndex) => `
+          <button class="novel-chapter-btn${partIndex === 0 && chapterIndex === 0 ? " active" : ""}" type="button"
+            data-show-novel-chapter data-novel-id="${escapeHtml(novel.id)}"
+            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}">${escapeHtml(chapter.title)}</button>
+        `).join("")}</div>
+      </section>
+    `).join("");
+    novelReaderView.innerHTML = `
+      <button class="back-btn" data-back-view="${escapeHtml(backView)}" data-nav-view="${escapeHtml(navView)}"><i data-lucide="arrow-right"></i> رجوع</button>
+      <span class="view-kicker">${escapeHtml(language.label)} · ${novel.audience === "children" ? "للأطفال" : "للكبار"}</span>
+      <h2 class="page-title">${escapeHtml(novel.title)}</h2>
+      <p class="reader-summary">المؤلف: ${escapeHtml(novel.author || "غير محدد")} · العمر: ${escapeHtml(novel.ageRange)}</p>
+      <p class="reader-summary">${escapeHtml(novel.summary)}</p>
+      <section class="novel-rights" aria-label="بيانات الترخيص والمصدر">
+        <h3>الترخيص والمصدر</h3>
+        <p><strong>إثبات الترخيص:</strong> ${licenseProof} · <strong>المراجعة:</strong> ${escapeHtml(novel.reviewed_at)}</p>
+        <p><strong>المصدر:</strong> ${escapeHtml(novel.source_name || "غير محدد")} · ${sourceLink}</p>
+        <p><strong>المترجم:</strong> ${escapeHtml(novel.translator || "لا ينطبق / غير محدد")}</p>
+      </section>
+      <article class="lesson-reading novel-chapter-reading" lang="${novel.languageId}" dir="${novel.languageId === "ar" ? "rtl" : "ltr"}">
+        <h3 id="novelChapterTitle">${escapeHtml(firstChapter.title)}</h3>
+        <p id="novelChapterText">${escapeHtml(firstChapter.text)}</p>
+      </article>
+      <div class="novel-parts">${chapterButtons}</div>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+    showView("صفحة الرواية", navView);
+  }
+
+  function renderKidsLessons() {
+    const course = childrenCourses.find(
+      (item) => item.languageId === appStore.getState().languages.children
+    );
+    const levelId = appStore.getState().levels.children;
+    const level = course.levels.find((item) => item.id === levelId);
+    const language = languages.find((item) => item.id === course.languageId);
+    appStore.setCurrentLevel({
+      audience: "children",
+      languageId: course.languageId,
+      levelId,
+      rootView: "تعلم الأطفال",
+      returnView: "تعلم الأطفال"
+    });
+
+    childrenView.querySelector("#kidsLessons").innerHTML = level.lessons.map((lesson, index) => `
+      <article class="lesson-card">
+        <span class="lesson-emoji">${index === 0 ? "🪁" : "🎨"}</span>
+        <span class="lesson-level">${escapeHtml(level.label)}</span>
+        <h3>${escapeHtml(lesson.title)}</h3>
+        <p class="lesson-phrase" lang="${language.id}">${escapeHtml(lesson.content)}</p>
+        <div class="lesson-actions">
+          <button class="soft-action" data-speak="${escapeHtml(lesson.content)}" data-language="${language.speechCode}"><i data-lucide="volume-2"></i> استمع</button>
+          <button class="soft-action" data-open-lesson="${escapeHtml(lesson.id)}" aria-label="فتح الدرس"><i data-lucide="book-open"></i> افتح الدرس</button>
+          <button class="soft-action" data-record><i data-lucide="mic"></i> سجّل صوتك</button>
+        </div>
+        <div class="recording-result"></div>
+      </article>
+    `).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderAdultCourses() {
+    const languageId = appStore.getState().languages.adults;
+    const course = adultCourses.find((item) => item.languageId === languageId);
+    adultsView.querySelector("#adultLevels").innerHTML = course.levels.map((level, index) => `
+      <article class="level-card">
+        <span class="level-number">0${index + 1}</span>
+        <h4>${escapeHtml(level.label)}</h4>
+        <p>${escapeHtml(level.description)}</p>
+        <span class="level-lessons">${level.lessons.length} درس · ${level.tests.length} اختبار</span>
+        <button class="catalog-open-btn" data-open-level="${escapeHtml(level.id)}" data-audience="adults" data-language="${escapeHtml(course.languageId)}">عرض المحتوى</button>
+      </article>
+    `).join("");
+  }
+
+  function renderStories() {
+    const state = appStore.getState();
+    const filteredStories = getStoryCollection().filter((story) =>
+      isNovelPublic(story) &&
+      (state.languages.stories === "all" || story.languageId === state.languages.stories) &&
+      (state.storyAudience === "all" || story.audience === state.storyAudience)
+    );
+    const list = storiesView.querySelector("#storyList");
+    list.innerHTML = filteredStories.length
+      ? filteredStories.map((story) => `
+        <article class="story-card">
+          <div class="story-cover">${escapeHtml(story.cover)}</div>
+          <div class="story-copy">
+            <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}</span>
+            <h3>${escapeHtml(story.title)}</h3>
+            <p>${escapeHtml(story.summary)}</p>
+            <span class="story-level">${escapeHtml(story.level)}</span>
+            <button class="read-story-btn" data-open-story="${escapeHtml(story.id)}" data-back-view="القصص" data-nav-view="القصص">اقرأ القصة</button>
+          </div>
+        </article>
+      `).join("")
+      : `<p class="empty-state">لا توجد قصص مطابقة لهذه الخيارات حاليًا.</p>`;
+  }
+
+  function getAllLevels() {
+    return [
+      ...childrenCourses.flatMap((course) => course.levels.map((level) => ({
+        audience: "children", course, level
+      }))),
+      ...adultCourses.flatMap((course) => course.levels.map((level) => ({
+        audience: "adults", course, level
+      })))
+    ];
+  }
+
+  function levelEntryId(audience, languageId, levelId) {
+    return `${audience}:${languageId}:${levelId}`;
+  }
+
+  function renderMyCourses() {
+    const state = appStore.getState();
+    const languageFilter = coursesView.querySelector("#myCoursesLanguage").value;
+    const enrolled = state.enrollments
+      .map((entry) => ({ ...entry, data: getCourseLevel(entry.audience, entry.languageId, entry.levelId) }))
+      .filter((entry) => languageFilter === "all" || entry.languageId === languageFilter);
+    coursesView.querySelector("#myCoursesList").innerHTML = enrolled.length
+      ? enrolled.map(({ audience, languageId, levelId, data }) => `
+        <article class="catalog-item">
+          <span class="catalog-item-icon"><i data-lucide="${audience === "children" ? "toy-brick" : "graduation-cap"}"></i></span>
+          <div><h4>${escapeHtml(data.course.language)} · ${escapeHtml(data.level.label)}</h4>
+          <p>${audience === "children" ? "مسار الأطفال" : "مسار الكبار"} · ${data.level.lessons.length} دروس · ${data.level.tests.length} اختبارات</p></div>
+          <button class="catalog-open-btn" data-open-level="${escapeHtml(levelId)}" data-audience="${escapeHtml(audience)}" data-language="${escapeHtml(languageId)}">متابعة</button>
+        </article>
+      `).join("")
+      : `<div class="empty-state"><p>${state.enrollments.length ? "لا توجد دورات بهذه اللغة." : "لم تضيفي أي مستوى إلى دوراتك بعد."}</p><button class="catalog-open-btn" data-go-view="تعلم الكبار">استكشفي المسارات</button></div>`;
+    const badge = document.getElementById("coursesBadge");
+    badge.textContent = String(state.enrollments.length);
+    badge.hidden = state.enrollments.length === 0;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderLibrary() {
+    const languageId = libraryView.querySelector("#libraryLanguage").value;
+    const audience = libraryView.querySelector("#libraryAudience").value;
+    const type = libraryView.querySelector("#libraryType").value;
+    const items = [
+      ...(type === "novel" ? [] : getStoryCollection()
+        .filter((story) =>
+          isNovelPublic(story) &&
+          (languageId === "all" || story.languageId === languageId) &&
+          (audience === "all" || story.audience === audience))
+        .map((story) => ({ type: "story", item: story }))),
+      ...(type === "story" ? [] : getNovelCollection()
+        .filter((novel) =>
+          isNovelPublic(novel) &&
+          (languageId === "all" || novel.languageId === languageId) &&
+          (audience === "all" || novel.audience === audience))
+        .map((novel) => ({ type: "novel", item: novel })))
+    ];
+    libraryView.querySelector("#libraryList").innerHTML = items.length
+      ? items.map(({ type: itemType, item }) => `
+        <article class="recommendation-card">
+          <span class="recommendation-cover">${itemType === "story" ? escapeHtml(item.cover) : "📖"}</span>
+          <div><span class="story-tags">${escapeHtml(languages.find((language) => language.id === item.languageId).label)} · ${itemType === "story" ? escapeHtml(item.ageLabel) : `${escapeHtml(item.audience === "children" ? "للأطفال" : "للكبار")} · ${escapeHtml(item.ageRange)}`}</span>
+          <h4>${escapeHtml(item.title)}</h4><p>${escapeHtml(itemType === "story" ? item.summary : `${item.author} · ${item.summary}`)}</p>
+          <button class="catalog-open-btn" ${itemType === "story"
+            ? `data-open-story="${escapeHtml(item.id)}"`
+            : `data-open-novel="${escapeHtml(item.id)}"`} data-back-view="المكتبة" data-nav-view="المكتبة">${itemType === "story" ? "اقرأ القصة" : "تفاصيل الرواية"}</button></div>
+        </article>
+      `).join("")
+      : `<p class="empty-state">لا توجد قراءات متاحة لهذه اللغة بعد.</p>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderNovelManager() {
+    const status = novelManagerView.querySelector("#novelManagerStatus");
+    status.textContent = novelStorageError || novelManagerMessage;
+    novelManagerView.querySelector("#resetNovelStorage").hidden = !novelStorageError;
+    novelManagerView.querySelector("#novelImportForm").querySelector('button[type="submit"]').disabled = Boolean(novelStorageError);
+    const records = novelManagerView.querySelector("#novelManagerList");
+    records.innerHTML = managedNovels.length
+      ? managedNovels.map((novel) => {
+        const published = isNovelPublic(novel);
+        const typeLabel = novel.contentType === "story" ? "قصة" : "رواية";
+        return `
+          <article class="novel-manage-card">
+            <div class="novel-manage-heading">
+              <div><span class="story-tags">${typeLabel} · ${escapeHtml(languages.find((item) => item.id === novel.languageId).label)} · ${novel.audience === "children" ? "الأطفال" : "الكبار"} · ${escapeHtml(novel.ageRange)}</span>
+              <h3>${escapeHtml(novel.title)}</h3></div>
+              <span class="novel-status ${published ? "published" : "draft"}">${published ? "منشور · موثق" : "مسودة · مخفية عن المكتبة"}</span>
+            </div>
+            <form class="novel-metadata-form" data-edit-novel="${escapeHtml(novel.id)}">
+              <label>العنوان<input name="title" value="${escapeHtml(novel.title)}" required maxlength="160"></label>
+              <label>اللغة<select name="languageId" required>${languages.map((language) => `
+                <option value="${escapeHtml(language.id)}"${novel.languageId === language.id ? " selected" : ""}>${escapeHtml(language.label)}</option>
+              `).join("")}</select></label>
+              <label>الفئة<select name="audience" required>
+                <option value="children"${novel.audience === "children" ? " selected" : ""}>الأطفال</option>
+                <option value="adults"${novel.audience === "adults" ? " selected" : ""}>الكبار</option>
+              </select></label>
+              <label>المؤلف / صاحب العمل<input name="author" value="${escapeHtml(novel.author)}" maxlength="120"></label>
+              <label>الفئة العمرية<input name="ageRange" value="${escapeHtml(novel.ageRange)}" required maxlength="80"></label>
+              <label class="novel-summary-field">الملخص<textarea name="summary" rows="2" required maxlength="1200">${escapeHtml(novel.summary)}</textarea></label>
+              <label class="novel-summary-field">إثبات الترخيص (رابط أو ملاحظة)<textarea name="licenseProof" rows="2" maxlength="1000">${escapeHtml(novel.license_proof)}</textarea></label>
+              <label>اسم المصدر<input name="sourceName" value="${escapeHtml(novel.source_name)}" maxlength="160"></label>
+              <label>رابط المصدر<input name="sourceUrl" type="url" value="${escapeHtml(novel.source_url)}"></label>
+              <label>تاريخ المراجعة<input name="reviewedAt" type="date" value="${escapeHtml(novel.reviewed_at || "")}" max="${new Date().toISOString().slice(0, 10)}"></label>
+              <label>اسم المترجم<input name="translator" value="${escapeHtml(novel.translator)}" maxlength="120"></label>
+              <button class="soft-action" type="submit">حفظ التعديلات كمسودة</button>
+            </form>
+            <details class="novel-content-preview">
+              <summary>عرض الأجزاء والفصول (${novel.parts.reduce((total, part) => total + part.chapters.length, 0)} فصل)</summary>
+              ${novel.parts.map((part) => `
+                <section><h4>${escapeHtml(part.title)}</h4>
+                  ${part.chapters.map((chapter) => `<p><strong>${escapeHtml(chapter.title)}:</strong> ${escapeHtml(chapter.text)}</p>`).join("")}
+                </section>
+              `).join("")}
+            </details>
+            ${published ? `
+              <button class="soft-action" type="button" data-unpublish-novel="${escapeHtml(novel.id)}">إلغاء النشر</button>
+            ` : `
+              <label class="novel-rights-confirm"><input type="checkbox" data-confirm-rights="${escapeHtml(novel.id)}">
+                أؤكد أنني راجعت الحقوق، ولدي صلاحية استخدام النص، وتحققت من بيانات المصدر والترخيص.</label>
+              <button class="primary-btn" type="button" data-publish-novel="${escapeHtml(novel.id)}" disabled>تأكيد المراجعة والنشر</button>
+            `}
+            <button class="text-action" type="button" data-delete-novel="${escapeHtml(novel.id)}">حذف ${typeLabel}</button>
+          </article>
+        `;
+      }).join("")
+      : `<p class="empty-state">${novelStorageError ? "لا يمكن تحميل المسودات بسبب خطأ في التخزين." : "لا يوجد محتوى مستورد بعد. ابدئي باستيراد قصة أو رواية من JSON أو Markdown."}</p>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function saveNovelRecords(records) {
+    saveManagedNovels(records);
+    managedNovels = records;
+    novelStorageError = "";
+  }
+
+  function renderTests() {
+    const languageFilter = testsView.querySelector("#testsLanguage").value;
+    const audienceFilter = testsView.querySelector("#testsAudience").value;
+    const tests = getAllLevels()
+      .filter(({ audience, course }) =>
+        (languageFilter === "all" || course.languageId === languageFilter) &&
+        (audienceFilter === "all" || audience === audienceFilter))
+      .flatMap(({ audience, course, level }) => level.tests.map((test) => ({
+        audience, course, level, test
+      })));
+    testsView.querySelector("#testsList").innerHTML = tests.length
+      ? tests.map(({ audience, course, level, test }) => `
+        <article class="catalog-item">
+          <span class="catalog-item-icon"><i data-lucide="clipboard-check"></i></span>
+          <div><h4>${escapeHtml(test.title)}</h4><p>${escapeHtml(course.language)} · ${escapeHtml(level.label)} · ${test.questions.length} سؤال · ${audience === "children" ? "الأطفال" : "الكبار"}</p></div>
+          <button class="catalog-open-btn" data-catalog-test="${escapeHtml(test.id)}" data-audience="${escapeHtml(audience)}" data-language="${escapeHtml(course.languageId)}" data-level="${escapeHtml(level.id)}">ابدأ الاختبار</button>
+        </article>
+      `).join("")
+      : `<p class="empty-state">لا توجد اختبارات مطابقة للخيارات.</p>`;
+    renderQuizResults();
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderQuizResults() {
+    const target = testsView.querySelector("#quizResultsList");
+    if (!target) return;
+    const results = appStore.getState().quizResults;
+    target.innerHTML = results.length
+      ? [...results].reverse().map((result) => `
+        <article class="catalog-item"><span class="catalog-item-icon">${result.score}/${result.total}</span>
+        <div><h4>${escapeHtml(result.title)}</h4><p>${escapeHtml(result.language)} · ${new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.completedAt))}</p></div></article>
+      `).join("")
+      : `<p class="empty-state">لم تكملي اختبارًا بعد؛ ستظهر النتائج هنا.</p>`;
+  }
+
+  function renderSchedule() {
+    const schedule = [...appStore.getState().schedule]
+      .sort((first, second) => new Date(first.startsAt) - new Date(second.startsAt));
+    scheduleView.querySelector("#scheduleList").innerHTML = schedule.length
+      ? schedule.map((entry) => `
+        <article class="catalog-item"><span class="catalog-item-icon"><i data-lucide="calendar-days"></i></span>
+        <div><h4>${escapeHtml(entry.title)}</h4><p>${new Intl.DateTimeFormat("ar", { dateStyle: "full", timeStyle: "short" }).format(new Date(entry.startsAt))}</p></div>
+        <button class="catalog-open-btn danger-action" data-remove-schedule="${escapeHtml(entry.id)}">حذف</button></article>
+      `).join("")
+      : `<p class="empty-state">لا توجد مواعيد مضافة. استخدمي النموذج لإضافة موعدك الأول.</p>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function formatChatDate(value) {
+    const date = value?.toDate ? value.toDate() : new Date(value);
+    return Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat("ar", { dateStyle: "short", timeStyle: "short" }).format(date)
+      : "الآن";
+  }
+
+  function renderChatThread(target, messages, profile) {
+    target.innerHTML = messages.length
+      ? messages.map((message) => `
+        <article class="chat-message ${message.senderId === profile.uid ? "own-message" : ""}">
+          <div class="chat-message-heading"><strong>${escapeHtml(message.senderName || "مستخدم")}</strong><time>${escapeHtml(formatChatDate(message.sentAt))}</time></div>
+          <p>${escapeHtml(message.text)}</p>
+        </article>
+      `).join("")
+      : `<p class="empty-state">لا توجد رسائل بعد. ابدئي المحادثة.</p>`;
+    target.scrollTop = target.scrollHeight;
+  }
+
+  function stopChatSubscriptions() {
+    [unsubscribePublicMessages, unsubscribeFriendships, unsubscribeBlockedUsers, unsubscribeDirectMessages]
+      .forEach((unsubscribe) => {
+        if (unsubscribe) unsubscribe();
+      });
+    unsubscribePublicMessages = null;
+    unsubscribeFriendships = null;
+    unsubscribeBlockedUsers = null;
+    unsubscribeDirectMessages = null;
+    currentFriendships = [];
+    currentBlockedUsers = [];
+    activeFriendshipId = null;
+    activeDirectUserUid = null;
+    chatProfileUid = null;
+    chatProfileReadyUid = null;
+    messagesView.querySelector("#directChatPanel").hidden = true;
+  }
+
+  function renderFriendships() {
+    const profile = appStore.getState().profile;
+    const list = messagesView.querySelector("#friendshipsList");
+    if (!profile || profile.uid !== chatProfileUid) return;
+    const relationships = currentFriendships.filter((friendship) => friendship.status !== "rejected");
+    void Promise.all(relationships.map(async (friendship) => {
+      const otherUid = friendship.members.find((uid) => uid !== profile.uid);
+      const otherUser = await getPublicUserProfile(profile, otherUid);
+      return { friendship, otherUid, otherUser };
+    })).then((items) => {
+      if (appStore.getState().profile?.uid !== profile.uid) return;
+      list.innerHTML = items.length
+        ? items.map(({ friendship, otherUid, otherUser }) => {
+          const name = otherUser?.displayName || otherUid;
+          const blocked = currentBlockedUsers.some((item) => item.uid === otherUid);
+          const status = friendship.status === "accepted"
+            ? blocked ? "محظور من طرفك" : "صديق"
+            : friendship.requesterId === profile.uid ? "بانتظار رد الطرف الآخر" : "طلب صداقة وارد";
+          const actions = friendship.status === "pending" && friendship.recipientId === profile.uid
+            ? `<button class="soft-action" type="button" data-respond-friendship="${escapeHtml(friendship.id)}" data-friendship-status="accepted">قبول</button>
+               <button class="text-action" type="button" data-respond-friendship="${escapeHtml(friendship.id)}" data-friendship-status="rejected">رفض</button>`
+            : friendship.status === "accepted" && !blocked
+              ? `<button class="soft-action" type="button" data-open-direct="${escapeHtml(friendship.id)}" data-other-uid="${escapeHtml(otherUid)}">فتح المحادثة</button>
+                 <button class="text-action danger-action" type="button" data-block-user="${escapeHtml(otherUid)}">حظر</button>`
+              : "";
+          return `<article class="catalog-item friendship-item">
+            <span class="catalog-item-icon"><i data-lucide="user-round"></i></span>
+            <div><h4>${escapeHtml(name)}</h4><p>${escapeHtml(status)}${otherUser?.photoUrl ? ` · صورة الملف الشخصي متاحة` : ""}</p></div>
+            <div class="friendship-actions">${actions}</div>
+          </article>`;
+        }).join("")
+        : `<p class="empty-state">لا توجد صداقات أو طلبات حاليًا. ابحثي عن صديقة ببريدها الإلكتروني.</p>`;
+      if (window.lucide) window.lucide.createIcons();
+    }).catch((error) => {
+      messagesView.querySelector("#friendSearchStatus").textContent = `تعذّر تحميل قائمة الأصدقاء: ${error.message}`;
+    });
+  }
+
+  function renderBlockedUsers() {
+    const profile = appStore.getState().profile;
+    const list = messagesView.querySelector("#blockedUsersList");
+    if (!profile || profile.uid !== chatProfileUid) return;
+    messagesView.querySelector("#blockedUsersStatus").textContent = currentBlockedUsers.length
+      ? `${currentBlockedUsers.length} مستخدم محظور.`
+      : "لا يوجد مستخدمون محظورون.";
+    void Promise.all(currentBlockedUsers.map(async ({ uid }) => {
+      const user = await getPublicUserProfile(profile, uid);
+      return { uid, name: user?.displayName || uid };
+    })).then((users) => {
+      if (appStore.getState().profile?.uid !== profile.uid) return;
+      list.innerHTML = users.length
+        ? users.map(({ uid, name }) => `
+          <article class="catalog-item">
+            <span class="catalog-item-icon"><i data-lucide="user-round-x"></i></span>
+            <div><h4>${escapeHtml(name)}</h4><p>لن يتمكن هذا الحساب من مراسلتك مباشرة.</p></div>
+            <button class="soft-action" type="button" data-unblock-user="${escapeHtml(uid)}">إلغاء الحظر</button>
+          </article>
+        `).join("")
+        : `<p class="empty-state">قائمة الحظر فارغة.</p>`;
+      if (window.lucide) window.lucide.createIcons();
+    }).catch((error) => {
+      messagesView.querySelector("#blockedUsersStatus").textContent = `تعذّر تحميل المحظورين: ${error.message}`;
+    });
+  }
+
+  function startChatSubscriptions(profile) {
+    const uid = profile.uid;
+    syncChatProfile(profile).then(() => {
+      if (chatProfileUid === uid && appStore.getState().profile?.uid === uid) {
+        chatProfileReadyUid = uid;
+        messagesView.querySelectorAll(".chat-compose, #friendSearchForm").forEach((form) => {
+          form.hidden = false;
+        });
+        messagesView.querySelector("#publicChatStatus").textContent = "";
+      }
+    }).catch((error) => {
+      if (chatProfileUid === uid && appStore.getState().profile?.uid === uid) {
+        messagesView.querySelector("#publicChatStatus").textContent = `تعذّر مزامنة ملف المحادثة: ${error.message}`;
+      }
+    });
+    subscribePublicMessages(profile, (messages) => {
+      if (appStore.getState().profile?.uid === uid) {
+        renderChatThread(messagesView.querySelector("#publicChatMessages"), messages, profile);
+      }
+    }, (error) => {
+      if (appStore.getState().profile?.uid === uid) {
+        messagesView.querySelector("#publicChatStatus").textContent = `تعذّر الاتصال بالمحادثة العامة: ${error.message}`;
+      }
+    }).then((unsubscribe) => {
+      if (chatProfileUid === uid) unsubscribePublicMessages = unsubscribe;
+      else unsubscribe();
+    }).catch((error) => {
+      messagesView.querySelector("#publicChatStatus").textContent = `تعذّر تهيئة المحادثة العامة: ${error.message}`;
+    });
+    subscribeFriendships(profile, (friendships) => {
+      if (appStore.getState().profile?.uid !== uid) return;
+      currentFriendships = friendships;
+      renderFriendships();
+    }, (error) => {
+      messagesView.querySelector("#friendSearchStatus").textContent = `تعذّر تحميل طلبات الصداقة: ${error.message}`;
+    }).then((unsubscribe) => {
+      if (chatProfileUid === uid) unsubscribeFriendships = unsubscribe;
+      else unsubscribe();
+    }).catch((error) => {
+      messagesView.querySelector("#friendSearchStatus").textContent = `تعذّر تهيئة قائمة الأصدقاء: ${error.message}`;
+    });
+    subscribeBlockedUsers(profile, (blockedUsers) => {
+      if (appStore.getState().profile?.uid !== uid) return;
+      currentBlockedUsers = blockedUsers;
+      renderFriendships();
+      renderBlockedUsers();
+    }, (error) => {
+      messagesView.querySelector("#blockedUsersStatus").textContent = `تعذّر تحميل قائمة الحظر: ${error.message}`;
+    }).then((unsubscribe) => {
+      if (chatProfileUid === uid) unsubscribeBlockedUsers = unsubscribe;
+      else unsubscribe();
+    }).catch((error) => {
+      messagesView.querySelector("#blockedUsersStatus").textContent = `تعذّر تهيئة قائمة الحظر: ${error.message}`;
+    });
+  }
+
+  function renderMessages() {
+    const profile = appStore.getState().profile;
+    const allowed = Boolean(profile && !profile.isAnonymous);
+    messagesView.querySelector("#chatAuthStatus").textContent = !profile
+      ? "سجّلي الدخول بحساب موثّق قبل إرسال الرسائل."
+      : profile.isAnonymous
+        ? "حساب الضيف لا يمكنه استخدام المحادثات؛ سجّلي الدخول بالبريد أو Google أو الهاتف."
+        : `المحادثات مرتبطة بحساب ${profile.name || profile.email}.`;
+    messagesView.querySelectorAll(".chat-compose, #friendSearchForm").forEach((form) => {
+      form.hidden = !allowed || chatProfileReadyUid !== profile?.uid;
+    });
+    if (!allowed) {
+      stopChatSubscriptions();
+      messagesView.querySelector("#publicChatMessages").innerHTML = "";
+      messagesView.querySelector("#friendshipsList").innerHTML = "";
+      messagesView.querySelector("#blockedUsersList").innerHTML = "";
+      messagesView.querySelector("#publicChatStatus").textContent = "";
+      return;
+    }
+    if (chatProfileUid !== profile.uid) {
+      stopChatSubscriptions();
+      chatProfileUid = profile.uid;
+      messagesView.querySelector("#publicChatStatus").textContent = "جارٍ الاتصال بالمحادثة العامة...";
+      messagesView.querySelector("#blockedUsersStatus").textContent = "جارٍ تحميل قائمة الحظر...";
+      startChatSubscriptions(profile);
+    }
+  }
+
+  async function openDirectChat(friendshipId, otherUid) {
+    const profile = appStore.getState().profile;
+    if (!profile || profile.isAnonymous) return;
+    if (unsubscribeDirectMessages) unsubscribeDirectMessages();
+    unsubscribeDirectMessages = null;
+    activeFriendshipId = friendshipId;
+    activeDirectUserUid = otherUid;
+    const directPanel = messagesView.querySelector("#directChatPanel");
+    directPanel.hidden = false;
+    messagesView.querySelector("#directChatTitle").textContent = "جارٍ تحميل الملف الشخصي...";
+    messagesView.querySelector("#directChatMessages").innerHTML = "";
+    messagesView.querySelector("#directChatStatus").textContent = "جارٍ فتح المحادثة الخاصة...";
+    try {
+      const friend = await getPublicUserProfile(profile, otherUid);
+      if (activeFriendshipId !== friendshipId) return;
+      messagesView.querySelector("#directChatTitle").textContent = friend?.displayName || "محادثة خاصة";
+      subscribeDirectMessages(profile, friendshipId, (messages) => {
+        if (activeFriendshipId === friendshipId && appStore.getState().profile?.uid === profile.uid) {
+          renderChatThread(messagesView.querySelector("#directChatMessages"), messages, profile);
+          messagesView.querySelector("#directChatStatus").textContent = "";
+        }
+      }, (error) => {
+        if (activeFriendshipId === friendshipId) {
+          messagesView.querySelector("#directChatStatus").textContent = `تعذّر الوصول للمحادثة: ${error.message}`;
+        }
+      }).then((unsubscribe) => {
+        if (activeFriendshipId === friendshipId) unsubscribeDirectMessages = unsubscribe;
+        else unsubscribe();
+      }).catch((error) => {
+        messagesView.querySelector("#directChatStatus").textContent = `تعذّر فتح المحادثة: ${error.message}`;
+      });
+    } catch (error) {
+      messagesView.querySelector("#directChatStatus").textContent = `تعذّر تحميل بيانات الصديق: ${error.message}`;
+    }
+  }
+
+  async function loadAdminUsers(reset = false) {
+    const profile = appStore.getState().profile;
+    const status = adminView.querySelector("#adminUsersStatus");
+    if (!profile?.isAdmin) {
+      status.textContent = "الوصول مخصص للأدمن.";
+      return;
+    }
+    if (reset) {
+      adminUsers = [];
+      adminUsersPageToken = null;
+    }
+    status.textContent = "جارٍ تحميل حسابات المستخدمين...";
+    try {
+      const result = await listAdminUsers(profile, adminUsersPageToken);
+      adminUsers = [...adminUsers, ...result.users];
+      adminUsersPageToken = result.nextPageToken || null;
+      adminView.querySelector("#loadMoreAdminUsers").hidden = !adminUsersPageToken;
+      adminView.querySelector("#adminUsersList").innerHTML = adminUsers.length
+        ? adminUsers.map((user) => `
+          <article class="catalog-item admin-user-item">
+            <div><h4>${escapeHtml(user.displayName || user.email || user.uid)}</h4>
+            <p>${escapeHtml(user.email || user.uid)} · ${user.isAdmin ? "أدمن" : "مستخدم"} · ${user.banned ? "محظور" : "نشط"}</p></div>
+            <div class="admin-user-actions">
+              <button class="soft-action" type="button" data-admin-ban="${escapeHtml(user.uid)}" data-user-banned="${String(user.banned)}">${user.banned ? "إلغاء الحظر" : "حظر"}</button>
+              <button class="text-action danger-action" type="button" data-admin-delete="${escapeHtml(user.uid)}">حذف الحساب</button>
+            </div>
+          </article>
+        `).join("")
+        : `<p class="empty-state">لا توجد حسابات في هذه الصفحة.</p>`;
+      status.textContent = `${adminUsers.length} حسابًا محمّلًا.`;
+    } catch (error) {
+      status.textContent = `تعذّر تحميل لوحة الإدارة: ${error.message}`;
+    }
+  }
+
+  renderKidsLessons();
+  renderAdultCourses();
+  renderStories();
+  renderMyCourses();
+  renderLibrary();
+  renderNovelManager();
+  renderTests();
+  renderSchedule();
+  renderMessages();
+  if (window.lucide) window.lucide.createIcons();
+
+  childrenView.querySelector("#kidsLanguage").addEventListener("change", (event) => {
+    appStore.setLanguage("children", event.target.value);
+    renderKidsLessons();
+  });
+  childrenView.querySelector("#kidsLevel").addEventListener("change", (event) => {
+    appStore.setLevel("children", event.target.value);
+    renderKidsLessons();
+  });
+  childrenView.querySelector("#kidsOpenLevel").addEventListener("click", () => {
+    const { languages: selectedLanguages, levels: selectedLevels } = appStore.getState();
+    const languageId = selectedLanguages.children;
+    const levelId = selectedLevels.children;
+    renderLevelDetails("children", languageId, levelId);
+  });
+  adultsView.querySelector("#adultsLanguage").addEventListener("change", (event) => {
+    appStore.setLanguage("adults", event.target.value);
+    renderAdultCourses();
+  });
+  storiesView.querySelector("#storiesLanguage").addEventListener("change", (event) => {
+    appStore.setLanguage("stories", event.target.value);
+    renderStories();
+  });
+  storiesView.querySelector("#storiesAudience").addEventListener("change", (event) => {
+    appStore.setStoryAudience(event.target.value);
+    renderStories();
+  });
+  coursesView.querySelector("#myCoursesLanguage").addEventListener("change", renderMyCourses);
+  libraryView.querySelector("#libraryLanguage").addEventListener("change", renderLibrary);
+  libraryView.querySelector("#libraryAudience").addEventListener("change", renderLibrary);
+  libraryView.querySelector("#libraryType").addEventListener("change", renderLibrary);
+  testsView.querySelector("#testsLanguage").addEventListener("change", renderTests);
+  testsView.querySelector("#testsAudience").addEventListener("change", renderTests);
+
+  libraryView.querySelector("#manageNovelLibraryBtn").addEventListener("click", () => {
+    renderNovelManager();
+    showView("إدارة المكتبة", "المكتبة");
+  });
+  novelManagerView.querySelector("#downloadNovelTemplate").addEventListener("click", () => {
+    const template = {
+      version: 1,
+      novels: [{
+        contentType: "novel",
+        title: "عنوان الرواية",
+        languageId: "ar",
+        audience: "children",
+        ageRange: "8–12",
+        author: "اسم المؤلف",
+        summary: "ملخص قصير",
+        origin: "user_provided",
+        license_proof: "",
+        source_name: "",
+        source_url: "",
+        reviewed_at: "",
+        is_published: false,
+        translator: "اسم المترجم أو غير منطبق",
+        parts: [{
+          title: "الجزء الأول",
+          chapters: [{ title: "الفصل الأول", text: "أضيفي هنا نصًا لديكِ صلاحية استخدامه." }]
+        }]
+      }]
+    };
+    const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(template, null, 2)], {
+      type: "application/json"
+    }));
+    const downloadLink = document.createElement("a");
+    downloadLink.href = blobUrl;
+    downloadLink.download = "nabd-library-content-template.json";
+    downloadLink.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  });
+  novelManagerView.addEventListener("submit", async (event) => {
+    const importForm = event.target.closest("#novelImportForm");
+    if (importForm) {
+      event.preventDefault();
+      const file = new FormData(importForm).get("novelFile");
+      if (!(file instanceof File)) {
+        novelManagerMessage = "اختاري ملفًا صالحًا للاستيراد.";
+        renderNovelManager();
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        novelManagerMessage = "حجم الملف يتجاوز الحد المسموح (2 ميغابايت).";
+        renderNovelManager();
+        return;
+      }
+      try {
+        const imported = parseNovelImport(await file.text(), file.name);
+        const ids = new Set(getAllLibraryContent().map((item) => item.id));
+        imported.forEach((novel) => {
+          if (ids.has(novel.id)) throw new Error(`معرّف المحتوى موجود مسبقًا: ${novel.id}.`);
+          ids.add(novel.id);
+        });
+        saveNovelRecords([...managedNovels, ...imported]);
+        importForm.reset();
+        const publishedCount = imported.filter(isNovelPublic).length;
+        novelManagerMessage = publishedCount
+          ? `تم استيراد ${imported.length} من عناصر المكتبة؛ ${publishedCount} منها منشور بعد التحقق من إثبات الترخيص وتاريخ المراجعة.`
+          : `تم استيراد ${imported.length} من عناصر المكتبة كمسودات مخفية؛ أضيفي إثبات الترخيص وتاريخ المراجعة ثم أكّدي النشر.`;
+        renderNovelManager();
+        renderLibrary();
+      } catch (error) {
+        novelManagerMessage = `تعذّر استيراد الملف: ${error.message}`;
+        renderNovelManager();
+      }
+      return;
+    }
+
+    const editForm = event.target.closest("[data-edit-novel]");
+    if (!editForm) return;
+    event.preventDefault();
+    const novel = managedNovels.find((item) => item.id === editForm.dataset.editNovel);
+    if (!novel) {
+      novelManagerMessage = "تعذّر العثور على الرواية المراد تعديلها.";
+      renderNovelManager();
+      return;
+    }
+    const formData = new FormData(editForm);
+    const reviewedAt = String(formData.get("reviewedAt")).trim();
+    const reviewDateNeedsUpdate = isNovelPublic(novel) && reviewedAt === novel.reviewed_at;
+    const updated = {
+      ...novel,
+      title: String(formData.get("title")).trim(),
+      languageId: String(formData.get("languageId")),
+      audience: String(formData.get("audience")),
+      author: String(formData.get("author")).trim(),
+      ageRange: String(formData.get("ageRange")).trim(),
+      summary: String(formData.get("summary")).trim(),
+      license_proof: String(formData.get("licenseProof")).trim(),
+      source_name: String(formData.get("sourceName")).trim(),
+      source_url: String(formData.get("sourceUrl")).trim(),
+      reviewed_at: reviewDateNeedsUpdate ? null : reviewedAt || null,
+      is_published: false,
+      translator: String(formData.get("translator")).trim(),
+      licenseStatus: "unverified",
+      publicationStatus: "draft",
+      licenseVerifiedAt: null
+    };
+    try {
+      saveNovelRecords(managedNovels.map((item) => item.id === updated.id ? updated : item));
+      novelManagerMessage = reviewDateNeedsUpdate
+        ? "تم حفظ التعديلات كمسودة وحذف تاريخ المراجعة السابق؛ أدخلي تاريخ مراجعة جديدًا قبل النشر."
+        : "تم حفظ التعديلات كمسودة؛ يلزم تأكيد الترخيص والنشر من جديد.";
+      renderNovelManager();
+      renderLibrary();
+    } catch (error) {
+      novelManagerMessage = `تعذّر حفظ الرواية: ${error.message}`;
+      renderNovelManager();
+    }
+  });
+  novelManagerView.addEventListener("change", (event) => {
+    const checkbox = event.target.closest("[data-confirm-rights]");
+    if (!checkbox) return;
+    checkbox.closest(".novel-manage-card").querySelector("[data-publish-novel]").disabled = !checkbox.checked;
+  });
+  novelManagerView.addEventListener("click", (event) => {
+    const resetButton = event.target.closest("#resetNovelStorage");
+    if (resetButton) {
+      if (!window.confirm("سيتم مسح جميع بيانات الروايات المحفوظة محليًا. هل تريدين المتابعة؟")) return;
+      try {
+        clearManagedNovels();
+        managedNovels = [];
+        novelStorageError = "";
+        novelManagerMessage = "تم مسح بيانات الروايات المحلية.";
+        renderNovelManager();
+        renderLibrary();
+      } catch (error) {
+        novelManagerMessage = `تعذّر مسح بيانات التخزين: ${error.message}`;
+        renderNovelManager();
+      }
+      return;
+    }
+
+    const publishButton = event.target.closest("[data-publish-novel]");
+    const unpublishButton = event.target.closest("[data-unpublish-novel]");
+    const deleteButton = event.target.closest("[data-delete-novel]");
+    try {
+      if (publishButton) {
+        const novel = managedNovels.find((item) => item.id === publishButton.dataset.publishNovel);
+        const rightsConfirmation = novel && [...novelManagerView.querySelectorAll("[data-confirm-rights]")]
+          .find((checkbox) => checkbox.dataset.confirmRights === novel.id);
+        if (!novel || !rightsConfirmation?.checked) {
+          throw new Error("راجعي الحقوق وفعّلي مربع تأكيد الترخيص قبل النشر.");
+        }
+        const updated = publishVerifiedNovel(novel);
+        saveNovelRecords(managedNovels.map((item) => item.id === updated.id ? updated : item));
+        novelManagerMessage = "تم تأكيد البيانات ونشر المحتوى.";
+      } else if (unpublishButton) {
+        const novel = managedNovels.find((item) => item.id === unpublishButton.dataset.unpublishNovel);
+        if (!novel) throw new Error("تعذّر العثور على المحتوى.");
+        const updated = makeNovelUnpublished(novel);
+        saveNovelRecords(managedNovels.map((item) => item.id === updated.id ? updated : item));
+        novelManagerMessage = "تم إلغاء النشر وإرجاع الرواية إلى حالة غير مؤكدة.";
+      } else if (deleteButton) {
+        if (!window.confirm("هل تريدين حذف هذا المحتوى من التخزين المحلي؟")) return;
+        saveNovelRecords(managedNovels.filter((item) => item.id !== deleteButton.dataset.deleteNovel));
+        novelManagerMessage = "تم حذف الرواية.";
+      } else {
+        return;
+      }
+      renderNovelManager();
+      renderLibrary();
+    } catch (error) {
+      novelManagerMessage = `تعذّر تنفيذ العملية: ${error.message}`;
+      renderNovelManager();
+    }
+  });
+
+  scheduleView.querySelector("#scheduleForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const startsAt = new Date(formData.get("startsAt"));
+    if (!Number.isFinite(startsAt.getTime()) || startsAt <= new Date()) {
+      showToast("اختاري موعدًا صحيحًا في المستقبل.");
+      return;
+    }
+    appStore.addScheduleEntry({
+      id: `schedule-${Date.now()}`,
+      title: String(formData.get("title")).trim(),
+      startsAt: startsAt.toISOString()
+    });
+    form.reset();
+    renderSchedule();
+    showToast("تمت إضافة الموعد إلى جدول هذه الجلسة.");
+  });
+
+  messagesView.querySelector("#publicChatForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const profile = appStore.getState().profile;
+    const body = String(new FormData(form).get("body")).trim();
+    const button = form.querySelector('button[type="submit"]');
+    if (!profile || profile.isAnonymous) {
+      messagesView.querySelector("#publicChatStatus").textContent = "سجّلي الدخول بحساب موثّق قبل الإرسال.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      await sendPublicMessage(profile, body);
+      form.reset();
+      messagesView.querySelector("#publicChatStatus").textContent = "";
+    } catch (error) {
+      messagesView.querySelector("#publicChatStatus").textContent = `تعذّر إرسال الرسالة: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  messagesView.querySelector("#directChatForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const profile = appStore.getState().profile;
+    const body = String(new FormData(form).get("body")).trim();
+    const button = form.querySelector('button[type="submit"]');
+    if (!profile || profile.isAnonymous || !activeFriendshipId) {
+      messagesView.querySelector("#directChatStatus").textContent = "سجّلي الدخول واختاري صديقًا لبدء محادثة خاصة.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      await sendDirectMessage(profile, activeFriendshipId, body);
+      form.reset();
+      messagesView.querySelector("#directChatStatus").textContent = "";
+    } catch (error) {
+      messagesView.querySelector("#directChatStatus").textContent = `تعذّر إرسال الرسالة الخاصة: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  messagesView.querySelector("#friendSearchForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const profile = appStore.getState().profile;
+    const status = messagesView.querySelector("#friendSearchStatus");
+    const button = form.querySelector('button[type="submit"]');
+    const email = String(new FormData(form).get("email")).trim();
+    if (!profile || profile.isAnonymous) {
+      status.textContent = "سجّلي الدخول بحساب موثّق قبل إضافة الأصدقاء.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "جارٍ البحث عن الحساب...";
+    try {
+      const match = await findUserByEmail(profile, email);
+      if (!match?.uid) throw new Error("لم يُعثر على حساب بهذا البريد الإلكتروني.");
+      await sendFriendRequest(profile, match.uid);
+      status.textContent = `تم إرسال طلب الصداقة إلى ${match.displayName || email}.`;
+      form.reset();
+    } catch (error) {
+      status.textContent = `تعذّر إرسال طلب الصداقة: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  messagesView.querySelectorAll("[data-chat-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const selected = button.dataset.chatTab;
+      messagesView.querySelectorAll("[data-chat-tab]").forEach((tab) => {
+        const active = tab === button;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      messagesView.querySelector("#publicChatPanel").hidden = selected !== "public";
+      messagesView.querySelector("#friendsPanel").hidden = selected !== "friends";
+      messagesView.querySelector("#blockedPanel").hidden = selected !== "blocked";
+    });
+  });
+
+  messagesView.addEventListener("click", async (event) => {
+    const responseButton = event.target.closest("[data-respond-friendship]");
+    const directButton = event.target.closest("[data-open-direct]");
+    const blockButton = event.target.closest("[data-block-user]");
+    const unblockButton = event.target.closest("[data-unblock-user]");
+    try {
+      if (responseButton) {
+        await respondToFriendRequest(
+          appStore.getState().profile,
+          responseButton.dataset.respondFriendship,
+          responseButton.dataset.friendshipStatus
+        );
+      } else if (directButton) {
+        await openDirectChat(directButton.dataset.openDirect, directButton.dataset.otherUid);
+      } else if (blockButton || (event.target.closest("#blockDirectUserBtn") && activeDirectUserUid)) {
+        const targetUid = blockButton?.dataset.blockUser || activeDirectUserUid;
+        await blockUser(appStore.getState().profile, targetUid);
+        if (activeDirectUserUid === targetUid) {
+          if (unsubscribeDirectMessages) unsubscribeDirectMessages();
+          unsubscribeDirectMessages = null;
+          activeFriendshipId = null;
+          activeDirectUserUid = null;
+          messagesView.querySelector("#directChatPanel").hidden = true;
+        }
+        messagesView.querySelector("#friendSearchStatus").textContent = "تم حظر المستخدم؛ لن يتمكن من مراسلتك.";
+      } else if (unblockButton) {
+        await unblockUser(appStore.getState().profile, unblockButton.dataset.unblockUser);
+      }
+    } catch (error) {
+      messagesView.querySelector("#friendSearchStatus").textContent = `تعذّر تنفيذ العملية: ${error.message}`;
+    }
+  });
+
+  const profileForm = settingsView.querySelector("#profileForm");
+  profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = settingsView.querySelector("#profileStatus");
+    const displayName = String(new FormData(profileForm).get("displayName")).trim();
+    if (!displayName) {
+      status.textContent = "اكتبي اسمًا صالحًا.";
+      return;
+    }
+    if (!hasFirebaseConfig()) {
+      status.textContent = "أكملي إعداد Firebase قبل تحديث الملف الشخصي.";
+      return;
+    }
+    status.textContent = "جارٍ حفظ الاسم...";
+    try {
+      const profile = await updateUserProfile({ displayName });
+      chatProfileReadyUid = null;
+      appStore.setProfile(profile);
+      renderMessages();
+      void syncChatProfile(profile).then(() => {
+        chatProfileReadyUid = profile.uid;
+        renderMessages();
+      }).catch((error) => {
+        settingsView.querySelector("#profileStatus").textContent = `تم تحديث الاسم في الحساب، وتعذّرت مزامنته مع المحادثات: ${error.message}`;
+      });
+      status.textContent = "تم تحديث الاسم بنجاح.";
+    } catch (error) {
+      status.textContent = `تعذّر حفظ الاسم: ${error.message}`;
+    }
+  });
+
+  settingsView.querySelector("#profilePhotoFile").addEventListener("change", async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    const status = settingsView.querySelector("#photoStatus");
+    status.textContent = "جارٍ رفع الصورة...";
+    try {
+      const profile = await uploadProfilePhoto(file);
+      chatProfileReadyUid = null;
+      appStore.setProfile(profile);
+      renderMessages();
+      await syncChatProfile(profile);
+      chatProfileReadyUid = profile.uid;
+      renderMessages();
+      status.textContent = "تم تحديث صورة الملف الشخصي.";
+    } catch (error) {
+      status.textContent = `تعذّر تحديث الصورة: ${error.message}`;
+    } finally {
+      input.value = "";
+    }
+  });
+
+  settingsView.querySelector("#passwordForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const currentPassword = String(data.get("currentPassword"));
+    const newPassword = String(data.get("newPassword"));
+    const status = settingsView.querySelector("#passwordStatus");
+    if (newPassword.length < 6) {
+      status.textContent = "كلمة المرور الجديدة يجب أن تتكون من 6 أحرف على الأقل.";
+      return;
+    }
+    status.textContent = "جارٍ التحقق وتحديث كلمة المرور...";
+    try {
+      await updateUserPassword(currentPassword, newPassword);
+      form.reset();
+      status.textContent = "تم تحديث كلمة المرور.";
+    } catch (error) {
+      status.textContent = `تعذّر تحديث كلمة المرور: ${error.message}`;
+    }
+  });
+
+  settingsView.querySelector("#settingsThemeBtn").addEventListener("click", () => {
+    appStore.setTheme(appStore.getState().theme === "dark" ? "light" : "dark");
+  });
+  backgroundsView.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-background-choice]");
+    if (!button) return;
+    try {
+      appStore.setBackground(button.dataset.backgroundChoice);
+      backgroundsView.querySelector("#backgroundSelectionStatus").textContent =
+        `تم تطبيق خلفية ${button.dataset.backgroundName} وحفظها على هذا الجهاز.`;
+    } catch (error) {
+      showToast(error.message);
+    }
+  });
+  settingsView.querySelector("#settingsLogoutBtn").addEventListener("click", () => {
+    document.getElementById("logoutBtn").click();
+  });
+  adminView.querySelector("#reloadAdminUsers").addEventListener("click", () => void loadAdminUsers(true));
+  adminView.querySelector("#loadMoreAdminUsers").addEventListener("click", () => void loadAdminUsers());
+  adminView.querySelector("#adminUsersList").addEventListener("click", async (event) => {
+    const banButton = event.target.closest("[data-admin-ban]");
+    const deleteButton = event.target.closest("[data-admin-delete]");
+    const status = adminView.querySelector("#adminUsersStatus");
+    try {
+      if (banButton) {
+        const uid = banButton.dataset.adminBan;
+        await setAdminUserBan(appStore.getState().profile, uid, banButton.dataset.userBanned !== "true");
+        await loadAdminUsers(true);
+      } else if (deleteButton) {
+        const uid = deleteButton.dataset.adminDelete;
+        if (!window.confirm("سيؤدي ذلك إلى حذف حساب Firebase وبيانات محادثاته نهائيًا. هل تريد المتابعة؟")) return;
+        status.textContent = "جارٍ حذف الحساب وبياناته...";
+        await deleteAdminUser(appStore.getState().profile, uid);
+        await loadAdminUsers(true);
+      }
+    } catch (error) {
+      status.textContent = `تعذّر تنفيذ الإجراء الإداري: ${error.message}`;
+    }
+  });
+
+  const quranApiBase = "https://api.alquran.cloud/v1";
+  const quranCache = new Map();
+  const adhkarCounts = new Map();
+  const quranAudio = religiousView.querySelector("#quranAudio");
+  const quranSurahSelect = religiousView.querySelector("#quranSurah");
+  const quranReciterSelect = religiousView.querySelector("#quranReciter");
+  const quranStartSelect = religiousView.querySelector("#quranStartAyah");
+  const quranEndSelect = religiousView.querySelector("#quranEndAyah");
+  const quranRepeatInput = religiousView.querySelector("#quranRepeatCount");
+  const quranPlayButton = religiousView.querySelector("#quranPlayButton");
+  const quranStopButton = religiousView.querySelector("#quranStopButton");
+  const quranPlaybackStatus = religiousView.querySelector("#quranPlaybackStatus");
+  const quranConnectivity = religiousView.querySelector("#quranConnectivity");
+  let quranSurahCatalog = null;
+  let quranSurahData = null;
+  let quranRequestId = 0;
+  let quranSelectedIndex = 0;
+  let quranCurrentIndex = 0;
+  let quranEndIndex = 0;
+  let quranRepeatLimit = 1;
+  let quranRepeatIndex = 1;
+  let quranPlaybackActive = false;
+
+  function updateQuranConnectivity() {
+    const online = navigator.onLine;
+    quranConnectivity.classList.toggle("offline", !online);
+    quranConnectivity.textContent = online
+      ? "الاتصال بالإنترنت متاح. يلزم الاتصال لجلب نص السور والتلاوات."
+      : "لا يوجد اتصال بالإنترنت. قراءة السور والتلاوات تحتاج إلى الاتصال؛ أعيدي المحاولة بعد عودة الاتصال.";
+  }
+
+  async function fetchQuranData(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`استجاب المصدر برمز HTTP ${response.status}.`);
+    const result = await response.json();
+    if (result.code !== 200 || !result.data) {
+      throw new Error(result.status || "تعذّر التحقق من استجابة مصدر القرآن.");
+    }
+    return result.data;
+  }
+
+  function setQuranPlaybackStatus(message, isError = false) {
+    quranPlaybackStatus.textContent = message;
+    quranPlaybackStatus.classList.toggle("error", isError);
+  }
+
+  function updateQuranAyahSelection(index, updateRange = true) {
+    quranSelectedIndex = index;
+    religiousView.querySelectorAll("[data-quran-ayah-index]").forEach((button) => {
+      const selected = Number(button.dataset.quranAyahIndex) === index;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    if (updateRange) {
+      const ayahNumber = String(index + 1);
+      quranStartSelect.value = ayahNumber;
+      quranEndSelect.value = ayahNumber;
+    }
+  }
+
+  function renderQuranAyahs(surah) {
+    const ayahList = religiousView.querySelector("#quranAyahList");
+    const ayahs = surah.ayahs;
+    const options = ayahs.map((ayah, index) => {
+      const number = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : index + 1;
+      return `<option value="${number}">${number}</option>`;
+    }).join("");
+    quranStartSelect.innerHTML = options;
+    quranEndSelect.innerHTML = options;
+    quranStartSelect.value = "1";
+    quranEndSelect.value = "1";
+    quranStartSelect.disabled = false;
+    quranEndSelect.disabled = false;
+    religiousView.querySelector("#quranSurahTitle").textContent = surah.name;
+    religiousView.querySelector("#quranAyahCount").textContent = `${ayahs.length} آية`;
+
+    const fragment = document.createDocumentFragment();
+    ayahs.forEach((ayah, index) => {
+      const button = document.createElement("button");
+      const ayahNumber = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : index + 1;
+      button.type = "button";
+      button.className = "quran-ayah";
+      button.dataset.quranAyahIndex = String(index);
+      button.setAttribute("aria-pressed", "false");
+      button.innerHTML = `<span class="quran-ayah-number">${ayahNumber}</span><span class="quran-ayah-text"></span>`;
+      button.querySelector(".quran-ayah-text").textContent = ayah.text;
+      fragment.appendChild(button);
+    });
+    ayahList.replaceChildren(fragment);
+    updateQuranAyahSelection(0);
+  }
+
+  function stopQuranPlayback(message = "تم إيقاف التلاوة.", isError = false) {
+    quranPlaybackActive = false;
+    quranAudio.pause();
+    quranAudio.removeAttribute("src");
+    quranAudio.load();
+    quranPlayButton.disabled = false;
+    quranStopButton.disabled = true;
+    if (message) setQuranPlaybackStatus(message, isError);
+  }
+
+  async function playCurrentQuranAyah(replay = false) {
+    const ayah = quranSurahData?.ayahs[quranCurrentIndex];
+    if (!ayah) {
+      stopQuranPlayback("تعذّر العثور على الآية المطلوبة.");
+      return;
+    }
+    const audioUrl = [ayah.audio, ...(ayah.audioSecondary || [])].find(hasSecureUrl);
+    if (!audioUrl) {
+      stopQuranPlayback(`لا يتوفر رابط صوت صالح للآية ${ayah.numberInSurah || quranCurrentIndex + 1}.`, true);
+      return;
+    }
+    if (replay) {
+      quranAudio.currentTime = 0;
+    } else {
+      quranAudio.src = audioUrl;
+      quranAudio.load();
+    }
+    try {
+      await quranAudio.play();
+      setQuranPlaybackStatus(`الآية ${ayah.numberInSurah || quranCurrentIndex + 1} — التكرار ${quranRepeatIndex} من ${quranRepeatLimit}.`);
+    } catch (error) {
+      quranPlaybackActive = false;
+      quranPlayButton.disabled = false;
+      quranStopButton.disabled = true;
+      const message = navigator.onLine
+        ? `تعذّر تشغيل التلاوة: ${error.message || "تحققي من إعدادات الصوت أو جرّبي قارئًا آخر."}`
+        : "انقطع الاتصال بالإنترنت وتعذّر تحميل التلاوة.";
+      setQuranPlaybackStatus(message, true);
+    }
+  }
+
+  function startQuranPlayback() {
+    if (!quranSurahData) {
+      setQuranPlaybackStatus("اختاري سورة وانتظري تحميل آياتها أولًا.", true);
+      return;
+    }
+    const start = Number(quranStartSelect.value);
+    const end = Number(quranEndSelect.value);
+    const repeatCount = Number(quranRepeatInput.value);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > quranSurahData.ayahs.length) {
+      setQuranPlaybackStatus("تحققي من نطاق الآيات؛ يجب أن تكون آية البداية قبل آية النهاية.", true);
+      return;
+    }
+    if (!Number.isInteger(repeatCount) || repeatCount < 1 || repeatCount > 50) {
+      setQuranPlaybackStatus("حددي عدد تكرار صحيحًا من 1 إلى 50 لكل آية.", true);
+      return;
+    }
+    quranCurrentIndex = start - 1;
+    quranEndIndex = end - 1;
+    quranRepeatLimit = repeatCount;
+    quranRepeatIndex = 1;
+    quranPlaybackActive = true;
+    quranPlayButton.disabled = true;
+    quranStopButton.disabled = false;
+    updateQuranAyahSelection(quranCurrentIndex, false);
+    void playCurrentQuranAyah();
+  }
+
+  async function loadQuranSurah() {
+    const surahNumber = Number(quranSurahSelect.value);
+    const edition = quranReciterSelect.value;
+    if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) return;
+    const requestId = ++quranRequestId;
+    stopQuranPlayback("");
+    quranSurahData = null;
+    quranStartSelect.disabled = true;
+    quranEndSelect.disabled = true;
+    religiousView.querySelector("#quranAyahList").replaceChildren();
+    setQuranPlaybackStatus("جارٍ تحميل نص السورة والتلاوة...");
+    try {
+      const cacheKey = `${surahNumber}:${edition}`;
+      let surah = quranCache.get(cacheKey);
+      if (!surah) {
+        surah = await fetchQuranData(`${quranApiBase}/surah/${surahNumber}/${encodeURIComponent(edition)}`);
+        if (!Array.isArray(surah.ayahs) || surah.ayahs.length === 0) {
+          throw new Error("لم يحتوِ رد المصدر على آيات صالحة.");
+        }
+        quranCache.set(cacheKey, surah);
+      }
+      if (requestId !== quranRequestId) return;
+      quranSurahData = surah;
+      renderQuranAyahs(surah);
+      setQuranPlaybackStatus(`تم تحميل ${surah.name}. اختاري آية أو نطاقًا ثم ابدئي التلاوة.`);
+    } catch (error) {
+      if (requestId !== quranRequestId) return;
+      updateQuranConnectivity();
+      setQuranPlaybackStatus(
+        navigator.onLine ? `تعذّر تحميل السورة: ${error.message}` : "لا يوجد اتصال بالإنترنت؛ تعذّر جلب نص السورة والتلاوة.",
+        true
+      );
+    }
+  }
+
+  async function loadQuranSurahs() {
+    updateQuranConnectivity();
+    if (quranSurahCatalog) {
+      if (!quranSurahData) await loadQuranSurah();
+      return;
+    }
+    quranSurahSelect.disabled = true;
+    try {
+      const surahs = await fetchQuranData(`${quranApiBase}/surah`);
+      if (!Array.isArray(surahs) || surahs.length !== 114) {
+        throw new Error("لم تكتمل قائمة السور الواردة من المصدر.");
+      }
+      quranSurahCatalog = surahs;
+      quranSurahSelect.innerHTML = surahs.map((surah) =>
+        `<option value="${surah.number}">${surah.number}. ${escapeHtml(surah.name)} — ${escapeHtml(surah.englishName)}</option>`
+      ).join("");
+      quranSurahSelect.value = "1";
+      quranSurahSelect.disabled = false;
+      await loadQuranSurah();
+    } catch (error) {
+      quranSurahSelect.disabled = false;
+      updateQuranConnectivity();
+      setQuranPlaybackStatus(
+        navigator.onLine ? `تعذّر تحميل قائمة السور: ${error.message}` : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل قائمة السور.",
+        true
+      );
+    }
+  }
+
+  function renderAdhkar() {
+    const selectedCategory = religiousView.querySelector("#adhkarCategory").value;
+    const visibleAdhkar = adhkar.filter((item) =>
+      selectedCategory === "all" || item.category === selectedCategory
+    );
+    religiousView.querySelector("#adhkarList").innerHTML = visibleAdhkar.map((item) => {
+      const completed = adhkarCounts.get(item.id) || 0;
+      return `<article class="dhikr-card">
+        <div class="dhikr-card-heading"><span>${escapeHtml(item.title)}</span><span>${completed} / ${item.count}</span></div>
+        <p class="dhikr-text">${escapeHtml(item.text)}</p>
+        <div class="dhikr-card-footer">
+          <a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.source)}</a>
+          <div class="dhikr-actions">
+            <button class="soft-action" type="button" data-increment-dhikr="${escapeHtml(item.id)}" ${completed >= item.count ? "disabled" : ""}>${completed >= item.count ? "اكتمل" : "تم الذكر"}</button>
+            <button class="text-action" type="button" data-reset-dhikr="${escapeHtml(item.id)}" ${completed === 0 ? "disabled" : ""}>إعادة</button>
+          </div>
+        </div>
+      </article>`;
+    }).join("");
+  }
+
+  religiousView.querySelectorAll("[data-religious-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const selectedTab = button.dataset.religiousTab;
+      religiousView.querySelectorAll("[data-religious-tab]").forEach((tab) => {
+        const selected = tab === button;
+        tab.classList.toggle("active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+      });
+      religiousView.querySelector("#quranPanel").hidden = selectedTab !== "quran";
+      religiousView.querySelector("#adhkarPanel").hidden = selectedTab !== "adhkar";
+      if (selectedTab === "quran") void loadQuranSurahs();
+      else renderAdhkar();
+    });
+  });
+  religiousView.querySelector("#adhkarCategory").addEventListener("change", renderAdhkar);
+  religiousView.querySelector("#quranSurah").addEventListener("change", () => void loadQuranSurah());
+  religiousView.querySelector("#quranReciter").addEventListener("change", () => void loadQuranSurah());
+  religiousView.querySelector("#quranStartAyah").addEventListener("change", () => {
+    const start = Number(quranStartSelect.value);
+    if (Number(quranEndSelect.value) < start) quranEndSelect.value = String(start);
+    updateQuranAyahSelection(start - 1, false);
+  });
+  religiousView.querySelector("#quranEndAyah").addEventListener("change", () => {
+    const end = Number(quranEndSelect.value);
+    if (Number(quranStartSelect.value) > end) quranStartSelect.value = String(end);
+    updateQuranAyahSelection(Number(quranStartSelect.value) - 1, false);
+  });
+  religiousView.querySelector("#quranAyahList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-quran-ayah-index]");
+    if (button) updateQuranAyahSelection(Number(button.dataset.quranAyahIndex));
+  });
+  quranPlayButton.addEventListener("click", startQuranPlayback);
+  quranStopButton.addEventListener("click", () => stopQuranPlayback());
+  quranAudio.addEventListener("ended", () => {
+    if (!quranPlaybackActive) return;
+    if (quranRepeatIndex < quranRepeatLimit) {
+      quranRepeatIndex += 1;
+      void playCurrentQuranAyah(true);
+      return;
+    }
+    if (quranCurrentIndex < quranEndIndex) {
+      quranCurrentIndex += 1;
+      quranRepeatIndex = 1;
+      updateQuranAyahSelection(quranCurrentIndex, false);
+      void playCurrentQuranAyah();
+      return;
+    }
+    quranPlaybackActive = false;
+    quranPlayButton.disabled = false;
+    quranStopButton.disabled = true;
+    setQuranPlaybackStatus("اكتملت تلاوة نطاق الآيات المحدد.");
+  });
+  quranAudio.addEventListener("error", () => {
+    if (!quranPlaybackActive) return;
+    quranPlaybackActive = false;
+    quranPlayButton.disabled = false;
+    quranStopButton.disabled = true;
+    setQuranPlaybackStatus(
+      navigator.onLine ? "تعذّر تحميل ملف التلاوة. تحققي من الاتصال أو اختاري قارئًا آخر." : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل التلاوة.",
+      true
+    );
+  });
+  religiousView.querySelector("#adhkarList").addEventListener("click", (event) => {
+    const incrementButton = event.target.closest("[data-increment-dhikr]");
+    const resetButton = event.target.closest("[data-reset-dhikr]");
+    if (incrementButton) {
+      const item = adhkar.find(({ id }) => id === incrementButton.dataset.incrementDhikr);
+      if (item) adhkarCounts.set(item.id, Math.min(item.count, (adhkarCounts.get(item.id) || 0) + 1));
+      renderAdhkar();
+    } else if (resetButton) {
+      adhkarCounts.delete(resetButton.dataset.resetDhikr);
+      renderAdhkar();
+    }
+  });
+  window.addEventListener("online", updateQuranConnectivity);
+  window.addEventListener("offline", updateQuranConnectivity);
+  updateQuranConnectivity();
+
+  const viewRenderers = {
+    "دوراتي": renderMyCourses,
+    "المكتبة": renderLibrary,
+    "الاختبارات": renderTests,
+    "الجدول": renderSchedule,
+    "الرسائل": renderMessages,
+    "تعلم الأطفال": renderKidsLessons,
+    "تعلم الكبار": renderAdultCourses,
+    "القرآن والأذكار": () => void loadQuranSurahs(),
+    "لوحة الإدارة": () => void loadAdminUsers(true),
+    "الإعدادات": () => {
+      const profile = appStore.getState().profile;
+      profileForm.elements.displayName.value = profile?.name || "";
+      profileForm.elements.email.value = profile?.email || "";
+      settingsView.querySelector("#profilePhotoPreview").src =
+        profile?.photoUrl || document.getElementById("profilePhoto").src;
+    }
+  };
+  document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+    item.addEventListener("click", () => {
+      try {
+        viewRenderers[item.dataset.view]?.();
+      } catch (error) {
+        showToast(`تعذّر تحميل القسم: ${error.message}`);
+      }
+    });
+  });
+
+  content.addEventListener("click", async (event) => {
+    const storyChapterButton = event.target.closest("[data-show-story-chapter]");
+    if (storyChapterButton) {
+      try {
+        const story = getStoryById(storyChapterButton.dataset.storyId, getStoryCollection());
+        const part = story.parts[Number(storyChapterButton.dataset.partIndex)];
+        const chapter = part?.chapters[Number(storyChapterButton.dataset.chapterIndex)];
+        if (!chapter) throw new Error("الفصل المطلوب غير موجود.");
+        storyReaderView.querySelector("#storyChapterTitle").textContent = chapter.title;
+        storyReaderView.querySelector("#storyChapterText").textContent = chapter.text;
+        storyReaderView.querySelectorAll("[data-show-story-chapter]").forEach((button) => {
+          button.classList.toggle("active", button === storyChapterButton);
+        });
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const chapterButton = event.target.closest("[data-show-novel-chapter]");
+    if (chapterButton) {
+      try {
+        const novel = getNovelById(chapterButton.dataset.novelId, getNovelCollection());
+        const part = novel.parts[Number(chapterButton.dataset.partIndex)];
+        const chapter = part?.chapters[Number(chapterButton.dataset.chapterIndex)];
+        if (!chapter) throw new Error("الفصل المطلوب غير موجود.");
+        novelReaderView.querySelector("#novelChapterTitle").textContent = chapter.title;
+        novelReaderView.querySelector("#novelChapterText").textContent = chapter.text;
+        novelReaderView.querySelectorAll("[data-show-novel-chapter]").forEach((button) => {
+          button.classList.toggle("active", button === chapterButton);
+        });
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const goViewButton = event.target.closest("[data-go-view]");
+    if (goViewButton) {
+      const targetView = [...document.querySelectorAll(".nav-item[data-view]")]
+        .find((item) => item.dataset.view === goViewButton.dataset.goView);
+      if (targetView) targetView.click();
+      else showToast(`القسم غير موجود: ${goViewButton.dataset.goView}`);
+      return;
+    }
+
+    const enrollButton = event.target.closest("[data-enroll-level]");
+    if (enrollButton) {
+      const { audience, language, level } = enrollButton.dataset;
+      const { course, level: courseLevel } = getCourseLevel(audience, language, level);
+      const id = levelEntryId(audience, language, level);
+      if (appStore.getState().enrollments.some((entry) => entry.id === id)) {
+        showToast("هذا المستوى موجود بالفعل في دوراتك.");
+        return;
+      }
+      appStore.addEnrollment({
+        id,
+        audience,
+        languageId: language,
+        levelId: level,
+        enrolledAt: new Date().toISOString()
+      });
+      showToast(`تمت إضافة ${course.language} · ${courseLevel.label} إلى دوراتك لهذه الجلسة.`);
+      return;
+    }
+
+    const catalogTestButton = event.target.closest("[data-catalog-test]");
+    if (catalogTestButton) {
+      try {
+        appStore.setCurrentLevel({
+          audience: catalogTestButton.dataset.audience,
+          languageId: catalogTestButton.dataset.language,
+          levelId: catalogTestButton.dataset.level,
+          rootView: "الاختبارات",
+          returnView: "الاختبارات"
+        });
+        openTest(catalogTestButton.dataset.catalogTest);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const removeScheduleButton = event.target.closest("[data-remove-schedule]");
+    if (removeScheduleButton) {
+      appStore.removeScheduleEntry(removeScheduleButton.dataset.removeSchedule);
+      renderSchedule();
+      showToast("تم حذف الموعد.");
+      return;
+    }
+
+    const levelButton = event.target.closest("[data-open-level]");
+    if (levelButton) {
+      try {
+        renderLevelDetails(levelButton.dataset.audience, levelButton.dataset.language, levelButton.dataset.openLevel);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const lessonButton = event.target.closest("[data-open-lesson]");
+    if (lessonButton) {
+      try {
+        openLesson(lessonButton.dataset.openLesson);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const testButton = event.target.closest("[data-open-test]");
+    if (testButton) {
+      try {
+        openTest(testButton.dataset.openTest);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const storyButton = event.target.closest("[data-open-story]");
+    if (storyButton) {
+      try {
+        openStory(storyButton.dataset.openStory, storyButton.dataset.backView, storyButton.dataset.navView);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const novelButton = event.target.closest("[data-open-novel]");
+    if (novelButton) {
+      try {
+        openNovel(novelButton.dataset.openNovel, novelButton.dataset.backView, novelButton.dataset.navView);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+
+    const backButton = event.target.closest("[data-back-view]");
+    if (backButton) {
+      showView(backButton.dataset.backView, backButton.dataset.navView);
+      return;
+    }
+
+    const speakButton = event.target.closest("[data-speak]");
+    if (speakButton) {
+      if (!("speechSynthesis" in window)) {
+        showToast("ميزة النطق غير مدعومة في هذا المتصفح.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(speakButton.dataset.speak);
+      utterance.lang = speakButton.dataset.language;
+      window.speechSynthesis.speak(utterance);
+      return;
+    }
+
+    const recordButton = event.target.closest("[data-record]");
+    if (!recordButton) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      showToast("تسجيل الصوت غير مدعوم في هذا المتصفح.");
+      return;
+    }
+
+    try {
+      if (recording?.button === recordButton) {
+        recording.recorder.stop();
+        return;
+      }
+      if (recording) recording.recorder.stop();
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recording = { button: recordButton, recorder };
+      recordButton.disabled = true;
+      recorder.addEventListener("dataavailable", (recordingEvent) => {
+        if (recordingEvent.data.size) chunks.push(recordingEvent.data);
+      });
+      recorder.addEventListener("stop", () => {
+        const result = recordButton.closest(".lesson-card").querySelector(".recording-result");
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+        result.replaceChildren(audio);
+        stream.getTracks().forEach((track) => track.stop());
+        recordButton.disabled = false;
+        recordButton.innerHTML = '<i data-lucide="mic"></i> سجّل مرة أخرى';
+        if (window.lucide) window.lucide.createIcons();
+        if (recording?.recorder === recorder) recording = null;
+        showToast("اكتمل التسجيل. يمكنك الاستماع إليه هنا.");
+      });
+      recorder.start();
+      recordButton.disabled = false;
+      recordButton.innerHTML = '<i data-lucide="square"></i> إيقاف التسجيل';
+      if (window.lucide) window.lucide.createIcons();
+    } catch (error) {
+      showToast(error.name === "NotAllowedError"
+        ? "يلزم السماح باستخدام الميكروفون لتسجيل صوتك."
+        : `تعذّر بدء التسجيل: ${error.message}`);
+    }
+  });
+
+  menuBtn.addEventListener("click", () => {
+    sidebar.classList.add("open");
+    overlay.classList.add("show");
+  });
+  overlay.addEventListener("click", closeMobileMenu);
+
+  document.getElementById("browseBtn").addEventListener("click", () => {
+    document.querySelector('[data-view="تعلم الكبار"]').click();
+  });
+  document.getElementById("viewAllBtn").addEventListener("click", () => {
+    document.querySelector('[data-view="دوراتي"]').click();
+  });
+  document.getElementById("rankBtn").addEventListener("click", () => showToast("لوحة المتصدرين الأسبوعية"));
+  document.getElementById("profileBtn").addEventListener("click", () => {
+    document.querySelector('[data-view="الإعدادات"]').click();
+  });
+  document.querySelector(".notification-btn").addEventListener("click", () => showToast("لا توجد إشعارات جديدة."));
+  document.getElementById("scheduleShortcut").addEventListener("click", () => {
+    document.querySelector('[data-view="الجدول"]').click();
+  });
+  document.querySelectorAll(".course-play").forEach((button) => {
+    button.addEventListener("click", () => document.querySelector('[data-view="تعلم الكبار"]').click());
+  });
+  document.querySelectorAll(".join-btn").forEach((button) => {
+    button.addEventListener("click", () => document.querySelector('[data-view="الجدول"]').click());
+  });
+  document.querySelector(".sidebar .brand").addEventListener("click", (event) => {
+    event.preventDefault();
+    document.querySelector('[data-view="الرئيسية"]').click();
+  });
+
+  document.getElementById("searchInput").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.currentTarget.value.trim()) return;
+    const query = event.currentTarget.value.trim().toLocaleLowerCase();
+    const matchingStory = stories.find((story) =>
+      `${story.title} ${story.summary} ${story.language}`.toLocaleLowerCase().includes(query)
+    );
+    if (matchingStory) {
+      appStore.setLanguage("stories", matchingStory.languageId);
+      appStore.setStoryAudience(matchingStory.audience);
+      renderStories();
+      showView("القصص", "القصص");
+    } else {
+      showToast(`لا توجد نتائج عن: ${event.currentTarget.value.trim()}`);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      document.getElementById("searchInput").focus();
+    }
+  });
+
+  document.getElementById("chartPeriod").addEventListener("change", (event) => {
+    showToast(`تم اختيار ${event.target.value}.`);
+  });
+
+  const themeToggle = document.getElementById("themeToggle");
+  themeToggle.addEventListener("click", () => {
+    const nextTheme = appStore.getState().theme === "dark" ? "light" : "dark";
+    appStore.setTheme(nextTheme);
+  });
+
+  let previousProfile;
+  appStore.subscribe((state) => {
+    document.body.classList.toggle("theme-dark", state.theme === "dark");
+    document.body.dataset.background = state.background;
+    document.getElementById("adminNavItem").hidden = !state.profile?.isAdmin;
+    if (state.profile !== previousProfile) {
+      previousProfile = state.profile;
+      document.body.classList.toggle("authenticated", Boolean(state.profile));
+      profileForm.elements.displayName.value = state.profile?.name || "";
+      profileForm.elements.email.value = state.profile?.email || "";
+      settingsView.querySelector("#profilePhotoPreview").src =
+        state.profile?.photoUrl || document.getElementById("profilePhoto").src;
+      renderMessages();
+    }
+    backgroundsView.querySelectorAll("[data-background-choice]").forEach((button) => {
+      const isSelected = button.dataset.backgroundChoice === state.background;
+      button.classList.toggle("selected", isSelected);
+      button.setAttribute("aria-pressed", String(isSelected));
+    });
+    const coursesBadge = document.getElementById("coursesBadge");
+    coursesBadge.textContent = String(state.enrollments.length);
+    coursesBadge.hidden = state.enrollments.length === 0;
+    childrenView.querySelector("#kidsLanguage").value = state.languages.children;
+    childrenView.querySelector("#kidsLevel").value = state.levels.children;
+    adultsView.querySelector("#adultsLanguage").value = state.languages.adults;
+    storiesView.querySelector("#storiesLanguage").value = state.languages.stories;
+    storiesView.querySelector("#storiesAudience").value = state.storyAudience;
+    themeToggle.setAttribute("aria-label", state.theme === "dark" ? "تفعيل المظهر النهاري" : "تفعيل المظهر الليلي");
+    themeToggle.innerHTML = `<i data-lucide="${state.theme === "dark" ? "sun" : "moon"}"></i>`;
+    if (window.lucide) window.lucide.createIcons();
+
+    if (state.profile) {
+      document.getElementById("profileName").textContent = state.profile.name;
+      document.getElementById("userGreeting").textContent = `أهلًا بك، ${state.profile.name} 👋`;
+      if (state.profile.photoUrl) {
+        document.getElementById("profilePhoto").src = state.profile.photoUrl;
+      }
+      authMessage.textContent = "";
+      authMessage.classList.remove("error");
+    }
+    if (!state.profile?.isAdmin && state.activeView === "لوحة الإدارة") {
+      showView("الرئيسية", "الرئيسية");
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      showToast(`تعذّر تسجيل الخروج: ${error.message}`);
+    }
+  });
+
+  signInButton.addEventListener("click", async () => {
+    if (!requireFirebaseConfig()) return;
+    signInButton.disabled = true;
+    setAuthMessage("جارٍ فتح نافذة Google...");
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setAuthMessage(getAuthErrorMessage(error), true);
+    } finally {
+      signInButton.disabled = false;
+    }
+  });
+
+  emailMethodButton.addEventListener("click", () => setAuthMethod("email"));
+  phoneMethodButton.addEventListener("click", () => setAuthMethod("phone"));
+  [emailMethodButton, phoneMethodButton].forEach((button) => {
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const nextMethod = button === emailMethodButton ? "phone" : "email";
+      setAuthMethod(nextMethod);
+      (nextMethod === "email" ? emailMethodButton : phoneMethodButton).focus();
+    });
+  });
+  document.getElementById("emailModeToggle").addEventListener("click", () => {
+    setEmailAuthMode(emailAuthMode === "signIn" ? "register" : "signIn");
+  });
+
+  emailAuthForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!requireFirebaseConfig()) return;
+
+    const formData = new FormData(emailAuthForm);
+    const email = String(formData.get("email")).trim();
+    const password = String(formData.get("password"));
+    emailSubmitButton.disabled = true;
+    setAuthMessage(emailAuthMode === "register" ? "جارٍ إنشاء الحساب..." : "جارٍ تسجيل الدخول...");
+    try {
+      if (emailAuthMode === "register") {
+        await createEmailAccount(email, password);
+        setAuthMessage("تم إنشاء الحساب وتسجيل الدخول.");
+      } else {
+        await signInWithEmailPassword(email, password);
+        setAuthMessage("تم تسجيل الدخول.");
+      }
+    } catch (error) {
+      setAuthMessage(getAuthErrorMessage(error), true);
+    } finally {
+      emailSubmitButton.disabled = false;
+    }
+  });
+
+  phoneAuthForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!requireFirebaseConfig()) return;
+
+    const rawPhoneNumber = String(new FormData(phoneAuthForm).get("phone"));
+    const phoneNumber = rawPhoneNumber
+      .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+      .replace(/[\s()-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
+      setAuthMessage("أدخلي رقم الهاتف بصيغة دولية مثل ‎+9665XXXXXXXX.", true);
+      return;
+    }
+
+    sendPhoneCodeButton.disabled = true;
+    setAuthMessage("جارٍ التحقق من reCAPTCHA وإرسال الرمز...");
+    try {
+      await sendPhoneVerification(phoneNumber, "phoneRecaptcha", () => {
+        setAuthMessage("انتهت صلاحية التحقق؛ أرسلي الرمز من جديد.", true);
+      });
+      phoneCodeForm.hidden = false;
+      phoneCodeForm.elements.code.value = "";
+      phoneCodeForm.elements.code.focus();
+      setAuthMessage("أُرسل رمز التحقق برسالة SMS. أدخليه لإكمال الدخول.");
+    } catch (error) {
+      setAuthMessage(getAuthErrorMessage(error), true);
+    } finally {
+      sendPhoneCodeButton.disabled = false;
+    }
+  });
+
+  phoneCodeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!requireFirebaseConfig()) return;
+
+    const code = String(new FormData(phoneCodeForm).get("code"))
+      .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+      .trim();
+    if (!/^\d{6}$/.test(code)) {
+      setAuthMessage("أدخلي رمز التحقق المكوّن من 6 أرقام.", true);
+      return;
+    }
+
+    const verifyButton = phoneCodeForm.querySelector('[type="submit"]');
+    verifyButton.disabled = true;
+    setAuthMessage("جارٍ التحقق من الرمز...");
+    try {
+      await confirmPhoneVerification(code);
+      setAuthMessage("تم التحقق من رقم الهاتف وتسجيل الدخول.");
+    } catch (error) {
+      setAuthMessage(getAuthErrorMessage(error), true);
+    } finally {
+      verifyButton.disabled = false;
+    }
+  });
+
+  document.getElementById("resendPhoneCodeBtn").addEventListener("click", () => {
+    phoneAuthForm.requestSubmit();
+  });
+
+  anonymousSignInButton.addEventListener("click", async () => {
+    if (!requireFirebaseConfig()) return;
+    anonymousSignInButton.disabled = true;
+    setAuthMessage("جارٍ إنشاء جلسة ضيف...");
+    try {
+      await signInAnonymously();
+      setAuthMessage("تم تسجيل الدخول كضيف.");
+    } catch (error) {
+      setAuthMessage(getAuthErrorMessage(error), true);
+    } finally {
+      anonymousSignInButton.disabled = false;
+    }
+  });
+
+  function updateAuthenticatedUser(profile) {
+    if (appStore.getState().profile?.uid !== profile?.uid) {
+      appStore.clearUserData();
+      showView("الرئيسية", "الرئيسية");
+      renderMyCourses();
+      renderSchedule();
+      renderTests();
+    }
+    appStore.setProfile(profile);
+    renderMessages();
+    if (!profile) {
+      authMessage.textContent = "اختاري طريقة الدخول لفتح المنصة ومتابعة تقدمك.";
+      authMessage.classList.remove("error");
+      return;
+    }
+  }
+
+  if (hasFirebaseConfig()) {
+    authMessage.textContent = "جارٍ الاتصال بخدمة تسجيل الدخول...";
+    try {
+      await observeAuthState(updateAuthenticatedUser, (error) => {
+        authMessage.textContent = `تعذّر التحقق من جلسة الدخول: ${error.message}`;
+        authMessage.classList.add("error");
+      });
+    } catch (error) {
+      authMessage.textContent = `تعذّر تهيئة Firebase: ${error.message}`;
+      authMessage.classList.add("error");
+    }
+  } else {
+    authMessage.textContent = "أكملي إعداد Firebase وفعّلي طرق الدخول المطلوبة.";
+    authMessage.classList.add("error");
+  }
+
+  const date = new Intl.DateTimeFormat("ar-SA", {
+    weekday: "long",
+    month: "long",
+    day: "numeric"
+  }).format(new Date());
+  document.getElementById("todayDate").textContent = date;
+});

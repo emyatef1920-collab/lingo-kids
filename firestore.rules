@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function activeUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && !exists(/databases/$(database)/documents/bannedUsers/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return activeUser() && request.auth.token.admin == true;
+    }
+
+    function noBlocksBetween(firstUid, secondUid) {
+      return !exists(/databases/$(database)/documents/users/$(firstUid)/blocked/$(secondUid))
+        && !exists(/databases/$(database)/documents/users/$(secondUid)/blocked/$(firstUid));
+    }
+
+    function validMessage() {
+      return request.resource.data.keys().hasAll([
+          'senderId', 'senderName', 'senderPhotoUrl', 'text', 'sentAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'senderId', 'senderName', 'senderPhotoUrl', 'text', 'sentAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.senderName.size() <= 100
+        && request.resource.data.senderPhotoUrl is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.sentAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && request.resource.data.senderName
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.senderPhotoUrl
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photoUrl;
+    }
+
+    function acceptedFriendship(friendshipId) {
+      let path = /databases/$(database)/documents/friendships/$(friendshipId);
+      return activeUser()
+        && exists(path)
+        && get(path).data.status == 'accepted'
+        && request.auth.uid in get(path).data.members
+        && noBlocksBetween(get(path).data.members[0], get(path).data.members[1]);
+    }
+
+    match /users/{uid} {
+      allow get: if activeUser();
+      allow list: if false;
+      allow create, update: if activeUser()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.photoUrl is string
+        && request.resource.data.photoUrl.size() <= 2048
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /blocked/{blockedUid} {
+        allow get, list: if activeUser() && request.auth.uid == uid;
+        allow create: if activeUser()
+          && request.auth.uid == uid
+          && blockedUid != uid
+          && exists(/databases/$(database)/documents/users/$(blockedUid))
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if activeUser() && request.auth.uid == uid;
+      }
+    }
+
+    match /publicMessages/{messageId} {
+      allow read: if activeUser();
+      allow create: if activeUser() && validMessage();
+      allow update, delete: if false;
+    }
+
+    match /friendships/{friendshipId} {
+      allow read: if activeUser() && request.auth.uid in resource.data.members;
+      allow create: if activeUser()
+        && request.resource.data.keys().hasAll([
+          'members', 'requesterId', 'recipientId', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'members', 'requesterId', 'recipientId', 'status', 'createdAt'
+        ])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.recipientId is string
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.members.hasAll([
+          request.auth.uid, request.resource.data.recipientId
+        ])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
+        && noBlocksBetween(request.auth.uid, request.resource.data.recipientId);
+      allow update: if activeUser()
+        && request.auth.uid in resource.data.members
+        && request.auth.uid == resource.data.recipientId
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['accepted', 'rejected'];
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if acceptedFriendship(friendshipId);
+        allow create: if acceptedFriendship(friendshipId) && validMessage();
+        allow update, delete: if false;
+      }
+    }
+
+    match /bannedUsers/{uid} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
