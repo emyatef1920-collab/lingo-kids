@@ -5,8 +5,9 @@ import {
 } from "./courses.js";
 import { stories } from "./stories.js";
 import { demoNovels } from "./novel-library.js";
+import { childrenNovels } from "./children-novels.js";
 
-export const novels = demoNovels;
+export const novels = [...demoNovels, ...childrenNovels];
 export { adultCourses, childrenCourses, languages, stories };
 
 export function getCourseLevel(audience, languageId, levelId) {

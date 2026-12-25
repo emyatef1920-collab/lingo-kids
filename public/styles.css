@@ -1677,3 +1677,108 @@ body:not(.authenticated) .skip-link { display: none; }
 .theme-dark .bar b { background: var(--bg); color: var(--text); }
 .theme-dark .schedule-line { background: #3c3956; }
 .theme-dark .schedule-item time { color: var(--muted); }
+
+
+/* استماع القصص والروايات وروايات الأطفال */
+.library-card-actions, .story-actions, .catalog-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.listen-icon-btn {
+  width: 38px; height: 38px; flex: 0 0 auto;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 11px;
+  background: var(--surface); color: var(--purple); cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.listen-icon-btn svg { width: 18px; height: 18px; }
+.listen-icon-btn:hover { border-color: var(--purple); background: var(--purple-soft); transform: translateY(-1px); }
+.listen-icon-btn:focus-visible, .page-speak-btn:focus-visible, .reader-page-btn:focus-visible, .reader-page-jump select:focus-visible {
+  outline: 2px solid var(--purple); outline-offset: 2px;
+}
+.listen-icon-btn.is-speaking, .page-speak-btn.is-speaking {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(135deg, #6366f1, #7c3aed);
+  box-shadow: 0 10px 22px -10px rgba(99, 102, 241, .8);
+}
+.listen-icon-btn.is-speaking:hover { color: #fff; }
+.listen-icon-btn.is-speaking svg, .page-speak-btn.is-speaking svg { animation: speakPulse 1.1s ease-in-out infinite; }
+@keyframes speakPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+.story-actions { margin-top: 11px; }
+.story-actions .read-story-btn { margin-top: 0; cursor: pointer; }
+.story-actions .listen-icon-btn { width: 34px; height: 34px; border-radius: 9px; }
+.library-card-pages { display: flex; align-items: center; gap: 6px; margin: -10px 0 16px; color: var(--purple); font-size: 12px; font-weight: 700; }
+.library-card-pages svg { width: 14px; height: 14px; }
+.reader-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.page-speak-btn { cursor: pointer; }
+.page-speak-btn.is-speaking:hover { color: #fff; }
+.page-speak-btn .page-speak-label { display: inline; }
+.reader-page-bar {
+  position: sticky; top: 92px; z-index: 6;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 16px 0; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); box-shadow: 0 8px 24px -18px rgba(43, 37, 82, .5);
+}
+.reader-page-btn { min-height: 38px; padding: 0 12px; cursor: pointer; }
+.reader-page-btn svg { width: 15px; height: 15px; }
+.reader-page-btn:disabled { opacity: .45; cursor: not-allowed; }
+.reader-page-jump { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.reader-page-jump select {
+  height: 36px; min-width: 74px; border: 1px solid var(--line); border-radius: 9px;
+  padding: 0 8px; background: var(--bg); color: var(--text); font: inherit; font-weight: 700;
+}
+.reader-page-progress { color: var(--purple); font-size: 12px; font-weight: 800; }
+.kids-novels-section { margin-top: 30px; padding-top: 24px; border-top: 1px dashed var(--line); }
+.kids-novels-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.kids-novels-heading h3 { margin: 4px 0 6px; font-size: 21px; }
+.kids-novels-heading p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.kids-novel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.kids-novel-card {
+  display: flex; gap: 12px; min-width: 0; padding: 12px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.kids-novel-card:hover { transform: translateY(-4px); border-color: #f0c36a; box-shadow: var(--shadow); }
+.kids-novel-cover {
+  width: 78px; min-height: 108px; flex: 0 0 auto;
+  display: grid; place-items: center; border-radius: 13px;
+  background: linear-gradient(145deg, #fff1c9, #ffe4ef); font-size: 36px;
+}
+.kids-novel-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.kids-novel-copy h3 { margin: 2px 0; font-size: 15px; }
+.kids-novel-copy > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.kids-novel-copy > p.kids-novel-meta { display: flex; align-items: center; gap: 5px; color: #b07a1f; font-weight: 700; }
+.kids-novel-meta svg { width: 13px; height: 13px; }
+.kids-novel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; }
+.kids-novel-actions .soft-action { min-height: 36px; padding: 0 11px; font-size: 12px; cursor: pointer; }
+.kids-novel-actions .listen-icon-btn { width: 36px; height: 36px; }
+
+.theme-dark .listen-icon-btn { background: #28273a; color: #c7c0ff; border-color: var(--line); }
+.theme-dark .listen-icon-btn:hover { background: var(--purple-soft); border-color: #7c6ff0; }
+.theme-dark .listen-icon-btn.is-speaking, .theme-dark .page-speak-btn.is-speaking { background: linear-gradient(135deg, #6366f1, #7c3aed); color: #fff; }
+.theme-dark .kids-novel-card { background: #28273a; border-color: #3a3752; }
+.theme-dark .kids-novel-cover { background: linear-gradient(145deg, #3b3350, #3a2f47); }
+.theme-dark .kids-novel-copy > p.kids-novel-meta { color: #f0c36a; }
+.theme-dark .reader-page-bar { background: #28273a; border-color: var(--line); }
+.theme-dark .reader-page-jump select { background: var(--bg); color: var(--text); }
+.theme-dark .story-actions .read-story-btn { background: var(--purple-soft); color: #d6d0ff; }
+.theme-dark .reader-page-progress, .theme-dark .library-card-pages { color: #b8b0ff; }
+
+@media (max-width: 900px) {
+  .kids-novel-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+}
+@media (max-width: 620px) {
+  .kids-novel-grid { grid-template-columns: 1fr; }
+  .kids-novels-heading h3 { font-size: 18px; }
+  .reader-page-bar { top: 78px; padding: 10px; gap: 6px; }
+  .reader-page-progress { width: 100%; order: 3; text-align: center; }
+  .reader-page-jump { margin-inline-start: auto; }
+  .reader-page-jump select { min-width: 66px; padding: 0 6px; }
+  .reader-page-btn { padding: 0 10px; font-size: 12px; }
+  .library-card-actions { gap: 6px; }
+  .library-card-footer { gap: 8px; }
+  .library-grid { grid-template-columns: 1fr; gap: 14px; }
+  .library-card { min-width: 0; }
+  .kids-novel-cover { width: 66px; min-height: 96px; font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listen-icon-btn.is-speaking svg, .page-speak-btn.is-speaking svg { animation: none; }
+}

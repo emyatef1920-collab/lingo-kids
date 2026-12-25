@@ -12,7 +12,7 @@ export function findSpeechVoice(voices, language) {
 export function splitSpeechText(text, maxCharacters = maxUtteranceCharacters) {
   const normalized = String(text).trim();
   if (!normalized) return [];
-  const sentences = normalized.match(/[^.!?؟。]+[.!?؟。]+|[^.!?؟。]+$/gu) || [normalized];
+  const sentences = normalized.match(/[^.!?؟。]+[.!?؟。]+[»"”’)\]]*|[^.!?؟。]+$/gu) || [normalized];
   const chunks = [];
   let current = "";
 
@@ -74,6 +74,7 @@ export async function speakText(text, language, {
   synthesis = globalThis.speechSynthesis,
   createUtterance = (value) => new SpeechSynthesisUtterance(value),
   onError = () => {},
+  onEnd = () => {},
   voiceTimeoutMs = 1200
 } = {}) {
   if (!synthesis) throw new Error("ميزة الاستماع غير مدعومة في هذا المتصفح.");
@@ -89,7 +90,8 @@ export async function speakText(text, language, {
   if (!chunks.length) throw new Error("لا يوجد نص لتشغيله.");
 
   let errorReported = false;
-  chunks.forEach((chunk) => {
+  let ended = false;
+  chunks.forEach((chunk, index) => {
     const utterance = createUtterance(chunk);
     utterance.lang = language;
     if (voice) utterance.voice = voice;
@@ -100,6 +102,13 @@ export async function speakText(text, language, {
         ? `لا يتوفر صوت ${language} على هذا الجهاز. ثبّت صوتًا لهذه اللغة من إعدادات النظام.`
         : `تعذّر تشغيل الصوت${event.error ? `: ${event.error}` : ""}.`);
     };
+    if (index === chunks.length - 1) {
+      utterance.onend = () => {
+        if (ended || request !== activeRequest) return;
+        ended = true;
+        onEnd();
+      };
+    }
     synthesis.speak(utterance);
   });
   return chunks.length;
