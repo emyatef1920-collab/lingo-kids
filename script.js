@@ -2317,7 +2317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
     religiousView.querySelector("#adhkarList").innerHTML = visibleAdhkar.map((item) => {
       const completed = adhkarCounts.get(item.id) || 0;
-      return `<article class="dhikr-card">
+      return `<article class="dhikr-card" data-dhikr-id="${escapeHtml(item.id)}">
         <div class="dhikr-card-heading"><span>${escapeHtml(item.title)}</span><span>${completed} / ${item.count}</span></div>
         <p class="dhikr-text">${escapeHtml(item.text)}</p>
         <div class="dhikr-card-footer">
@@ -2709,20 +2709,513 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector('[data-view="الرئيسية"]').click();
   });
 
-  document.getElementById("searchInput").addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || !event.currentTarget.value.trim()) return;
-    const query = event.currentTarget.value.trim().toLocaleLowerCase();
-    const matchingStory = stories.find((story) =>
-      `${story.title} ${story.summary} ${story.language}`.toLocaleLowerCase().includes(query)
-    );
-    if (matchingStory) {
-      appStore.setLanguage("stories", matchingStory.languageId);
-      appStore.setStoryAudience(matchingStory.audience);
-      renderStories();
-      showView("القصص", "القصص");
-    } else {
-      showToast(`لا توجد نتائج عن: ${event.currentTarget.value.trim()}`);
+  const searchInput = document.getElementById("searchInput");
+  const searchBox = searchInput.closest(".search-wrap");
+  const searchPanel = document.createElement("div");
+  searchPanel.className = "search-results";
+  searchPanel.id = "searchResults";
+  searchPanel.hidden = true;
+  searchPanel.setAttribute("role", "listbox");
+  searchPanel.setAttribute("aria-label", "نتائج البحث");
+  searchBox.appendChild(searchPanel);
+  searchInput.setAttribute("role", "combobox");
+  searchInput.setAttribute("aria-autocomplete", "list");
+  searchInput.setAttribute("aria-expanded", "false");
+  searchInput.setAttribute("aria-controls", "searchResults");
+  searchInput.setAttribute("autocomplete", "off");
+
+  const searchGroupMeta = {
+    section: { label: "أقسام الموقع", icon: "compass" },
+    lesson: { label: "الدروس", icon: "book-open" },
+    test: { label: "الاختبارات", icon: "clipboard-check" },
+    story: { label: "القصص", icon: "book-heart" },
+    novel: { label: "الروايات", icon: "book-marked" },
+    foundation: { label: "التأسيس: الحروف والأعداد", icon: "languages" },
+    dhikr: { label: "الأذكار", icon: "sparkles" },
+    surah: { label: "سور القرآن", icon: "book-open" }
+  };
+  const searchGroupLimit = 5;
+  const searchTotalLimit = 20;
+  let searchResults = [];
+  let searchActiveIndex = -1;
+  let searchTimer;
+  const searchExtraEntries = [];
+  let searchExtrasStarted = false;
+
+  function normalizeSearchText(value) {
+    return String(value ?? "")
+      .toLocaleLowerCase()
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/[\u200c-\u200f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function escapeSearchRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function highlightSearchMatch(text, tokens) {
+    const escaped = escapeHtml(String(text ?? ""));
+    if (!tokens.length) return escaped;
+    const arabicVariants = { "ا": "[اأإآٱ]", "ه": "[هة]", "ي": "[يى]" };
+    const optionalMarks = "[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]*";
+    const pattern = tokens
+      .map((token) => [...token].map((char) => arabicVariants[char] || escapeSearchRegExp(char)).join(optionalMarks))
+      .filter(Boolean)
+      .join("|");
+    if (!pattern) return escaped;
+    try {
+      return escaped.replace(new RegExp(`(${pattern})`, "gi"), "<mark>$1</mark>");
+    } catch {
+      return escaped;
     }
+  }
+
+  function buildSearchSnippet(text, maxLength = 96) {
+    const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+    return clean.length > maxLength ? `${clean.slice(0, maxLength).trim()}…` : clean;
+  }
+
+  function collectSearchEntries() {
+    const entries = [];
+    const sections = [
+      { title: "الرئيسية", view: "الرئيسية", keywords: "لوحة التحكم" },
+      { title: "دوراتي", view: "دوراتي", keywords: "مساراتي المستويات المسجلة" },
+      { title: "المكتبة", view: "المكتبة", keywords: "القراءة القصص والروايات" },
+      { title: "الاختبارات", view: "الاختبارات", keywords: "اختبار نتائج" },
+      { title: "الجدول", view: "الجدول", keywords: "المواعيد الحصص" },
+      { title: "الرسائل", view: "الرسائل", keywords: "المحادثات الأصدقاء" },
+      { title: "تعلم الأطفال", view: "تعلم الأطفال", keywords: "الأطفال" },
+      { title: "تعلم الكبار", view: "تعلم الكبار", keywords: "الكبار" },
+      { title: "التأسيس: الحروف والأعداد", view: "التأسيس", keywords: "الحروف الأعداد" },
+      { title: "القصص", view: "القصص", keywords: "قصص" },
+      { title: "القرآن الكريم", view: "القرآن والأذكار", tab: "quran", keywords: "السور التلاوة الآيات" },
+      { title: "الأذكار", view: "القرآن والأذكار", tab: "adhkar", keywords: "ذكر" },
+      { title: "الخلفيات", view: "الخلفيات", keywords: "المظهر الثيم" },
+      { title: "الإعدادات", view: "الإعدادات", keywords: "الملف الشخصي الحساب كلمة المرور" }
+    ];
+    if (appStore.getState().profile?.isAdmin) {
+      sections.push({ title: "لوحة الإدارة", view: "لوحة الإدارة", keywords: "المستخدمون الحظر" });
+    }
+    for (const section of sections) {
+      entries.push({
+        type: "section", group: "section",
+        title: section.title,
+        subtitle: "الانتقال إلى قسم",
+        keywords: section.keywords,
+        view: section.view,
+        tab: section.tab || ""
+      });
+    }
+
+    for (const course of [...childrenCourses, ...adultCourses]) {
+      const audienceLabel = course.audience === "children" ? "للأطفال" : "للكبار";
+      for (const level of course.levels) {
+        for (const lesson of level.lessons) {
+          entries.push({
+            type: "lesson", group: "lesson",
+            title: lesson.title,
+            subtitle: `${course.language} · ${level.label} · ${audienceLabel}`,
+            snippet: buildSearchSnippet(lesson.content, 110),
+            keywords: [course.language, level.label, level.description, "درس دروس"].filter(Boolean).join(" "),
+            audience: course.audience, languageId: course.languageId, levelId: level.id, lessonId: lesson.id
+          });
+        }
+        for (const test of level.tests) {
+          entries.push({
+            type: "test", group: "test",
+            title: test.title,
+            subtitle: `${course.language} · ${level.label} · اختبار`,
+            snippet: "",
+            keywords: [
+              course.language, level.label, "اختبار اختبارات",
+              ...test.questions.map((question) => `${question.prompt} ${question.choices.join(" ")}`)
+            ].join(" "),
+            audience: course.audience, languageId: course.languageId, levelId: level.id, testId: test.id
+          });
+        }
+      }
+    }
+
+    for (const story of getStoryCollection()) {
+      if (!isNovelPublic(story)) continue;
+      entries.push({
+        type: "story", group: "story",
+        title: story.title,
+        subtitle: [story.language, story.ageLabel, "قصة"].filter(Boolean).join(" · "),
+        snippet: buildSearchSnippet(story.summary, 110),
+        keywords: [story.language, story.level, story.summary, story.text, "قصة قصص"].filter(Boolean).join(" "),
+        id: story.id
+      });
+    }
+
+    for (const novel of getNovelCollection()) {
+      if (!isNovelPublic(novel)) continue;
+      const language = languages.find((item) => item.id === novel.languageId);
+      const chaptersText = (novel.parts || []).flatMap((part) =>
+        (part.chapters || []).flatMap((chapter) => [chapter.title, chapter.text])
+      ).join(" ");
+      entries.push({
+        type: "novel", group: "novel",
+        title: novel.title,
+        subtitle: `${language?.label || novel.languageId || ""} · رواية`,
+        snippet: buildSearchSnippet(novel.summary, 110),
+        keywords: [novel.author, novel.summary, novel.level, chaptersText, "رواية روايات"].filter(Boolean).join(" "),
+        id: novel.id
+      });
+    }
+
+    const dhikrCategoryLabels = new Map(adhkarCategories.map(({ id, label }) => [id, label]));
+    for (const item of adhkar) {
+      entries.push({
+        type: "dhikr", group: "dhikr",
+        title: item.title,
+        subtitle: `أذكار · ${dhikrCategoryLabels.get(item.category) || "أذكار"}`,
+        snippet: buildSearchSnippet(item.text, 110),
+        keywords: [item.text, item.source, "ذكر أذكار"].filter(Boolean).join(" "),
+        id: item.id, category: item.category
+      });
+    }
+
+    entries.push(...searchExtraEntries);
+    return entries;
+  }
+
+  function buildFoundationSearchEntries(batch) {
+    const entries = [];
+    for (const foundation of batch.foundations || []) {
+      const language = languages.find((item) => item.id === foundation.languageId);
+      const languageLabel = language?.label || foundation.languageId;
+      for (const letter of foundation.letters || []) {
+        const examples = foundation.wordGroups?.[letter.letter] || [];
+        entries.push({
+          type: "foundation", group: "foundation", kind: "letter",
+          title: `حرف ${letter.name} (${letter.letter})`,
+          subtitle: `التأسيس · ${languageLabel}`,
+          snippet: [letter.sound, examples.map((example) => example.word).join("، ")].filter(Boolean).join(" · "),
+          keywords: [
+            letter.sound, letter.ipa, languageLabel, "حرف حروف تأسيس",
+            ...examples.map((example) => `${example.word} ${example.meaning}`)
+          ].filter(Boolean).join(" "),
+          languageId: foundation.languageId, letter: letter.letter
+        });
+        for (const example of examples) {
+          entries.push({
+            type: "foundation", group: "foundation", kind: "word",
+            title: `كلمة: ${example.word}`,
+            subtitle: `التأسيس · ${languageLabel} · ${example.meaning}`,
+            snippet: (example.sentences || []).join(" "),
+            keywords: [
+              example.meaning, example.pronunciation, example.word, languageLabel, "كلمة كلمات تأسيس",
+              ...(example.sentences || [])
+            ].filter(Boolean).join(" "),
+            languageId: foundation.languageId, word: example.word
+          });
+        }
+      }
+      for (const item of foundation.numbers || []) {
+        entries.push({
+          type: "foundation", group: "foundation", kind: "number",
+          title: `العدد ${item.digit}: ${item.word}`,
+          subtitle: `التأسيس · ${languageLabel}`,
+          snippet: [item.pronunciation, item.example].filter(Boolean).join(" · "),
+          keywords: [
+            item.word, item.pronunciation, item.example, item.sentence, languageLabel, "عدد أعداد أرقام تأسيس"
+          ].filter(Boolean).join(" "),
+          languageId: foundation.languageId, digit: item.digit
+        });
+      }
+    }
+    return entries;
+  }
+
+  function buildSurahSearchEntries(surahs) {
+    return surahs.map((surah) => ({
+      type: "surah", group: "surah",
+      title: surah.name,
+      subtitle: `القرآن الكريم · ${surah.number} · ${surah.numberOfAyahs} آية`,
+      snippet: "",
+      keywords: [
+        surah.englishName, surah.englishNameTranslation, surah.revelationType, String(surah.number), "سورة سور قرآن"
+      ].filter(Boolean).join(" "),
+      number: surah.number
+    }));
+  }
+
+  function ensureSearchExtras() {
+    if (searchExtrasStarted) return;
+    searchExtrasStarted = true;
+    const foundationRequest = fetch(new URL("./data/curriculum/foundation-languages-001.json", import.meta.url))
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((batch) => {
+        searchExtraEntries.push(...buildFoundationSearchEntries(batch));
+      })
+      .catch(() => {});
+    const surahRequest = fetchQuranData(`${quranApiBase}/surah`)
+      .then((surahs) => {
+        if (Array.isArray(surahs) && surahs.length === 114) {
+          searchExtraEntries.push(...buildSurahSearchEntries(surahs));
+        }
+      })
+      .catch(() => {});
+    void Promise.allSettled([foundationRequest, surahRequest]).then(() => {
+      if (!searchPanel.hidden && searchInput.value.trim()) runSearch(searchInput.value);
+    });
+  }
+
+  function renderSearchPanel(tokens) {
+    searchPanel.replaceChildren();
+    if (searchResults.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "search-empty";
+      empty.textContent = "لا توجد نتائج مطابقة. جرّب كلمة أخرى.";
+      searchPanel.appendChild(empty);
+    } else {
+      let currentGroup = "";
+      searchResults.forEach((result, index) => {
+        if (result.group !== currentGroup) {
+          currentGroup = result.group;
+          const heading = document.createElement("div");
+          heading.className = "search-group-label";
+          heading.textContent = searchGroupMeta[result.group]?.label || "";
+          searchPanel.appendChild(heading);
+        }
+        const icon = searchGroupMeta[result.group]?.icon || "search";
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "search-result";
+        option.dataset.searchIndex = String(index);
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        option.innerHTML = `
+          <span class="search-result-icon"><i data-lucide="${icon}"></i></span>
+          <span class="search-result-copy">
+            <strong>${highlightSearchMatch(result.title, tokens)}</strong>
+            <small>${highlightSearchMatch(result.subtitle || "", tokens)}</small>
+            ${result.snippet ? `<span class="search-result-snippet">${highlightSearchMatch(result.snippet, tokens)}</span>` : ""}
+          </span>
+        `;
+        searchPanel.appendChild(option);
+      });
+    }
+    searchPanel.hidden = false;
+    searchInput.setAttribute("aria-expanded", "true");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function runSearch(query) {
+    const normalizedQuery = normalizeSearchText(query);
+    if (!normalizedQuery) {
+      searchResults = [];
+      searchActiveIndex = -1;
+      closeSearchPanel();
+      return;
+    }
+    ensureSearchExtras();
+    const tokens = normalizedQuery.split(" ").filter(Boolean);
+    const matchedByGroup = new Map();
+    for (const entry of collectSearchEntries()) {
+      const titleNorm = normalizeSearchText(entry.title);
+      const haystackNorm = normalizeSearchText(
+        [entry.title, entry.subtitle, entry.snippet, entry.keywords].filter(Boolean).join(" ")
+      );
+      let score = 0;
+      let allTokensMatched = true;
+      for (const token of tokens) {
+        const inTitle = titleNorm.includes(token);
+        if (!inTitle && !haystackNorm.includes(token)) {
+          allTokensMatched = false;
+          break;
+        }
+        score += inTitle ? 12 : 4;
+      }
+      if (!allTokensMatched) continue;
+      if (titleNorm === normalizedQuery) score += 100;
+      else if (titleNorm.startsWith(normalizedQuery)) score += 60;
+      else if (titleNorm.includes(normalizedQuery)) score += 30;
+      if (!matchedByGroup.has(entry.group)) matchedByGroup.set(entry.group, []);
+      matchedByGroup.get(entry.group).push({ entry, score });
+    }
+    const orderedResults = [];
+    for (const group of Object.keys(searchGroupMeta)) {
+      const groupMatches = matchedByGroup.get(group);
+      if (!groupMatches) continue;
+      groupMatches.sort((first, second) => second.score - first.score);
+      groupMatches.slice(0, searchGroupLimit).forEach((match) => orderedResults.push(match.entry));
+    }
+    searchResults = orderedResults.slice(0, searchTotalLimit);
+    searchActiveIndex = -1;
+    renderSearchPanel(tokens);
+  }
+
+  function updateSearchActive(nextIndex) {
+    const options = [...searchPanel.querySelectorAll(".search-result")];
+    if (options.length === 0) return;
+    searchActiveIndex = (nextIndex + options.length) % options.length;
+    options.forEach((option, index) => {
+      const active = index === searchActiveIndex;
+      option.classList.toggle("active", active);
+      option.setAttribute("aria-selected", String(active));
+    });
+    options[searchActiveIndex].scrollIntoView({ block: "nearest" });
+  }
+
+  function closeSearchPanel() {
+    searchPanel.hidden = true;
+    searchInput.setAttribute("aria-expanded", "false");
+    searchActiveIndex = -1;
+  }
+
+  function activateReligiousTab(selectedTab) {
+    religiousView.querySelectorAll("[data-religious-tab]").forEach((tab) => {
+      const selected = tab.dataset.religiousTab === selectedTab;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+    });
+    religiousView.querySelector("#quranPanel").hidden = selectedTab !== "quran";
+    religiousView.querySelector("#adhkarPanel").hidden = selectedTab !== "adhkar";
+  }
+
+  function openDhikrResult(result) {
+    showView("القرآن والأذكار", "القرآن والأذكار");
+    activateReligiousTab("adhkar");
+    religiousView.querySelector("#adhkarCategory").value = result.category;
+    renderAdhkar();
+    const card = religiousView.querySelector(`[data-dhikr-id="${CSS.escape(result.id)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.classList.add("search-highlight");
+    setTimeout(() => card.classList.remove("search-highlight"), 2200);
+  }
+
+  async function openSurahResult(surahNumber) {
+    showView("القرآن والأذكار", "القرآن والأذكار");
+    activateReligiousTab("quran");
+    await loadQuranSurahs();
+    if (quranSurahSelect.value !== String(surahNumber)) {
+      quranSurahSelect.value = String(surahNumber);
+      await loadQuranSurah();
+    }
+    religiousView.querySelector("#quranPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function openFoundationResult(result) {
+    showView("التأسيس", "التأسيس");
+    foundationView.querySelector("#foundationLanguage").value = result.languageId;
+    await renderFoundation();
+    const content = foundationView.querySelector("#foundationContent");
+    let target;
+    if (result.kind === "letter") {
+      target = [...content.querySelectorAll(".foundation-letter")].find((card) =>
+        card.querySelector(".foundation-letter-symbol")?.textContent.trim() === result.letter);
+      if (target) target.open = true;
+    } else if (result.kind === "word") {
+      target = [...content.querySelectorAll(".foundation-word-card")].find((card) =>
+        card.querySelector("h4")?.textContent.trim() === result.word);
+      const details = target?.closest("details");
+      if (details) details.open = true;
+    } else if (result.kind === "number") {
+      target = [...content.querySelectorAll(".foundation-number-card")].find((card) =>
+        card.querySelector(".level-number")?.textContent.trim() === String(result.digit));
+      const details = target?.closest("details");
+      if (details) details.open = true;
+    }
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("search-highlight");
+    setTimeout(() => target.classList.remove("search-highlight"), 2200);
+  }
+
+  function openSearchResult(result) {
+    if (!result) return;
+    closeSearchPanel();
+    searchInput.value = "";
+    searchInput.blur();
+    closeMobileMenu();
+    try {
+      if (result.type === "section") {
+        if (result.tab) {
+          showView(result.view, result.view);
+          activateReligiousTab(result.tab);
+          if (result.tab === "quran") void loadQuranSurahs();
+          else renderAdhkar();
+        } else {
+          document.querySelector(`.nav-item[data-view="${result.view}"]`)?.click();
+        }
+      } else if (result.type === "lesson") {
+        renderLevelDetails(result.audience, result.languageId, result.levelId);
+        openLesson(result.lessonId);
+      } else if (result.type === "test") {
+        renderLevelDetails(result.audience, result.languageId, result.levelId);
+        openTest(result.testId);
+      } else if (result.type === "story") {
+        void openStory(result.id, "القصص", "القصص").catch((error) => showToast(error.message));
+      } else if (result.type === "novel") {
+        void openNovel(result.id, "المكتبة", "المكتبة").catch((error) => showToast(error.message));
+      } else if (result.type === "dhikr") {
+        openDhikrResult(result);
+      } else if (result.type === "surah") {
+        void openSurahResult(result.number);
+      } else if (result.type === "foundation") {
+        void openFoundationResult(result);
+      }
+    } catch (error) {
+      showToast(error.message);
+    }
+  }
+
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    const query = searchInput.value;
+    searchTimer = setTimeout(() => runSearch(query), 90);
+  });
+
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      if (searchResults.length === 0) return;
+      event.preventDefault();
+      updateSearchActive(searchActiveIndex + 1);
+    } else if (event.key === "ArrowUp") {
+      if (searchResults.length === 0) return;
+      event.preventDefault();
+      updateSearchActive(searchActiveIndex <= 0 ? searchResults.length - 1 : searchActiveIndex - 1);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (searchResults.length > 0) {
+        openSearchResult(searchResults[searchActiveIndex >= 0 ? searchActiveIndex : 0]);
+      } else if (searchInput.value.trim()) {
+        showToast(`لا توجد نتائج عن: ${searchInput.value.trim()}`);
+      }
+    } else if (event.key === "Escape") {
+      closeSearchPanel();
+    }
+  });
+
+  searchInput.addEventListener("focus", () => {
+    if (searchInput.value.trim()) runSearch(searchInput.value);
+  });
+
+  searchPanel.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+  });
+
+  searchPanel.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-search-index]");
+    if (!option) return;
+    openSearchResult(searchResults[Number(option.dataset.searchIndex)]);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!searchBox.contains(event.target)) closeSearchPanel();
   });
 
   document.addEventListener("keydown", (event) => {

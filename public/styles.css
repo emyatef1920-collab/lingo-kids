@@ -1354,3 +1354,72 @@ body.theme-dark[data-background="sky"] {
   .auth-card { padding: 26px 20px; }
   .recaptcha-container { justify-content: flex-start; }
 }
+
+/* البحث الشامل */
+.search-wrap { position: relative; }
+.search-results {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(480px, calc(100vw - 24px));
+  max-height: min(70vh, 540px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 45px -12px rgba(15, 23, 42, .28);
+  z-index: 60;
+}
+.search-results[hidden] { display: none; }
+.search-group-label {
+  padding: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.search-result {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  text-align: right;
+  transition: background .15s;
+}
+.search-result:hover, .search-result.active { background: #f3f1fe; }
+.search-result-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+.search-result-icon svg { width: 17px; height: 17px; color: var(--purple); }
+.search-result-copy { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.search-result-copy strong { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.search-result-copy small { color: var(--muted); font-size: 12px; }
+.search-result-snippet { color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.search-result mark { padding: 0 1px; border-radius: 4px; background: #ffe9a8; color: inherit; }
+.search-empty { margin: 0; padding: 18px 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.search-highlight { animation: searchHighlight 2s ease; }
+@keyframes searchHighlight {
+  0%, 60% { box-shadow: 0 0 0 3px #c7bff9; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.theme-dark .search-results { background: #28273a; box-shadow: 0 22px 45px -12px rgba(0, 0, 0, .55); }
+.theme-dark .search-result:hover, .theme-dark .search-result.active { background: #34324c; }
+.theme-dark .search-result-icon { background: #342f52; }
+.theme-dark .search-result-icon svg { color: #b8b0ff; }
+.theme-dark .search-result mark { background: #5c4c1f; color: #ffe9a8; }
+
+@media (max-width: 620px) {
+  .search-results { position: fixed; top: 74px; right: 12px; left: 12px; width: auto; max-height: calc(100vh - 90px); }
+}
