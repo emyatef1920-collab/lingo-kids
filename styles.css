@@ -915,7 +915,7 @@ body.authenticated .auth-screen { display: none; }
 
 .reader-summary, .reader-note { color: var(--muted); line-height: 1.7; }
 .reader-note { margin-top: 20px; font-size: 12px; }
-.page-speak-btn { width: fit-content; min-height: 40px; padding: 0 13px; }
+.page-speak-btn, .download-action-btn { width: fit-content; min-height: 40px; padding: 0 13px; }
 .novel-rights, .novel-import-form, .novel-manage-card {
   margin: 18px 0;
   border: 1px solid var(--line);
@@ -1682,16 +1682,16 @@ body:not(.authenticated) .skip-link { display: none; }
 
 /* استماع القصص والروايات وروايات الأطفال */
 .library-card-actions, .story-actions, .catalog-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.listen-icon-btn {
+.listen-icon-btn, .download-icon-btn {
   width: 38px; height: 38px; flex: 0 0 auto;
   display: inline-grid; place-items: center;
   border: 1px solid var(--line); border-radius: 11px;
   background: var(--surface); color: var(--purple); cursor: pointer;
   transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
 }
-.listen-icon-btn svg { width: 18px; height: 18px; }
-.listen-icon-btn:hover { border-color: var(--purple); background: var(--purple-soft); transform: translateY(-1px); }
-.listen-icon-btn:focus-visible, .page-speak-btn:focus-visible, .reader-page-btn:focus-visible, .reader-page-jump select:focus-visible {
+.listen-icon-btn svg, .download-icon-btn svg { width: 18px; height: 18px; }
+.listen-icon-btn:hover, .download-icon-btn:hover { border-color: var(--purple); background: var(--purple-soft); transform: translateY(-1px); }
+.listen-icon-btn:focus-visible, .download-icon-btn:focus-visible, .page-speak-btn:focus-visible, .reader-page-btn:focus-visible, .reader-page-jump select:focus-visible {
   outline: 2px solid var(--purple); outline-offset: 2px;
 }
 .listen-icon-btn.is-speaking, .page-speak-btn.is-speaking {
@@ -1704,11 +1704,11 @@ body:not(.authenticated) .skip-link { display: none; }
 @keyframes speakPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
 .story-actions { margin-top: 11px; }
 .story-actions .read-story-btn { margin-top: 0; cursor: pointer; }
-.story-actions .listen-icon-btn { width: 34px; height: 34px; border-radius: 9px; }
+.story-actions .listen-icon-btn, .story-actions .download-icon-btn { width: 34px; height: 34px; border-radius: 9px; }
 .library-card-pages { display: flex; align-items: center; gap: 6px; margin: -10px 0 16px; color: var(--purple); font-size: 12px; font-weight: 700; }
 .library-card-pages svg { width: 14px; height: 14px; }
 .reader-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
-.page-speak-btn { cursor: pointer; }
+.page-speak-btn, .download-action-btn { cursor: pointer; }
 .page-speak-btn.is-speaking:hover { color: #fff; }
 .page-speak-btn .page-speak-label { display: inline; }
 .reader-page-bar {
@@ -1750,10 +1750,10 @@ body:not(.authenticated) .skip-link { display: none; }
 .kids-novel-meta svg { width: 13px; height: 13px; }
 .kids-novel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; }
 .kids-novel-actions .soft-action { min-height: 36px; padding: 0 11px; font-size: 12px; cursor: pointer; }
-.kids-novel-actions .listen-icon-btn { width: 36px; height: 36px; }
+.kids-novel-actions .listen-icon-btn, .kids-novel-actions .download-icon-btn { width: 36px; height: 36px; }
 
-.theme-dark .listen-icon-btn { background: #28273a; color: #c7c0ff; border-color: var(--line); }
-.theme-dark .listen-icon-btn:hover { background: var(--purple-soft); border-color: #7c6ff0; }
+.theme-dark .listen-icon-btn, .theme-dark .download-icon-btn { background: #28273a; color: #c7c0ff; border-color: var(--line); }
+.theme-dark .listen-icon-btn:hover, .theme-dark .download-icon-btn:hover { background: var(--purple-soft); border-color: #7c6ff0; }
 .theme-dark .listen-icon-btn.is-speaking, .theme-dark .page-speak-btn.is-speaking { background: linear-gradient(135deg, #6366f1, #7c3aed); color: #fff; }
 .theme-dark .kids-novel-card { background: #28273a; border-color: #3a3752; }
 .theme-dark .kids-novel-cover { background: linear-gradient(145deg, #3b3350, #3a2f47); }
@@ -2326,7 +2326,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
 }
 .theme-dark .read-story-btn:hover { background: var(--purple); color: #fff; }
 .story-actions { margin-top: 12px; gap: 9px; }
-.story-actions .listen-icon-btn { width: 36px; height: 36px; border-radius: 10px; }
+.story-actions .listen-icon-btn, .story-actions .download-icon-btn { width: 36px; height: 36px; border-radius: 10px; }
 
 .level-card {
   min-height: 140px; padding: 18px;
@@ -2450,15 +2450,15 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
 .theme-dark .diff-b1 { background: #42331c; color: #ffb866; }
 .theme-dark .diff-b2 { background: #3a2748; color: #d9a6f0; }
 .theme-dark .diff-c1, .theme-dark .diff-c2 { background: #43242a; color: #ff9aa5; }
-.listen-icon-btn { width: 40px; height: 40px; border-radius: 12px; }
-.listen-icon-btn:hover {
+.listen-icon-btn, .download-icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+.listen-icon-btn:hover, .download-icon-btn:hover {
   border-color: var(--purple);
   background: color-mix(in srgb, var(--purple) 10%, var(--surface));
   transform: translateY(-2px);
   box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--purple) 55%, transparent);
 }
-.kids-novel-actions .listen-icon-btn { width: 38px; height: 38px; }
-.page-speak-btn { width: fit-content; min-height: 42px; padding: 0 16px; font-size: 12.5px; }
+.kids-novel-actions .listen-icon-btn, .kids-novel-actions .download-icon-btn { width: 38px; height: 38px; }
+.page-speak-btn, .download-action-btn { width: fit-content; min-height: 42px; padding: 0 16px; font-size: 12.5px; }
 .reader-actions { gap: 10px; margin: 16px 0 6px; }
 
 /* ---------- روايات الأطفال ---------- */
@@ -2772,7 +2772,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   .reader-page-jump select { min-width: 66px; height: 38px; padding: 0 6px; }
   .reader-page-btn { min-height: 38px; padding: 0 10px; font-size: 12px; }
   .reader-actions { gap: 8px; }
-  .page-speak-btn { min-height: 40px; padding: 0 12px; font-size: 12px; }
+  .page-speak-btn, .download-action-btn { min-height: 40px; padding: 0 12px; font-size: 12px; }
   .explore-dialog { width: calc(100vw - 16px); border-radius: 20px; }
   .explore-inner { padding: 16px 14px 14px; }
   .explore-header h2 { font-size: 20px; }

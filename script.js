@@ -32,6 +32,7 @@ import {
 } from "./data/curriculum-service.js";
 import { mountStudyTutor } from "./data/study-tutor-widget.js";
 import { speakText, stopSpeaking } from "./data/speech-synthesis.mjs";
+import { buildStoryFileName, buildStoryText } from "./data/story-download.mjs";
 import { getChildrenNovelParts } from "./data/children-novels.js";
 import { adhkar, adhkarCategories } from "./data/adhkar.js";
 import { createSectionController } from "./app/section-controller.js";
@@ -423,6 +424,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function saveTextFile(filename, text) {
+    const blob = new Blob(["\uFEFF", text.replace(/\r?\n/g, "\r\n")], { type: "text/plain;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = blobUrl;
+    downloadLink.download = filename;
+    downloadLink.style.display = "none";
+    document.body.append(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+  }
+
+  async function downloadStory(kind, itemId) {
+    const wantsNovel = kind === "novel";
+    const item = wantsNovel
+      ? hydrateNovel(await loadCompleteCurriculumItem(getNovelById(itemId, getNovelCollection())))
+      : await loadCompleteCurriculumItem(getStoryById(itemId, getStoryCollection()));
+    if (!isNovelPublic(item)) {
+      throw new Error(wantsNovel ? "هذه الرواية غير متاحة للتحميل." : "هذه القصة غير متاحة للتحميل.");
+    }
+    const language = languages.find((entry) => entry.id === item.languageId);
+    const content = buildStoryText(item, { kind: wantsNovel ? "novel" : "story", languageLabel: language?.label || "" });
+    saveTextFile(buildStoryFileName(item), content);
+    showToast(wantsNovel ? "تم بدء تحميل الرواية." : "تم بدء تحميل القصة.");
+  }
+
   function showView(viewName, navView = appStore.getState().activeNavView) {
     if (activeSpeakButton) stopActiveSpeech();
     sectionController.show(viewName, navView);
@@ -770,6 +798,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="difficulty-tag diff-${levelCode}">${escapeHtml(story.level || "مبتدئ")}</span>
               <div class="library-card-actions">
                 <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(`${story.title}. ${story.summary || ""}`)}" data-language="${escapeHtml(languages.find((item) => item.id === story.languageId)?.speechCode || "ar-SA")}" aria-label="استمع إلى ${escapeHtml(story.title)}" title="استمع"><i data-lucide="volume-2"></i></button>
+                <button class="download-icon-btn" type="button" data-download-story="${escapeHtml(story.id)}" aria-label="تحميل ${escapeHtml(story.title)}" title="تحميل القصة"><i data-lucide="download"></i></button>
                 <button class="catalog-open-btn" data-open-story="${escapeHtml(story.id)}" data-back-view="تفاصيل المستوى" data-nav-view="${escapeHtml(rootView)}">افتح</button>
               </div>
             </div>
@@ -803,6 +832,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span class="difficulty-tag diff-${levelCode}">${escapeHtml(novel.level || "مبتدئ")}</span>
               <div class="library-card-actions">
                 <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(`${novel.title}. ${novel.summary || ""}`)}" data-language="${escapeHtml(languages.find((item) => item.id === novel.languageId)?.speechCode || "ar-SA")}" aria-label="استمع إلى ${escapeHtml(novel.title)}" title="استمع"><i data-lucide="volume-2"></i></button>
+                <button class="download-icon-btn" type="button" data-download-novel="${escapeHtml(novel.id)}" aria-label="تحميل ${escapeHtml(novel.title)}" title="تحميل الرواية"><i data-lucide="download"></i></button>
                 <button class="catalog-open-btn" data-open-novel="${escapeHtml(novel.id)}" data-back-view="تفاصيل المستوى" data-nav-view="${escapeHtml(rootView)}">${novel.generatedNovel ? "اقرأ" : "استكشف"}</button>
               </div>
             </div>
@@ -960,7 +990,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p id="storyChapterText">${escapeHtml(storyText)}</p>
       </article>
       ${chapterButtons ? `<div class="novel-parts">${chapterButtons}</div>` : ""}
-      <button class="soft-action page-speak-btn" id="storySpeakButton" type="button" aria-pressed="false" data-idle-label="${story.pageCount ? "استمع للصفحة" : "استمع للقصة"}" data-speak="${escapeHtml(storyText)}" data-language="${languages.find((item) => item.id === story.languageId)?.speechCode || "ar-SA"}"><i data-lucide="volume-2"></i> <span data-speak-label>${story.pageCount ? "استمع للصفحة" : "استمع للقصة"}</span></button>
+      <div class="reader-actions">
+        <button class="soft-action page-speak-btn" id="storySpeakButton" type="button" aria-pressed="false" data-idle-label="${story.pageCount ? "استمع للصفحة" : "استمع للقصة"}" data-speak="${escapeHtml(storyText)}" data-language="${languages.find((item) => item.id === story.languageId)?.speechCode || "ar-SA"}"><i data-lucide="volume-2"></i> <span data-speak-label>${story.pageCount ? "استمع للصفحة" : "استمع للقصة"}</span></button>
+        <button class="soft-action download-action-btn" type="button" data-download-story="${escapeHtml(story.id)}"><i data-lucide="download"></i> تحميل القصة</button>
+      </div>
     `;
     if (window.lucide) window.lucide.createIcons();
     showView("صفحة القصة", navView);
@@ -1038,6 +1071,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </article>
       <div class="reader-actions">
         <button class="soft-action page-speak-btn" id="novelSpeakButton" type="button" aria-pressed="false" data-idle-label="استمع للصفحة" data-speak="${escapeHtml(firstChapter.text)}" data-language="${escapeHtml(speechCode)}"><i data-lucide="volume-2"></i> <span data-speak-label>استمع للصفحة</span></button>
+        <button class="soft-action download-action-btn" type="button" data-download-novel="${escapeHtml(novel.id)}"><i data-lucide="download"></i> تحميل الرواية</button>
       </div>
       <div class="novel-parts">${chapterButtons}</div>
     `;
@@ -1105,6 +1139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div class="kids-novel-actions">
                 <button class="soft-action" type="button" data-open-novel="${escapeHtml(novel.id)}" data-back-view="تعلم الأطفال" data-nav-view="تعلم الأطفال"><i data-lucide="book-open"></i> اقرأ الرواية</button>
                 <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(listenText)}" data-language="ar-SA" aria-label="استمع إلى ${escapeHtml(novel.title)}" title="استمع إلى الرواية"><i data-lucide="volume-2"></i></button>
+                <button class="download-icon-btn" type="button" data-download-novel="${escapeHtml(novel.id)}" aria-label="تحميل ${escapeHtml(novel.title)}" title="تحميل الرواية"><i data-lucide="download"></i></button>
               </div>
             </div>
           </article>
@@ -1312,11 +1347,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="story-actions">
               <button class="read-story-btn" type="button" data-open-story="${escapeHtml(story.id)}" data-back-view="القصص" data-nav-view="القصص">اقرأ القصة</button>
               <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(story.text || `${story.title}. ${story.summary || ""}`)}" data-language="${escapeHtml(languages.find((item) => item.id === story.languageId)?.speechCode || "ar-SA")}" aria-label="استمع إلى ${escapeHtml(story.title)}" title="استمع إلى القصة"><i data-lucide="volume-2"></i></button>
+              <button class="download-icon-btn" type="button" data-download-story="${escapeHtml(story.id)}" aria-label="تحميل ${escapeHtml(story.title)}" title="تحميل القصة"><i data-lucide="download"></i></button>
             </div>
           </div>
         </article>
       `).join("")
       : `<p class="empty-state">لا توجد قصص مطابقة لهذه الخيارات حاليًا.</p>`;
+    if (window.lucide) window.lucide.createIcons();
   }
 
   function getAllLevels() {
@@ -1419,6 +1456,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <span class="difficulty-tag diff-${levelCode}">${escapeHtml(item.level || "مبتدئ")}</span>
                 <div class="library-card-actions">
                   <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(listenText)}" data-language="${escapeHtml(speechCode)}" aria-label="استمع إلى ${escapeHtml(item.title)}" title="استمع"><i data-lucide="volume-2"></i></button>
+                  <button class="download-icon-btn" type="button" data-download-${itemType}="${escapeHtml(item.id)}" aria-label="تحميل ${itemType === "story" ? "القصة" : "الرواية"}" title="تحميل"><i data-lucide="download"></i></button>
                   <button class="primary-btn" type="button" ${openAttr} data-back-view="المكتبة" data-nav-view="المكتبة">
                     <i data-lucide="book-open"></i> ${itemType === "story" ? "اقرأ" : "استكشف"}
                   </button>
@@ -3068,6 +3106,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       } catch (error) {
         showToast(error.message);
       }
+      return;
+    }
+
+    const downloadButton = event.target.closest("[data-download-story], [data-download-novel]");
+    if (downloadButton) {
+      const wantsNovel = Boolean(downloadButton.dataset.downloadNovel);
+      const itemId = wantsNovel ? downloadButton.dataset.downloadNovel : downloadButton.dataset.downloadStory;
+      void downloadStory(wantsNovel ? "novel" : "story", itemId).catch((error) => showToast(error.message));
       return;
     }
 
