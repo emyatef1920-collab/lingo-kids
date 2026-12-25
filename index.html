@@ -3,14 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nabd - منصة التعلم الذكي</title>
+  <title>نبض | منصة تعلّم اللغات</title>
   <meta name="description" content="منصة نبض للتعلم الإلكتروني والدورات والمسارات المهنية">
+  <meta name="application-name" content="نبض">
+  <meta name="theme-color" content="#6366f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1b2a" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:site_name" content="نبض">
+  <meta property="og:title" content="نبض | منصة تعلّم اللغات">
+  <meta property="og:description" content="منصة نبض للتعلم الإلكتروني والدورات والمسارات المهنية">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="نبض | منصة تعلّم اللغات">
+  <meta name="twitter:description" content="منصة نبض للتعلم الإلكتروني والدورات والمسارات المهنية">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">تجاوز إلى المحتوى الرئيسي</a>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
     <div class="auth-card">
       <a class="brand auth-brand" href="#" aria-label="نبض">
@@ -90,7 +104,7 @@
     </div>
   </aside>
 
-  <main class="main-shell">
+  <main class="main-shell" id="mainContent" tabindex="-1">
     <header class="topbar">
       <button class="icon-btn menu-btn" id="menuBtn" aria-label="فتح القائمة"><i data-lucide="menu"></i></button>
       <div class="search-wrap">
@@ -102,7 +116,7 @@
         <button class="icon-btn" id="themeToggle" aria-label="تبديل المظهر"><i data-lucide="moon"></i></button>
         <button class="icon-btn notification-btn" aria-label="الإشعارات"><i data-lucide="bell"></i><span></span></button>
         <button class="profile-btn" id="profileBtn" aria-label="قائمة الحساب">
-          <img id="profilePhoto" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80" alt="صورة الحساب">
+          <img id="profilePhoto" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80" alt="صورة الحساب" decoding="async">
           <span class="profile-copy"><strong id="profileName">حسابي</strong><small>متعلّم</small></span>
           <i data-lucide="chevron-down"></i>
         </button>
@@ -169,7 +183,7 @@
             <article class="course-card" data-course="تصميم تجربة المستخدم">
               <div class="course-cover cover-purple">
                 <span class="course-category">تصميم</span>
-                <img src="https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=700&q=82" alt="تصميم تجربة المستخدم">
+                <img src="https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=700&q=82" alt="تصميم تجربة المستخدم" loading="lazy" decoding="async">
                 <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
               </div>
               <div class="course-body">
@@ -182,7 +196,7 @@
             <article class="course-card" data-course="تطوير تطبيقات الويب">
               <div class="course-cover cover-blue">
                 <span class="course-category">برمجة</span>
-                <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=700&q=82" alt="تطوير الويب">
+                <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=700&q=82" alt="تطوير الويب" loading="lazy" decoding="async">
                 <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
               </div>
               <div class="course-body">
@@ -228,9 +242,9 @@
             <button class="text-btn" id="rankBtn">التفاصيل</button>
           </div>
           <div class="rank-list">
-            <div class="rank-row"><b class="rank-place gold">1</b><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>عبدالله خالد</strong><small>المستوى 12</small></span><em>2,850 نقطة</em></div>
-            <div class="rank-row"><b class="rank-place silver">2</b><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>نورة سامي</strong><small>المستوى 11</small></span><em>2,620 نقطة</em></div>
-            <div class="rank-row current"><b class="rank-place bronze">3</b><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt=""><span><strong>ريم العتيبي</strong><small>المستوى 10</small></span><em>1,840 نقطة</em></div>
+            <div class="rank-row"><b class="rank-place gold">1</b><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>عبدالله خالد</strong><small>المستوى 12</small></span><em>2,850 نقطة</em></div>
+            <div class="rank-row"><b class="rank-place silver">2</b><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>نورة سامي</strong><small>المستوى 11</small></span><em>2,620 نقطة</em></div>
+            <div class="rank-row current"><b class="rank-place bronze">3</b><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>ريم العتيبي</strong><small>المستوى 10</small></span><em>1,840 نقطة</em></div>
           </div>
         </article>
 
@@ -258,7 +272,13 @@
 
   <div class="overlay" id="overlay"></div>
   <div class="toast" id="toast"><i data-lucide="circle-check"></i><span id="toastText">تم بنجاح</span></div>
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <noscript>
+    <div class="noscript-notice" role="alert">
+      <strong>نبض يحتاج إلى JavaScript</strong>
+      <p>فعّلي JavaScript في المتصفح ثم أعيدي تحميل الصفحة لتتمكني من استخدام المنصة.</p>
+    </div>
+  </noscript>
+  <script src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
   <script type="module" src="script.js"></script>
 </body>
 </html>

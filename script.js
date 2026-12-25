@@ -3221,7 +3221,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
-      document.getElementById("searchInput").focus();
+      searchInput.focus();
+      searchInput.select();
+      if (searchInput.value.trim()) runSearch(searchInput.value);
     }
   });
 

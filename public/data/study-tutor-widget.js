@@ -295,17 +295,24 @@ export function mountStudyTutor(container, {
       if (disposed || !consent.checked) throw new Error("تم إلغاء بدء المحادثة.");
       liveAbortController = new AbortController();
       liveConnection = await startStudyTutorLive({
-        ...live,
-        stream,
-        context: audioContext,
-        signal: liveAbortController.signal,
-        onStatus: (message) => setStatus(message),
-        onError: (error) => {
-          liveConnection = null;
-          liveAbortController = null;
-          setStatus(error.message, true);
-          updateControls();
-        },
+          ...live,
+          stream,
+          context: audioContext,
+          signal: liveAbortController.signal,
+          onStatus: (message) => {
+            setStatus(message);
+            if (message.includes("متصل")) {
+              liveButton.classList.add("pulse");
+            }
+          },
+          onError: (error) => {
+            liveConnection = null;
+            liveAbortController = null;
+            liveButton.classList.remove("pulse");
+            setStatus(error.message, true);
+            updateControls();
+          },
+
         onTurn: (turn) => {
           appendMessage(log, "user", turn.userText, speechCode);
           appendMessage(log, "assistant", turn.assistantText, speechCode);
@@ -347,14 +354,16 @@ export function mountStudyTutor(container, {
     }
   }
 
-  function stopLive() {
+    function stopLive() {
     liveAbortController?.abort();
     liveAbortController = null;
     liveConnection?.stop();
     liveConnection = null;
+    liveButton.classList.remove("pulse");
     setStatus("تم إيقاف المحادثة الحية.");
     updateControls();
   }
+
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
