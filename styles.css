@@ -2288,6 +2288,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   border-color: color-mix(in srgb, var(--purple) 55%, var(--line));
 }
 .soft-action svg { width: 16px; height: 16px; }
+.study-tutor-actions .primary-btn { width: auto; height: 38px; padding: 0 16px; font-size: 13px; }
 .recording-result audio { border-radius: 8px; }
 
 .story-card {
