@@ -38,6 +38,7 @@ export function buildStoryText(item, { kind = "story", languageLabel = "" } = {}
   const ageLabel = cleanText(item?.ageLabel || item?.ageRange);
   if (ageLabel) meta.push(`العمر: ${ageLabel}`);
   if (isNovel && cleanText(item?.author)) meta.push(`المؤلف: ${cleanText(item.author)}`);
+  if (isNovel && cleanText(item?.genreLabel)) meta.push(`النوع: ${cleanText(item.genreLabel)}`);
   const level = cleanText(item?.level);
   if (level) meta.push(`المستوى: ${level}`);
   if (meta.length) lines.push(meta.join(" · "), "");

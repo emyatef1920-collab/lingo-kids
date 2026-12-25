@@ -2789,3 +2789,130 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   .auth-card > p { font-size: 13px; }
   .toast { bottom: 16px; max-width: calc(100vw - 28px); text-align: center; }
 }
+
+/* ---------- مكتبة الحكايات ---------- */
+.tales-audience-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 6px;
+  margin: 4px 0 16px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+}
+.tales-audience-tab {
+  border: 0; border-radius: 999px; padding: 10px 18px;
+  background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.tales-audience-tab:hover { color: var(--purple); }
+.tales-audience-tab.active {
+  background: var(--accent-gradient); color: #fff;
+  box-shadow: 0 10px 20px -12px rgba(99, 102, 241, .65);
+}
+.tales-genre-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tales-genre-filters[hidden] { display: none; }
+.tales-genre-chip {
+  min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: border-color .2s ease, background .2s ease, color .2s ease, transform .2s var(--ease-soft);
+}
+.tales-genre-chip:hover {
+  border-color: color-mix(in srgb, var(--purple) 45%, var(--line));
+  color: var(--purple); transform: translateY(-1px);
+}
+.tales-genre-chip.active {
+  border-color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 12%, var(--surface));
+  color: var(--purple);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--purple) 22%, transparent);
+}
+.tales-view .form-status { margin: 0 0 14px; }
+.tales-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px; align-items: stretch;
+}
+.tales-card {
+  display: flex; gap: 14px; padding: 14px;
+  border: 1px solid var(--line); border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .03);
+  transition: transform .3s var(--ease-soft), box-shadow .3s var(--ease-soft), border-color .3s ease;
+}
+.tales-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--purple) 42%, var(--line));
+  box-shadow: 0 18px 36px -22px rgba(43, 37, 82, .5);
+}
+.tales-card--adult {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--purple) 7%, var(--surface)) 0%, var(--surface) 62%);
+}
+.tales-card--kids {
+  border-color: color-mix(in srgb, #f0c36a 34%, var(--line));
+  background: linear-gradient(165deg, color-mix(in srgb, #fbbf24 7%, var(--surface)) 0%, var(--surface) 62%);
+}
+.tales-card--kids:hover {
+  border-color: #f0c36a;
+  box-shadow: 0 18px 36px -22px rgba(176, 122, 31, .55);
+}
+.tales-cover {
+  flex: 0 0 auto; width: 84px; min-height: 116px;
+  display: grid; place-items: center;
+  border-radius: 16px; font-size: 38px; line-height: 1;
+  background: linear-gradient(150deg, #eef0ff 0%, #f3e7ff 55%, #ffe4f1 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .65), 0 8px 18px -12px rgba(43, 37, 82, .45);
+}
+.tales-cover--romance { background: linear-gradient(150deg, #ffe4ee 0%, #ffd9e8 45%, #f3d7ff 100%); }
+.tales-cover--drama { background: linear-gradient(150deg, #e3e4ff 0%, #dcd2ff 50%, #e8d6f7 100%); }
+.tales-cover--adventure { background: linear-gradient(150deg, #d5f6f1 0%, #d3e8ff 55%, #e2dbff 100%); }
+.tales-cover--mystery { background: linear-gradient(150deg, #dfe1f2 0%, #d6d0ee 50%, #e6d8ef 100%); }
+.tales-cover--kids {
+  background: linear-gradient(150deg, #fff3cf 0%, #ffe9d6 48%, #ffdff0 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .65), 0 8px 18px -12px rgba(176, 122, 31, .5);
+}
+.tales-copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.tales-copy h3 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.45; }
+.tales-copy > p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.tales-meta {
+  display: flex; align-items: center; gap: 5px;
+  color: color-mix(in srgb, var(--purple) 78%, var(--muted));
+  font-size: 11.5px; font-weight: 700;
+}
+.tales-meta svg { width: 13px; height: 13px; }
+.tales-card--kids .tales-meta { color: #b07a1f; }
+.tales-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 9px; }
+.tales-actions .soft-action { min-height: 38px; padding: 0 13px; font-size: 12px; cursor: pointer; }
+.tales-actions .soft-action svg { width: 15px; height: 15px; }
+.tales-actions .listen-icon-btn, .tales-actions .download-icon-btn { width: 38px; height: 38px; border-radius: 11px; }
+.tales-view .empty-state { grid-column: 1 / -1; }
+.theme-dark .tales-audience-tabs { background: rgba(255, 255, 255, .03); }
+.theme-dark .tales-audience-tab { color: var(--muted); }
+.theme-dark .tales-audience-tab.active { color: #fff; }
+.theme-dark .tales-genre-chip { background: #28273a; }
+.theme-dark .tales-genre-chip.active {
+  background: color-mix(in srgb, var(--purple) 24%, #28273a);
+  color: #c7c1ff; border-color: #7c6ff0;
+}
+.theme-dark .tales-card--adult { background: linear-gradient(165deg, #302c47 0%, #28273a 62%); border-color: #3a3752; }
+.theme-dark .tales-card--kids { background: linear-gradient(165deg, #332e40 0%, #28273a 62%); border-color: #4a4055; }
+.theme-dark .tales-cover { background: linear-gradient(150deg, #3b3350, #3a2f47); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.theme-dark .tales-cover--romance { background: linear-gradient(150deg, #4a3048, #3a2f47); }
+.theme-dark .tales-cover--drama { background: linear-gradient(150deg, #39335a, #332f4d); }
+.theme-dark .tales-cover--adventure { background: linear-gradient(150deg, #2c4050, #2f3550); }
+.theme-dark .tales-cover--mystery { background: linear-gradient(150deg, #35344f, #3d3350); }
+.theme-dark .tales-card--kids .tales-meta { color: #f0c36a; }
+@media (max-width: 900px) {
+  .tales-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
+@media (max-width: 620px) {
+  .tales-audience-tabs { display: flex; width: 100%; margin: 2px 0 14px; }
+  .tales-audience-tab { flex: 1; padding: 10px 8px; font-size: 12px; }
+  .tales-genre-filters { gap: 6px; margin-bottom: 12px; }
+  .tales-genre-chip { min-height: 34px; padding: 0 12px; font-size: 12px; }
+  .tales-grid { grid-template-columns: 1fr; gap: 12px; }
+  .tales-card { gap: 12px; padding: 12px; border-radius: 18px; }
+  .tales-cover { width: 68px; min-height: 98px; border-radius: 13px; font-size: 31px; }
+  .tales-copy h3 { font-size: 15px; }
+  .tales-actions .soft-action { padding: 0 11px; font-size: 11.5px; }
+  .tales-actions .listen-icon-btn, .tales-actions .download-icon-btn { width: 36px; height: 36px; }
+}

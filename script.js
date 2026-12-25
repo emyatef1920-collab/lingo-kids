@@ -34,6 +34,7 @@ import { mountStudyTutor } from "./data/study-tutor-widget.js";
 import { speakText, stopSpeaking } from "./data/speech-synthesis.mjs";
 import { buildStoryFileName, buildStoryText } from "./data/story-download.mjs";
 import { getChildrenNovelParts } from "./data/children-novels.js";
+import { adultNovelGenres, getAdultNovelParts } from "./data/adult-novels.js";
 import { adhkar, adhkarCategories } from "./data/adhkar.js";
 import { createSectionController } from "./app/section-controller.js";
 import { appStore, backgroundOptions } from "./state/app-store.js";
@@ -310,6 +311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           : "";
         renderStories();
         renderLibrary();
+        renderTales();
 
         if (hasFirebaseConfig()) {
           void listPublishedCurriculumItems()
@@ -318,11 +320,13 @@ document.addEventListener("DOMContentLoaded", async () => {
               curriculumLoadError = "";
               renderStories();
               renderLibrary();
+              renderTales();
             })
             .catch((error) => {
               curriculumLoadError = `تعذّر تحديث قاعدة البيانات: ${error.message}. المحتوى المحلي متاح للقراءة.`;
               renderStories();
               renderLibrary();
+              renderTales();
             });
         }
         return publishedCurriculumItems;
@@ -392,7 +396,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function hydrateNovel(novel) {
     if (novel.parts?.length || !novel.generatedNovel) return novel;
-    return { ...novel, parts: getChildrenNovelParts(novel.id) };
+    const parts = novel.audience === "adults" ? getAdultNovelParts(novel.id) : getChildrenNovelParts(novel.id);
+    return parts.length ? { ...novel, parts } : novel;
   }
 
   function showNovelPage(pageIndex) {
@@ -510,7 +515,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <section class="kids-novels-section" aria-labelledby="kidsNovelsTitle">
       <div class="kids-novels-heading">
         <div>
-          <span class="view-kicker">مكتبة الحكايات ✨</span>
+          <span class="view-kicker">روايات الأطفال ✨</span>
           <h3 id="kidsNovelsTitle">روايات الأطفال اللطيفة</h3>
           <p id="kidsNovelsIntro"></p>
         </div>
@@ -560,6 +565,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
     <p class="form-status" id="curriculumStoriesStatus" role="status" aria-live="polite"></p>
     <div class="story-grid" id="storyList"></div>
+  `);
+
+  let talesAudience = "adults";
+  let talesGenre = "all";
+  const talesGenreOptions = [
+    { id: "all", label: "الكل", emoji: "✨" },
+    ...adultNovelGenres.map((genre) => ({ id: genre.id, label: genre.label, emoji: genre.emoji }))
+  ];
+  const talesView = addView("مكتبة الحكايات", "learning-view tales-view", `
+    <div class="learning-heading">
+      <div>
+        <span class="view-kicker">حكايات للكبار والصغار ✨</span>
+        <h2>مكتبة الحكايات</h2>
+        <p>اختر «حكايات الكبار» لروايات رومانسية ودرامية ومغامرات وغموض، أو «حكايات الأطفال» لقصص وروايات الأطفال اللطيفة.</p>
+      </div>
+      <div class="adult-mascot" aria-hidden="true">📚</div>
+    </div>
+    <div class="tales-audience-tabs" role="tablist" aria-label="فئة الحكايات">
+      <button class="tales-audience-tab active" type="button" role="tab" aria-selected="true" aria-controls="talesList" data-tales-audience="adults">🌙 حكايات الكبار</button>
+      <button class="tales-audience-tab" type="button" role="tab" aria-selected="false" aria-controls="talesList" data-tales-audience="children">🧸 حكايات الأطفال</button>
+    </div>
+    <div class="tales-genre-filters" id="talesGenreFilters" role="group" aria-label="تصنيف روايات الكبار">
+      ${talesGenreOptions.map((genre) => `<button class="tales-genre-chip${genre.id === "all" ? " active" : ""}" type="button" aria-pressed="${genre.id === "all"}" data-tales-genre="${escapeHtml(genre.id)}">${genre.emoji} ${escapeHtml(genre.label)}</button>`).join("")}
+    </div>
+    <p class="form-status" id="talesStatus" role="status" aria-live="polite"></p>
+    <div class="tales-grid" id="talesList"></div>
   `);
 
   const religiousView = addView("القرآن والأذكار", "learning-view religious-view", `
@@ -1356,6 +1387,125 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function getNovelKindLabel(novel) {
+    if (!novel.generatedNovel) return "رواية";
+    if (novel.audience === "adults") {
+      return `رواية للكبار · ${novel.genreLabel || "حكاية"} · ${novel.pageCount || 0} صفحة`;
+    }
+    return "رواية أطفال · 100 صفحة";
+  }
+
+  function renderTales() {
+    const list = talesView.querySelector("#talesList");
+    if (!list) return;
+    const status = talesView.querySelector("#talesStatus");
+    const genreFilters = talesView.querySelector("#talesGenreFilters");
+    talesView.querySelectorAll("[data-tales-audience]").forEach((button) => {
+      const isActive = button.dataset.talesAudience === talesAudience;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-selected", String(isActive));
+    });
+    genreFilters.hidden = talesAudience !== "adults";
+    genreFilters.querySelectorAll("[data-tales-genre]").forEach((button) => {
+      const isActive = button.dataset.talesGenre === talesGenre;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+
+    if (talesAudience === "adults") {
+      const selectedGenre = adultNovelGenres.find((genre) => genre.id === talesGenre);
+      const adultTales = getNovelCollection()
+        .filter((novel) => isNovelPublic(novel) && novel.generatedNovel && novel.audience === "adults")
+        .filter((novel) => talesGenre === "all" || novel.genre === talesGenre)
+        .sort((first, second) => {
+          const firstIndex = adultNovelGenres.findIndex((genre) => genre.id === first.genre);
+          const secondIndex = adultNovelGenres.findIndex((genre) => genre.id === second.genre);
+          return (firstIndex === -1 ? adultNovelGenres.length : firstIndex) - (secondIndex === -1 ? adultNovelGenres.length : secondIndex)
+            || first.id.localeCompare(second.id, "en", { numeric: true });
+        });
+      const totalPages = adultTales.reduce((sum, novel) => sum + (novel.pageCount || 0), 0);
+      status.textContent = adultTales.length
+        ? `${adultTales.length} رواية ${selectedGenre ? `· ${selectedGenre.label}` : "للكبار"} · ${totalPages} صفحة · استمع أو حمّل أي رواية كاملة`
+        : "لا توجد روايات في هذا التصنيف بعد.";
+      list.innerHTML = adultTales.length
+        ? adultTales.map((novel) => {
+          const pagesCount = novel.pageCount || 0;
+          const sentencesCount = novel.sentencesPerPage || 0;
+          const genre = adultNovelGenres.find((item) => item.id === novel.genre);
+          return `
+            <article class="tales-card tales-card--adult" data-tales-genre-card="${escapeHtml(novel.genre || "")}">
+              <div class="tales-cover tales-cover--${escapeHtml(novel.genre || "adult")}" aria-hidden="true">${escapeHtml(novel.cover || "📖")}</div>
+              <div class="tales-copy">
+                <span class="story-tags">${escapeHtml(`${genre?.emoji || ""} ${novel.genreLabel || ""}`.trim())} · ${escapeHtml(novel.ageRange || "16+")} · ${escapeHtml(novel.level || "قراءة أدبية")}</span>
+                <h3>${escapeHtml(novel.title)}</h3>
+                <p>${escapeHtml(novel.summary)}</p>
+                <p class="tales-meta"><i data-lucide="book-open"></i> ${pagesCount} صفحة · ${sentencesCount} جملة في كل صفحة</p>
+                <div class="tales-actions">
+                  <button class="soft-action" type="button" data-open-novel="${escapeHtml(novel.id)}" data-back-view="مكتبة الحكايات" data-nav-view="مكتبة الحكايات"><i data-lucide="book-open"></i> اقرأ الرواية</button>
+                  <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(`${novel.title}. ${novel.summary || ""}`)}" data-language="ar-SA" aria-label="استمع إلى ${escapeHtml(novel.title)}" title="استمع إلى الرواية"><i data-lucide="volume-2"></i></button>
+                  <button class="download-icon-btn" type="button" data-download-novel="${escapeHtml(novel.id)}" aria-label="تحميل ${escapeHtml(novel.title)}" title="تحميل الرواية"><i data-lucide="download"></i></button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join("")
+        : '<p class="empty-state">لا توجد روايات للكبار في هذا التصنيف بعد.</p>';
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    const kidsStories = getStoryCollection()
+      .filter((story) => isNovelPublic(story) && story.audience === "children");
+    const kidsNovels = getNovelCollection()
+      .filter((novel) => isNovelPublic(novel) && novel.audience === "children")
+      .sort((first, second) => first.id.localeCompare(second.id, "en", { numeric: true }));
+    status.textContent = (kidsStories.length || kidsNovels.length)
+      ? `${kidsStories.length} قصة و${kidsNovels.length} رواية للأطفال · اقرأ أو استمع أو حمّل أي حكاية`
+      : "لا توجد حكايات أطفال منشورة بعد.";
+    const storyCards = kidsStories.map((story) => {
+      const speechCode = languages.find((item) => item.id === story.languageId)?.speechCode || "ar-SA";
+      return `
+        <article class="tales-card tales-card--kids">
+          <div class="tales-cover tales-cover--kids" aria-hidden="true">${escapeHtml(story.cover || "📖")}</div>
+          <div class="tales-copy">
+            <span class="story-tags">قصة · ${escapeHtml(story.language || "")} · ${escapeHtml(story.ageLabel || story.ageRange || "")}</span>
+            <h3>${escapeHtml(story.title)}</h3>
+            <p>${escapeHtml(story.summary || "")}</p>
+            <p class="tales-meta"><i data-lucide="book-open"></i> ${escapeHtml(story.level || "قراءة قصصية")}</p>
+            <div class="tales-actions">
+              <button class="soft-action" type="button" data-open-story="${escapeHtml(story.id)}" data-back-view="مكتبة الحكايات" data-nav-view="مكتبة الحكايات"><i data-lucide="book-open"></i> اقرأ القصة</button>
+              <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(story.text || `${story.title}. ${story.summary || ""}`)}" data-language="${escapeHtml(speechCode)}" aria-label="استمع إلى ${escapeHtml(story.title)}" title="استمع إلى القصة"><i data-lucide="volume-2"></i></button>
+              <button class="download-icon-btn" type="button" data-download-story="${escapeHtml(story.id)}" aria-label="تحميل ${escapeHtml(story.title)}" title="تحميل القصة"><i data-lucide="download"></i></button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+    const novelCards = kidsNovels.map((novel) => {
+      const pagesCount = novel.pageCount || 0;
+      const sentencesCount = novel.sentencesPerPage || 0;
+      const speechCode = languages.find((item) => item.id === novel.languageId)?.speechCode || "ar-SA";
+      return `
+        <article class="tales-card tales-card--kids">
+          <div class="tales-cover tales-cover--kids" aria-hidden="true">${escapeHtml(novel.cover || "📖")}</div>
+          <div class="tales-copy">
+            <span class="story-tags">رواية · ${escapeHtml(novel.ageRange || "")} · ${escapeHtml(novel.level || "قراءة ممتعة")}</span>
+            <h3>${escapeHtml(novel.title)}</h3>
+            <p>${escapeHtml(novel.summary || "")}</p>
+            <p class="tales-meta"><i data-lucide="book-open"></i> ${pagesCount ? `${pagesCount} صفحة · ${sentencesCount} جملة في كل صفحة` : "رواية قصيرة"}</p>
+            <div class="tales-actions">
+              <button class="soft-action" type="button" data-open-novel="${escapeHtml(novel.id)}" data-back-view="مكتبة الحكايات" data-nav-view="مكتبة الحكايات"><i data-lucide="book-open"></i> اقرأ الرواية</button>
+              <button class="listen-icon-btn" type="button" data-speak="${escapeHtml(`${novel.title}. ${novel.summary || ""}`)}" data-language="${escapeHtml(speechCode)}" aria-label="استمع إلى ${escapeHtml(novel.title)}" title="استمع إلى الرواية"><i data-lucide="volume-2"></i></button>
+              <button class="download-icon-btn" type="button" data-download-novel="${escapeHtml(novel.id)}" aria-label="تحميل ${escapeHtml(novel.title)}" title="تحميل الرواية"><i data-lucide="download"></i></button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+    list.innerHTML = storyCards || novelCards ? `${storyCards}${novelCards}` : '<p class="empty-state">لا توجد حكايات أطفال منشورة بعد.</p>';
+    if (window.lucide) window.lucide.createIcons();
+  }
+
   function getAllLevels() {
     return [
       ...childrenCourses.flatMap((course) => course.levels.map((level) => ({
@@ -1846,6 +1996,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderStories();
   renderMyCourses();
   renderLibrary();
+  renderTales();
   renderNovelManager();
   renderTests();
   renderSchedule();
@@ -1859,12 +2010,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     .then(() => {
       renderStories();
       renderLibrary();
+      renderTales();
       renderHome();
     })
     .catch((error) => {
       curriculumLoadError = error.message;
       renderStories();
       renderLibrary();
+      renderTales();
       renderHome();
     });
 
@@ -1899,6 +2052,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   storiesView.querySelector("#storiesAudience").addEventListener("change", (event) => {
     appStore.setStoryAudience(event.target.value);
     renderStories();
+  });
+  talesView.addEventListener("click", (event) => {
+    const audienceButton = event.target.closest("[data-tales-audience]");
+    if (audienceButton) {
+      talesAudience = audienceButton.dataset.talesAudience === "children" ? "children" : "adults";
+      if (talesAudience === "children") talesGenre = "all";
+      renderTales();
+      return;
+    }
+    const genreButton = event.target.closest("[data-tales-genre]");
+    if (genreButton) {
+      talesGenre = genreButton.dataset.talesGenre || "all";
+      renderTales();
+    }
   });
   coursesView.querySelector("#myCoursesLanguage").addEventListener("change", renderMyCourses);
   libraryView.querySelector("#libraryLanguage").addEventListener("change", renderLibrary);
@@ -2944,6 +3111,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "الرئيسية": renderHome,
     "دوراتي": renderMyCourses,
     "المكتبة": renderLibrary,
+    "مكتبة الحكايات": renderTales,
     "الاختبارات": renderTests,
     "الجدول": renderSchedule,
     "الرسائل": renderMessages,
@@ -3334,6 +3502,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       { title: "تعلم الكبار", view: "تعلم الكبار", keywords: "الكبار" },
       { title: "التأسيس: الحروف والأعداد", view: "التأسيس", keywords: "الحروف الأعداد" },
       { title: "القصص", view: "القصص", keywords: "قصص" },
+      { title: "مكتبة الحكايات", view: "مكتبة الحكايات", keywords: "حكايات روايات للكبار رومانسي درامي مغامرات غموض أطفال" },
       { title: "القرآن الكريم", view: "القرآن والأذكار", tab: "quran", keywords: "السور التلاوة الآيات" },
       { title: "الأذكار", view: "القرآن والأذكار", tab: "adhkar", keywords: "ذكر" },
       { title: "الخلفيات", view: "الخلفيات", keywords: "المظهر الثيم" },
@@ -3405,11 +3574,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       entries.push({
         type: "novel", group: "novel",
         title: novel.title,
-        subtitle: `${language?.label || novel.languageId || ""} · ${novel.generatedNovel ? "رواية أطفال · 100 صفحة" : "رواية"}`,
+        subtitle: `${language?.label || novel.languageId || ""} · ${getNovelKindLabel(novel)}`,
         snippet: buildSearchSnippet(novel.summary, 110),
         keywords: [novel.author, novel.summary, novel.level, novel.searchKeywords, chaptersText, "رواية روايات"].filter(Boolean).join(" "),
         id: novel.id,
-        audience: novel.audience
+        audience: novel.audience,
+        generatedNovel: Boolean(novel.generatedNovel)
       });
     }
 
@@ -3702,7 +3872,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else if (result.type === "story") {
         void openStory(result.id, "القصص", "القصص").catch((error) => showToast(error.message));
       } else if (result.type === "novel") {
-        const targetView = result.audience === "children" ? "تعلم الأطفال" : "المكتبة";
+        const targetView = result.audience === "children" ? "تعلم الأطفال" : (result.generatedNovel ? "مكتبة الحكايات" : "المكتبة");
         void openNovel(result.id, targetView, targetView).catch((error) => showToast(error.message));
       } else if (result.type === "dhikr") {
         openDhikrResult(result);
