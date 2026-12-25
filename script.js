@@ -3752,6 +3752,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     adultsView.querySelector("#adultsLanguage").value = state.languages.adults;
     storiesView.querySelector("#storiesLanguage").value = state.languages.stories;
     storiesView.querySelector("#storiesAudience").value = state.storyAudience;
+    themeToggle.setAttribute("aria-pressed", String(state.theme === "dark"));
     themeToggle.setAttribute("aria-label", state.theme === "dark" ? "تفعيل المظهر النهاري" : "تفعيل المظهر الليلي");
     themeToggle.innerHTML = `<i data-lucide="${state.theme === "dark" ? "sun" : "moon"}"></i>`;
     if (window.lucide) window.lucide.createIcons();

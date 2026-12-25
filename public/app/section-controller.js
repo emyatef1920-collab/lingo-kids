@@ -15,7 +15,10 @@ export function createSectionController(store, onNavigate) {
         : section.dataset.viewSection !== state.activeView;
     });
     navigationItems.forEach((item) => {
-      item.classList.toggle("active", item.dataset.view === state.activeNavView);
+      const isActive = item.dataset.view === state.activeNavView;
+      item.classList.toggle("active", isActive);
+      if (isActive) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
     });
   });
 
