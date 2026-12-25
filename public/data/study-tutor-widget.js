@@ -6,6 +6,7 @@ import {
   saveStudyTutorLiveTurn
 } from "./study-tutor-service.js";
 import { startStudyTutorLive } from "./study-tutor-live.js";
+import { speakText, stopSpeaking } from "./speech-synthesis.mjs";
 
 function getSessionId(profileUid, lessonKey) {
   const storageKey = `nabd-tutor-session:${profileUid}:${lessonKey}`;
@@ -20,7 +21,7 @@ function getSessionId(profileUid, lessonKey) {
   }
 }
 
-function appendMessage(log, role, text, speechCode) {
+function appendMessage(log, role, text, speechCode, onSpeechError = () => {}) {
   const article = document.createElement("article");
   article.className = `study-tutor-message study-tutor-message-${role}`;
   const label = document.createElement("strong");
@@ -28,16 +29,39 @@ function appendMessage(log, role, text, speechCode) {
   const paragraph = document.createElement("p");
   paragraph.textContent = text;
   article.append(label, paragraph);
-  if (role === "assistant" && "speechSynthesis" in window) {
+  if (role === "assistant") {
     const speak = document.createElement("button");
     speak.className = "text-action";
     speak.type = "button";
     speak.textContent = "استمع إلى الرد";
+    speak.setAttribute("aria-pressed", "false");
+    let speaking = false;
+    const setIdle = () => {
+      speaking = false;
+      speak.textContent = "استمع إلى الرد";
+      speak.setAttribute("aria-pressed", "false");
+      speak.classList.remove("is-speaking");
+    };
     speak.addEventListener("click", () => {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = speechCode;
-      window.speechSynthesis.speak(utterance);
+      if (speaking) {
+        stopSpeaking();
+        setIdle();
+        return;
+      }
+      speaking = true;
+      speak.textContent = "إيقاف الاستماع";
+      speak.setAttribute("aria-pressed", "true");
+      speak.classList.add("is-speaking");
+      void speakText(text, speechCode, {
+        onEnd: setIdle,
+        onError: (message) => {
+          setIdle();
+          onSpeechError(message);
+        }
+      }).catch((error) => {
+        setIdle();
+        onSpeechError(error.message);
+      });
     });
     article.append(speak);
   }
@@ -155,7 +179,7 @@ export function mountStudyTutor(container, {
       log.replaceChildren();
       turns.forEach((turn) => {
         appendMessage(log, "user", turn.userText, speechCode);
-        appendMessage(log, "assistant", turn.assistantText, speechCode);
+        appendMessage(log, "assistant", turn.assistantText, speechCode, (message) => setStatus(message, true));
       });
       setStatus(turns.length ? "تم تحميل سجل المحادثة النصي." : "ابدأ بسؤال مرتبط بهذا الدرس.");
     } catch (error) {
@@ -182,7 +206,7 @@ export function mountStudyTutor(container, {
         ...(audio ? { audio } : {})
       });
       appendMessage(log, "user", result.studentTranscript, speechCode);
-      appendMessage(log, "assistant", result.response, speechCode);
+      appendMessage(log, "assistant", result.response, speechCode, (message) => setStatus(message, true));
       input.value = "";
       setStatus("تم حفظ نص المحادثة. لا يتم حفظ التسجيل الصوتي.");
     } catch (error) {
@@ -315,7 +339,7 @@ export function mountStudyTutor(container, {
 
         onTurn: (turn) => {
           appendMessage(log, "user", turn.userText, speechCode);
-          appendMessage(log, "assistant", turn.assistantText, speechCode);
+          appendMessage(log, "assistant", turn.assistantText, speechCode, (message) => setStatus(message, true));
           const currentProfile = getProfile();
           const currentSessionId = sessionId;
           void saveStudyTutorLiveTurn(currentProfile, {

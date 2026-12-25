@@ -66,6 +66,10 @@ import {
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (window.lucide) window.lucide.createIcons();
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", () => window.speechSynthesis.getVoices());
+  }
 
   const sidebar = document.getElementById("sidebar");
   const overlay = document.getElementById("overlay");
@@ -372,7 +376,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     activeSpeakButton = button;
     setSpeakButtonState(button, true);
     void speakText(button.dataset.speak, button.dataset.language, {
-      onError: showToast,
+      onError: (message) => {
+        if (activeSpeakButton === button) resetSpeakButton(button);
+        showToast(message);
+      },
       onEnd: () => {
         if (activeSpeakButton === button) resetSpeakButton(button);
       }

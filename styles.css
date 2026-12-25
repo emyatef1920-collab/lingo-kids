@@ -887,6 +887,7 @@ body.authenticated .auth-screen { display: none; }
   color: var(--purple);
   font-size: 11px;
 }
+.study-tutor-message .text-action.is-speaking { background: var(--purple); color: #fff; }
 .theme-dark .study-tutor-message-assistant { background: #2d2c3f; }
 .study-tutor-status.error { color: #ef6d79; padding: 8px; border-radius: 8px; background: rgba(239, 109, 121, 0.1); }
 
