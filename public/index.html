@@ -114,9 +114,9 @@
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="themeToggle" aria-label="تبديل المظهر"><i data-lucide="moon"></i></button>
-        <button class="icon-btn notification-btn" aria-label="الإشعارات"><i data-lucide="bell"></i><span></span></button>
+        <button class="icon-btn notification-btn" type="button" aria-label="الإشعارات"><i data-lucide="bell"></i></button>
         <button class="profile-btn" id="profileBtn" aria-label="قائمة الحساب">
-          <img id="profilePhoto" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80" alt="صورة الحساب" decoding="async">
+          <img id="profilePhoto" src="avatar.svg" alt="صورة الحساب" decoding="async">
           <span class="profile-copy"><strong id="profileName">حسابي</strong><small>متعلّم</small></span>
           <i data-lucide="chevron-down"></i>
         </button>
@@ -124,22 +124,26 @@
     </header>
 
     <div class="content">
-      <section class="welcome-row">
+      <section class="welcome-row" aria-labelledby="userGreeting">
         <div>
-          <p class="eyebrow" id="todayDate">الأربعاء، 24 ديسمبر</p>
+          <p class="eyebrow" id="todayDate"></p>
           <h1 id="userGreeting">أهلًا بك <span>👋</span></h1>
         </div>
-        <button class="primary-btn" id="browseBtn"><i data-lucide="plus"></i> استكشف الدورات</button>
+        <button class="primary-btn" id="browseBtn" type="button" data-open-explore aria-haspopup="dialog" aria-controls="exploreDialog">
+          <i data-lucide="compass"></i> استكشاف المحتوى
+        </button>
       </section>
 
-      <section class="hero-card">
+      <section class="hero-card" aria-labelledby="heroTitle">
         <div class="hero-copy">
-          <span class="hero-tag"><i data-lucide="zap"></i> تقدّم هذا الأسبوع</span>
-          <h2>أنت على الطريق الصحيح!</h2>
-          <p>أكملت <strong>75%</strong> من أهدافك الأسبوعية. استمر بهذا الأداء المميز!</p>
+          <span class="hero-tag"><i data-lucide="sparkles"></i> <span id="heroTag">محتوى تعليمي حقيقي</span></span>
+          <h2 id="heroTitle">رحلتك اللغوية تبدأ من هنا</h2>
+          <p id="heroSummary">جارٍ تجهيز ملخص المحتوى المتاح...</p>
           <div class="hero-progress">
-            <div class="hero-progress-head"><span>الأهداف الأسبوعية</span><b>75%</b></div>
-            <div class="progress-track"><div class="progress-fill" style="width:75%"></div></div>
+            <div class="hero-progress-head"><span>المستويات المضافة إلى دوراتك</span><b id="heroEnrollmentCount">0 من 0</b></div>
+            <div class="progress-track" id="heroProgressTrack" role="progressbar" aria-label="المستويات المضافة إلى دوراتك" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <div class="progress-fill" id="heroProgressFill" style="width:0%"></div>
+            </div>
           </div>
         </div>
         <div class="hero-art" aria-hidden="true">
@@ -148,127 +152,107 @@
           <div class="main-orb">
             <i data-lucide="graduation-cap"></i>
           </div>
-          <div class="float-card float-card-one"><i data-lucide="book-open-check"></i><span><b>12</b><small>درس منجز</small></span></div>
-          <div class="float-card float-card-two"><i data-lucide="flame"></i><span><b>7 أيام</b><small>سلسلة متواصلة</small></span></div>
+          <div class="float-card float-card-one"><i data-lucide="book-open"></i><span><b id="heroLessonCount">0</b><small>درسًا متاحًا</small></span></div>
+          <div class="float-card float-card-two"><i data-lucide="clipboard-check"></i><span><b id="heroTestCount">0</b><small>اختبارًا قصيرًا</small></span></div>
           <svg class="spark-lines" viewBox="0 0 180 150"><path d="M20 110c25-35 42-54 67-49 23 5 22 42 48 45"/><circle cx="20" cy="110" r="4"/><circle cx="135" cy="106" r="4"/></svg>
         </div>
       </section>
 
-      <section class="stats-grid">
+      <section class="stats-grid" aria-label="ملخص المحتوى المتاح">
         <article class="stat-card">
-          <div class="stat-icon purple"><i data-lucide="clock-3"></i></div>
-          <div><span>ساعات التعلم</span><strong>42.5</strong><small><b>+8.2%</b> هذا الشهر</small></div>
+          <div class="stat-icon purple"><i data-lucide="book-open"></i></div>
+          <div><span>الدروس المتاحة</span><strong id="homeStatLessons">…</strong><small id="homeStatLessonsNote">في جميع المسارات</small></div>
         </article>
         <article class="stat-card">
-          <div class="stat-icon green"><i data-lucide="circle-check-big"></i></div>
-          <div><span>الدروس المكتملة</span><strong>28</strong><small><b>+5</b> هذا الأسبوع</small></div>
+          <div class="stat-icon green"><i data-lucide="clipboard-check"></i></div>
+          <div><span>الاختبارات القصيرة</span><strong id="homeStatTests">…</strong><small id="homeStatTestsNote">للأطفال والكبار</small></div>
         </article>
         <article class="stat-card">
-          <div class="stat-icon orange"><i data-lucide="trophy"></i></div>
-          <div><span>النقاط المكتسبة</span><strong>1,840</strong><small><b>+320</b> هذا الشهر</small></div>
+          <div class="stat-icon orange"><i data-lucide="book-heart"></i></div>
+          <div><span>القراءات المنشورة</span><strong id="homeStatReadings">…</strong><small id="homeStatReadingsNote">قصص وروايات موثقة</small></div>
         </article>
         <article class="stat-card">
-          <div class="stat-icon blue"><i data-lucide="award"></i></div>
-          <div><span>الشهادات</span><strong>6</strong><small><b>شهادة جديدة</b> متاحة</small></div>
+          <div class="stat-icon blue"><i data-lucide="graduation-cap"></i></div>
+          <div><span>دوراتك المضافة</span><strong id="homeStatEnrollments">…</strong><small id="homeStatEnrollmentsNote">ابدئي من الاستكشاف</small></div>
         </article>
       </section>
 
       <section class="dashboard-grid">
-        <div class="courses-section">
+        <div class="courses-section" aria-labelledby="homeCoursesTitle">
           <div class="section-heading">
-            <div><p class="section-kicker">استمر في التعلم</p><h3>تعلّمك الحالي</h3></div>
-            <button class="text-btn" id="viewAllBtn">عرض الكل <i data-lucide="arrow-left"></i></button>
+            <div><p class="section-kicker">متابعة مسارك</p><h3 id="homeCoursesTitle">تعلّمك الحالي</h3></div>
+            <button class="text-btn" id="viewAllBtn" type="button">كل دوراتي <i data-lucide="arrow-left"></i></button>
           </div>
-          <div class="course-grid">
-            <article class="course-card" data-course="تصميم تجربة المستخدم">
-              <div class="course-cover cover-purple">
-                <span class="course-category">تصميم</span>
-                <img src="https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=700&q=82" alt="تصميم تجربة المستخدم" loading="lazy" decoding="async">
-                <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
-              </div>
-              <div class="course-body">
-                <h4>تصميم تجربة المستخدم UI/UX</h4>
-                <p>د. سارة الأحمدي</p>
-                <div class="course-meta"><span><i data-lucide="book-open"></i> 18 درس</span><span><i data-lucide="clock-3"></i> 12 ساعة</span></div>
-                <div class="course-progress-row"><div class="progress-track"><div class="progress-fill purple-fill" style="width:72%"></div></div><strong>72%</strong></div>
-              </div>
-            </article>
-            <article class="course-card" data-course="تطوير تطبيقات الويب">
-              <div class="course-cover cover-blue">
-                <span class="course-category">برمجة</span>
-                <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=700&q=82" alt="تطوير الويب" loading="lazy" decoding="async">
-                <button class="course-play" aria-label="متابعة الدورة"><i data-lucide="play"></i></button>
-              </div>
-              <div class="course-body">
-                <h4>تطوير تطبيقات الويب المتقدمة</h4>
-                <p>م. خالد المنصور</p>
-                <div class="course-meta"><span><i data-lucide="book-open"></i> 24 درس</span><span><i data-lucide="clock-3"></i> 18 ساعة</span></div>
-                <div class="course-progress-row"><div class="progress-track"><div class="progress-fill blue-fill" style="width:45%"></div></div><strong>45%</strong></div>
-              </div>
-            </article>
-          </div>
+          <div class="course-grid" id="homeEnrollments"></div>
         </div>
 
-        <aside class="side-panel">
+        <aside class="side-panel" aria-labelledby="homeScheduleTitle">
           <div class="section-heading compact">
-            <div><p class="section-kicker">مواعيدك القادمة</p><h3>جدول اليوم</h3></div>
-            <button class="icon-btn small" id="scheduleShortcut" aria-label="عرض الجدول"><i data-lucide="calendar-days"></i></button>
+            <div><p class="section-kicker">خطتك القادمة</p><h3 id="homeScheduleTitle">مواعيدي</h3></div>
+            <button class="icon-btn small" id="scheduleShortcut" type="button" aria-label="عرض الجدول"><i data-lucide="calendar-days"></i></button>
           </div>
-          <div class="schedule-list">
-            <article class="schedule-item live">
-              <time>10:00<small>ص</small></time>
-              <div class="schedule-line"></div>
-              <div class="schedule-info"><span class="live-tag">مباشر الآن</span><h4>تصميم واجهات المستخدم</h4><p><i data-lucide="video"></i> الجلسة السادسة</p></div>
-              <button class="join-btn" aria-label="انضمام"><i data-lucide="arrow-left"></i></button>
-            </article>
-            <article class="schedule-item">
-              <time>02:30<small>م</small></time>
-              <div class="schedule-line"></div>
-              <div class="schedule-info"><h4>اختبار JavaScript</h4><p><i data-lucide="clipboard-list"></i> اختبار قصير · 30 دقيقة</p></div>
-            </article>
-            <article class="schedule-item">
-              <time>05:00<small>م</small></time>
-              <div class="schedule-line"></div>
-              <div class="schedule-info"><h4>جلسة نقاش مباشرة</h4><p><i data-lucide="users"></i> مشروع التخرج</p></div>
-            </article>
-          </div>
+          <div class="schedule-list" id="homeScheduleList"></div>
         </aside>
       </section>
 
       <section class="bottom-grid">
-        <article class="panel ranking-panel">
+        <article class="panel ranking-panel" aria-labelledby="homeResultsTitle">
           <div class="section-heading compact">
-            <div><p class="section-kicker">الأسبوعية</p><h3>لوحة المتصدرين</h3></div>
-            <button class="text-btn" id="rankBtn">التفاصيل</button>
+            <div><p class="section-kicker">سجلّ هذه الجلسة</p><h3 id="homeResultsTitle">آخر نتائج الاختبارات</h3></div>
+            <button class="text-btn" id="rankBtn" type="button">كل الاختبارات</button>
           </div>
-          <div class="rank-list">
-            <div class="rank-row"><b class="rank-place gold">1</b><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>عبدالله خالد</strong><small>المستوى 12</small></span><em>2,850 نقطة</em></div>
-            <div class="rank-row"><b class="rank-place silver">2</b><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>نورة سامي</strong><small>المستوى 11</small></span><em>2,620 نقطة</em></div>
-            <div class="rank-row current"><b class="rank-place bronze">3</b><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="" loading="lazy" decoding="async"><span><strong>ريم العتيبي</strong><small>المستوى 10</small></span><em>1,840 نقطة</em></div>
-          </div>
+          <div class="result-list" id="homeQuizResults"></div>
         </article>
 
-        <article class="panel activity-panel">
+        <article class="panel activity-panel" aria-labelledby="homeChartTitle">
           <div class="section-heading compact">
-            <div><p class="section-kicker">نشاطك</p><h3>ساعات التعلم</h3></div>
-            <select id="chartPeriod" aria-label="فترة الرسم"><option>هذا الأسبوع</option><option>هذا الشهر</option></select>
+            <div><p class="section-kicker">توزيع المحتوى</p><h3 id="homeChartTitle">الدروس حسب اللغة</h3></div>
+            <select id="homeChartAudience" aria-label="تصفية الرسم حسب الفئة">
+              <option value="all">الأطفال والكبار</option>
+              <option value="children">الأطفال</option>
+              <option value="adults">الكبار</option>
+            </select>
           </div>
           <div class="chart-wrap">
-            <div class="chart-y"><span>6س</span><span>4س</span><span>2س</span><span>0</span></div>
-            <div class="bar-chart" id="barChart">
-              <div class="bar-col"><div class="bar" style="height:42%"></div><span>السبت</span></div>
-              <div class="bar-col"><div class="bar" style="height:58%"></div><span>الأحد</span></div>
-              <div class="bar-col"><div class="bar" style="height:48%"></div><span>الاثنين</span></div>
-              <div class="bar-col active"><div class="bar" style="height:82%"><b>5.2س</b></div><span>الثلاثاء</span></div>
-              <div class="bar-col"><div class="bar" style="height:68%"></div><span>الأربعاء</span></div>
-              <div class="bar-col"><div class="bar" style="height:36%"></div><span>الخميس</span></div>
-              <div class="bar-col"><div class="bar" style="height:54%"></div><span>الجمعة</span></div>
-            </div>
+            <div class="chart-y" id="homeChartAxis" aria-hidden="true"></div>
+            <div class="bar-chart cols-4" id="homeBarChart" role="img" aria-label="عدد الدروس لكل لغة"></div>
           </div>
         </article>
       </section>
     </div>
   </main>
+
+
+  <dialog class="explore-dialog" id="exploreDialog" aria-labelledby="exploreTitle">
+    <div class="explore-inner">
+      <div class="explore-header">
+        <div>
+          <p class="section-kicker">مسارات حقيقية من منهج نبض</p>
+          <h2 id="exploreTitle">استكشاف المحتوى</h2>
+        </div>
+        <button class="icon-btn" id="exploreCloseBtn" type="button" aria-label="إغلاق الاستكشاف"><i data-lucide="x"></i></button>
+      </div>
+      <div class="explore-filters">
+        <label>الفئة
+          <select id="exploreAudience">
+            <option value="all">الأطفال والكبار</option>
+            <option value="children">الأطفال</option>
+            <option value="adults">الكبار</option>
+          </select>
+        </label>
+        <label>اللغة
+          <select id="exploreLanguage">
+            <option value="all">كل اللغات</option>
+          </select>
+        </label>
+        <label>البحث
+          <input id="exploreQuery" type="search" placeholder="اسم درس أو مستوى..." autocomplete="off">
+        </label>
+      </div>
+      <p class="explore-status" id="exploreStatus" role="status" aria-live="polite"></p>
+      <div class="explore-results" id="exploreResults"></div>
+    </div>
+  </dialog>
 
   <div class="overlay" id="overlay"></div>
   <div class="toast" id="toast"><i data-lucide="circle-check"></i><span id="toastText">تم بنجاح</span></div>

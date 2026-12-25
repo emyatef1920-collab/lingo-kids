@@ -1608,6 +1608,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderTests();
   renderSchedule();
   renderMessages();
+  renderHome();
   if (window.lucide) window.lucide.createIcons();
 
   storiesView.querySelector("#curriculumStoriesStatus").textContent = "جارٍ تحميل القصص...";
@@ -1616,11 +1617,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     .then(() => {
       renderStories();
       renderLibrary();
+      renderHome();
     })
     .catch((error) => {
       curriculumLoadError = error.message;
       renderStories();
       renderLibrary();
+      renderHome();
     });
 
   adultsView.querySelector("#adultCefrBtn").addEventListener("click", () => {
@@ -2409,7 +2412,289 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("offline", updateQuranConnectivity);
   updateQuranConnectivity();
 
+  function formatArabicCount(count, singular, dual, plural, accusative) {
+    if (count === 1) return singular;
+    if (count === 2) return dual;
+    if (count >= 3 && count <= 10) return `${count} ${plural}`;
+    return `${count} ${accusative}`;
+  }
+
+  function getPublishedReadingCounts() {
+    const stories = getStoryCollection().filter((item) => isNovelPublic(item)).length;
+    const novels = getNovelCollection().filter((item) => isNovelPublic(item)).length;
+    return { stories, novels, total: stories + novels };
+  }
+
+  function getHomeMetrics() {
+    const allLevels = getAllLevels();
+    const lessons = allLevels.reduce((sum, { level }) => sum + level.lessons.length, 0);
+    const tests = allLevels.reduce((sum, { level }) => sum + level.tests.length, 0);
+    const readings = getPublishedReadingCounts();
+    const enrolled = appStore.getState().enrollments.length;
+    return { levels: allLevels.length, lessons, tests, readings: readings.total, stories: readings.stories, novels: readings.novels, enrolled };
+  }
+
+  function renderHomeChart() {
+    const audience = document.getElementById("homeChartAudience").value;
+    const courses = audience === "children" ? childrenCourses : audience === "adults" ? adultCourses : [...childrenCourses, ...adultCourses];
+    const data = languages.map((language) => ({
+      label: language.label,
+      value: courses
+        .filter((course) => course.languageId === language.id)
+        .reduce((total, course) => total + course.levels.reduce((sum, level) => sum + level.lessons.length, 0), 0)
+    }));
+    const max = Math.max(1, ...data.map((item) => item.value));
+    document.getElementById("homeChartAxis").innerHTML = [max, Math.round(max / 2), 0]
+      .map((tick) => `<span>${tick}</span>`)
+      .join("");
+    const chart = document.getElementById("homeBarChart");
+    chart.setAttribute("aria-label", `عدد الدروس لكل لغة: ${data.map((item) => `${item.label} ${item.value}`).join("، ")}`);
+    chart.innerHTML = data.map((item) => {
+      const height = Math.max(8, Math.round((item.value / max) * 78));
+      const isMax = item.value === max;
+      return `<div class="bar-col${isMax ? " active" : ""}"><div class="bar" style="height:${height}%"><b>${item.value}</b></div><span>${escapeHtml(item.label)}</span></div>`;
+    }).join("");
+  }
+
+  function renderHomeSchedule() {
+    const target = document.getElementById("homeScheduleList");
+    const entries = [...appStore.getState().schedule]
+      .sort((first, second) => new Date(first.startsAt) - new Date(second.startsAt))
+      .slice(0, 3);
+    if (!entries.length) {
+      target.innerHTML = `
+        <div class="home-empty">
+          <p>لا توجد مواعيد مضافة بعد. أضيفي موعدًا للمراجعة أو الاختبار ليظهر هنا.</p>
+          <button class="catalog-open-btn" type="button" data-go-view="الجدول">إضافة موعد</button>
+        </div>
+      `;
+      return;
+    }
+    target.innerHTML = entries.map((entry) => {
+      const date = new Date(entry.startsAt);
+      const hours = date.getHours();
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+      const period = hours < 12 ? "ص" : "م";
+      const hourLabel = hours % 12 || 12;
+      const dayLabel = new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(date);
+      return `
+        <article class="schedule-item">
+          <time datetime="${escapeHtml(date.toISOString())}">${hourLabel}:${minutes}<small>${period}</small></time>
+          <div class="schedule-line"></div>
+          <div class="schedule-info">
+            <h4>${escapeHtml(entry.title)}</h4>
+            <p><i data-lucide="calendar-days"></i> ${escapeHtml(dayLabel)}</p>
+          </div>
+          <button class="join-btn" type="button" data-go-view="الجدول" aria-label="عرض الموعد في الجدول"><i data-lucide="arrow-left"></i></button>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function renderHomeEnrollments() {
+    const target = document.getElementById("homeEnrollments");
+    const enrolled = [...appStore.getState().enrollments].reverse().slice(0, 2);
+    if (!enrolled.length) {
+      target.innerHTML = `
+        <div class="home-empty-card">
+          <span class="home-empty-icon"><i data-lucide="book-open"></i></span>
+          <h4>لم تُضيفي أي مستوى إلى دوراتك بعد</h4>
+          <p>استعرضي المستويات المتاحة في اللغات الأربع، وافتحي الدروس مباشرةً، وأضيفي المستوى الذي تريدين متابعته.</p>
+          <button class="catalog-open-btn" type="button" data-open-explore>استكشاف المستويات</button>
+        </div>
+      `;
+      return;
+    }
+    target.innerHTML = enrolled.map((entry, index) => {
+      const { course, level } = getCourseLevel(entry.audience, entry.languageId, entry.levelId);
+      const coverClass = index % 2 === 0 ? "cover-purple" : "cover-blue";
+      const icon = entry.audience === "children" ? "toy-brick" : "graduation-cap";
+      const fallbackDescription = entry.audience === "children" ? "مسار تعليمي متدرج للأطفال." : "مسار تعليمي متدرج للكبار.";
+      const title = `${course.language} · ${level.label}`;
+      return `
+        <article class="course-card">
+          <div class="course-cover ${coverClass}">
+            <span class="course-category">${entry.audience === "children" ? "مسار الأطفال" : "مسار الكبار"}</span>
+            <span class="course-cover-icon"><i data-lucide="${icon}"></i></span>
+            <button class="course-play" type="button" data-open-level="${escapeHtml(level.id)}" data-audience="${escapeHtml(entry.audience)}" data-language="${escapeHtml(entry.languageId)}" aria-label="فتح ${escapeHtml(title)}"><i data-lucide="play"></i></button>
+          </div>
+          <div class="course-body">
+            <h4>${escapeHtml(title)}</h4>
+            <p>${escapeHtml(level.description || fallbackDescription)}</p>
+            <div class="course-meta">
+              <span><i data-lucide="book-open"></i> ${formatArabicCount(level.lessons.length, "درس واحد", "درسان", "دروس", "درسًا")}</span>
+              <span><i data-lucide="clipboard-check"></i> ${formatArabicCount(level.tests.length, "اختبار واحد", "اختباران", "اختبارات", "اختبارًا")}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function renderHomeResults() {
+    const target = document.getElementById("homeQuizResults");
+    const results = [...appStore.getState().quizResults].reverse().slice(0, 3);
+    if (!results.length) {
+      target.innerHTML = `
+        <div class="home-empty">
+          <p>لم تُكملي اختبارًا بعد. جرّبي اختبارًا قصيرًا من أي مستوى وستظهر نتيجتك هنا.</p>
+          <button class="catalog-open-btn" type="button" data-go-view="الاختبارات">تصفّح الاختبارات</button>
+        </div>
+      `;
+      return;
+    }
+    target.innerHTML = results.map((result) => {
+      const percent = result.total ? Math.round((result.score / result.total) * 100) : 0;
+      const when = new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.completedAt));
+      return `
+        <div class="result-row">
+          <b class="result-score">${escapeHtml(result.score)}/${escapeHtml(result.total)}</b>
+          <span class="result-copy"><strong>${escapeHtml(result.title)}</strong><small>${escapeHtml(result.language)} · ${escapeHtml(when)}</small></span>
+          <em>${percent}%</em>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderHome() {
+    const metrics = getHomeMetrics();
+    const enrollmentPercent = metrics.levels ? Math.round((metrics.enrolled / metrics.levels) * 100) : 0;
+    const readingsSentence = metrics.readings ? ` و<strong>${metrics.readings}</strong> قراءة منشورة` : "";
+    document.getElementById("heroTag").textContent = metrics.enrolled ? "تابع من حيث توقفت" : "محتوى تعليمي حقيقي";
+    document.getElementById("heroTitle").textContent = metrics.enrolled ? "واصل رحلتك التعليمية" : "رحلتك اللغوية تبدأ من هنا";
+    document.getElementById("heroSummary").innerHTML = `يحتوي المنهج حاليًا على <strong>${metrics.lessons}</strong> درسًا و<strong>${metrics.tests}</strong> اختبارًا في <strong>${languages.length}</strong> لغات${readingsSentence}${metrics.enrolled ? `، ولديك <strong>${metrics.enrolled}</strong> مستوى في دوراتك.` : "، وكلها متاحة للتصفح الآن."}`;
+    document.getElementById("heroLessonCount").textContent = String(metrics.lessons);
+    document.getElementById("heroTestCount").textContent = String(metrics.tests);
+    document.getElementById("heroEnrollmentCount").textContent = `${metrics.enrolled} من ${metrics.levels}`;
+    document.getElementById("heroProgressFill").style.width = `${enrollmentPercent}%`;
+    const progressTrack = document.getElementById("heroProgressTrack");
+    progressTrack.setAttribute("aria-valuemax", String(metrics.levels));
+    progressTrack.setAttribute("aria-valuenow", String(metrics.enrolled));
+    document.getElementById("homeStatLessons").textContent = String(metrics.lessons);
+    document.getElementById("homeStatLessonsNote").textContent = `في ${languages.length} لغات و${metrics.levels} مستوى`;
+    document.getElementById("homeStatTests").textContent = String(metrics.tests);
+    document.getElementById("homeStatTestsNote").textContent = "للأطفال والكبار";
+    document.getElementById("homeStatReadings").textContent = String(metrics.readings);
+    document.getElementById("homeStatReadingsNote").textContent = `${formatArabicCount(metrics.stories, "قصة واحدة", "قصتان", "قصص", "قصة")} · ${formatArabicCount(metrics.novels, "رواية واحدة", "روايتان", "روايات", "رواية")}`;
+    document.getElementById("homeStatEnrollments").textContent = String(metrics.enrolled);
+    document.getElementById("homeStatEnrollmentsNote").textContent = metrics.enrolled ? `من أصل ${metrics.levels} مستوى` : "ابدئي من الاستكشاف";
+    renderHomeEnrollments();
+    renderHomeSchedule();
+    renderHomeResults();
+    renderHomeChart();
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  const exploreDialog = document.getElementById("exploreDialog");
+  const exploreAudience = document.getElementById("exploreAudience");
+  const exploreLanguage = document.getElementById("exploreLanguage");
+  const exploreQuery = document.getElementById("exploreQuery");
+  const exploreResults = document.getElementById("exploreResults");
+  const exploreStatus = document.getElementById("exploreStatus");
+  exploreLanguage.insertAdjacentHTML("beforeend", languageOptions());
+
+  function getExploreEntries() {
+    const audience = exploreAudience.value;
+    const languageId = exploreLanguage.value;
+    const query = normalizeSearchText(exploreQuery.value);
+    return getAllLevels()
+      .filter(({ audience: entryAudience, course }) =>
+        (audience === "all" || entryAudience === audience) &&
+        (languageId === "all" || course.languageId === languageId))
+      .filter(({ course, level }) => {
+        if (!query) return true;
+        const haystack = normalizeSearchText([
+          course.language,
+          level.label,
+          level.description || "",
+          ...level.lessons.map((lesson) => lesson.title),
+          ...level.tests.map((test) => test.title)
+        ].join(" "));
+        return query.split(" ").every((token) => haystack.includes(token));
+      });
+  }
+
+  function renderExploreResults() {
+    const entries = getExploreEntries();
+    const lessonTotal = entries.reduce((sum, { level }) => sum + level.lessons.length, 0);
+    const testTotal = entries.reduce((sum, { level }) => sum + level.tests.length, 0);
+    exploreStatus.textContent = entries.length
+      ? `${formatArabicCount(entries.length, "مستوى واحد", "مستويان", "مستويات", "مستوى")} · ${formatArabicCount(lessonTotal, "درس واحد", "درسان", "دروس", "درسًا")} · ${formatArabicCount(testTotal, "اختبار واحد", "اختباران", "اختبارات", "اختبارًا")}`
+      : "لا توجد مسارات مطابقة لعوامل التصفية الحالية.";
+    exploreResults.innerHTML = entries.length
+      ? entries.map(({ audience, course, level }) => `
+        <article class="explore-card">
+          <div class="explore-card-top">
+            <span class="explore-audience">${audience === "children" ? "مسار الأطفال" : "مسار الكبار"}</span>
+            <span class="explore-meta">${formatArabicCount(level.lessons.length, "درس واحد", "درسان", "دروس", "درسًا")} · ${formatArabicCount(level.tests.length, "اختبار واحد", "اختباران", "اختبارات", "اختبارًا")}</span>
+          </div>
+          <h3>${escapeHtml(course.language)} · ${escapeHtml(level.label)}</h3>
+          <p class="explore-description">${escapeHtml(level.description || (audience === "children" ? "مسار تعليمي متدرج للأطفال." : "مسار تعليمي متدرج للكبار."))}</p>
+          <div class="explore-lessons">
+            ${level.lessons.map((lesson) => `
+              <button class="explore-lesson-btn" type="button" data-explore-lesson="${escapeHtml(lesson.id)}" data-explore-audience="${escapeHtml(audience)}" data-explore-language="${escapeHtml(course.languageId)}" data-explore-level="${escapeHtml(level.id)}">
+                <i data-lucide="book-open"></i> ${escapeHtml(lesson.title)}
+              </button>
+            `).join("")}
+          </div>
+          <div class="explore-card-foot">
+            <button class="soft-action" type="button" data-open-level="${escapeHtml(level.id)}" data-audience="${escapeHtml(audience)}" data-language="${escapeHtml(course.languageId)}">عرض تفاصيل المستوى</button>
+          </div>
+        </article>
+      `).join("")
+      : `<div class="empty-state explore-empty"><p>لا توجد مسارات مطابقة. جرّبي تغيير الفئة أو اللغة أو كلمة البحث.</p></div>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function openExploreDialog() {
+    renderExploreResults();
+    if (typeof exploreDialog.showModal === "function") {
+      if (!exploreDialog.open) exploreDialog.showModal();
+    } else {
+      exploreDialog.setAttribute("open", "");
+    }
+  }
+
+  exploreAudience.addEventListener("change", renderExploreResults);
+  exploreLanguage.addEventListener("change", renderExploreResults);
+  exploreQuery.addEventListener("input", renderExploreResults);
+  exploreDialog.addEventListener("click", (event) => {
+    if (event.target === exploreDialog) {
+      exploreDialog.close();
+      return;
+    }
+    if (event.target.closest("#exploreCloseBtn")) {
+      exploreDialog.close();
+      return;
+    }
+    const lessonButton = event.target.closest("[data-explore-lesson]");
+    if (lessonButton) {
+      exploreDialog.close();
+      try {
+        renderLevelDetails(lessonButton.dataset.exploreAudience, lessonButton.dataset.exploreLanguage, lessonButton.dataset.exploreLevel);
+        openLesson(lessonButton.dataset.exploreLesson);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+    const levelButton = event.target.closest("[data-open-level]");
+    if (levelButton) {
+      exploreDialog.close();
+      try {
+        renderLevelDetails(levelButton.dataset.audience, levelButton.dataset.language, levelButton.dataset.openLevel);
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+  });
+  const searchShortcutHint = document.querySelector(".search-wrap kbd");
+  if (searchShortcutHint) {
+    searchShortcutHint.textContent = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent) ? "⌘ K" : "Ctrl K";
+  }
+
   const viewRenderers = {
+    "الرئيسية": renderHome,
     "دوراتي": renderMyCourses,
     "المكتبة": renderLibrary,
     "الاختبارات": renderTests,
@@ -2439,6 +2724,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   content.addEventListener("click", async (event) => {
+    const exploreTrigger = event.target.closest("[data-open-explore]");
+    if (exploreTrigger) {
+      openExploreDialog();
+      return;
+    }
     const storyChapterButton = event.target.closest("[data-show-story-chapter]");
     if (storyChapterButton) {
       try {
@@ -2684,25 +2974,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   overlay.addEventListener("click", closeMobileMenu);
 
-  document.getElementById("browseBtn").addEventListener("click", () => {
-    document.querySelector('[data-view="تعلم الكبار"]').click();
-  });
   document.getElementById("viewAllBtn").addEventListener("click", () => {
     document.querySelector('[data-view="دوراتي"]').click();
   });
-  document.getElementById("rankBtn").addEventListener("click", () => showToast("لوحة المتصدرين الأسبوعية"));
+  document.getElementById("rankBtn").addEventListener("click", () => {
+    document.querySelector('[data-view="الاختبارات"]').click();
+  });
   document.getElementById("profileBtn").addEventListener("click", () => {
     document.querySelector('[data-view="الإعدادات"]').click();
   });
   document.querySelector(".notification-btn").addEventListener("click", () => showToast("لا توجد إشعارات جديدة."));
   document.getElementById("scheduleShortcut").addEventListener("click", () => {
     document.querySelector('[data-view="الجدول"]').click();
-  });
-  document.querySelectorAll(".course-play").forEach((button) => {
-    button.addEventListener("click", () => document.querySelector('[data-view="تعلم الكبار"]').click());
-  });
-  document.querySelectorAll(".join-btn").forEach((button) => {
-    button.addEventListener("click", () => document.querySelector('[data-view="الجدول"]').click());
   });
   document.querySelector(".sidebar .brand").addEventListener("click", (event) => {
     event.preventDefault();
@@ -3227,9 +3510,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  document.getElementById("chartPeriod").addEventListener("change", (event) => {
-    showToast(`تم اختيار ${event.target.value}.`);
-  });
+  document.getElementById("homeChartAudience").addEventListener("change", renderHomeChart);
 
   const themeToggle = document.getElementById("themeToggle");
   themeToggle.addEventListener("click", () => {
@@ -3280,6 +3561,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!state.profile?.isAdmin && state.activeView === "لوحة الإدارة") {
       showView("الرئيسية", "الرئيسية");
     }
+    renderHome();
   });
 
   document.getElementById("logoutBtn").addEventListener("click", async () => {
