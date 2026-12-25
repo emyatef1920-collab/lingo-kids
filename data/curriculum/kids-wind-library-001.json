@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "batch": {
+    "id": "kids-wind-library-page-001",
+    "title": "مكتبة الريح: الصفحة الأولى للأطفال",
+    "languageId": "ar",
+    "instructionLanguageId": "ar",
+    "createdAt": "2026-01-27",
+    "status": "published"
+  },
+  "pathways": [],
+  "foundations": [],
+  "items": [
+    {
+      "id": "ar-kids-wind-library-001",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "مفتاح مكتبة الريح",
+      "languageId": "ar",
+      "audience": "children",
+      "ageRange": "10–12",
+      "author": "تأليف أصلي لمنصة نبض",
+      "translator": "لا ينطبق؛ النص الأصلي",
+      "summary": "تعثر سلمى وابن خالتها آدم على مفتاح غامض يقودهما إلى مكتبة قديمة تحمل حكايات القرية وأسرارها.",
+      "level": "قراءة قصصية · 10–12 سنة",
+      "cover": "🗝️",
+      "pageCount": 1,
+      "plannedPageCount": 50,
+      "license_proof": "original_platform_content",
+      "source_name": "عمل أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-01-27",
+      "is_published": true,
+      "parts": [
+        {
+          "id": "part-1",
+          "title": "الجزء الأول: المفتاح الأزرق",
+          "chapters": [
+            {
+              "id": "page-01",
+              "title": "الملصق الأزرق",
+              "text": "في قرية عين الورق، كانت الريح تقرع النوافذ كل مساء.\nعاشت سلمى، ذات الأحد عشر عامًا، قرب محطة القطار القديمة.\nوكانت تحب جمع القصص من كبار السن.\nفي يوم خريفي، عادت من المدرسة مع ابن خالتها آدم.\nأما سلمى فكانت تحمل دفترًا أزرق.\nطار ملصق قديم من جدار المحطة.\nاستقر الملصق تحت مقعد خشبي.\nركض آدم ليمسكه قبل أن يطير ثانية.\nلاحظت سلمى شيئًا يلمع تحته.\nكان شيئًا صغيرًا ملفوفًا بقماش أزرق.\nفتحا القماش بحذر شديد.\nظهرت قطعة نحاسية على شكل ورقة.\nقال آدم إنها مفتاح صغير.\nنظرت سلمى إلى الملصق المتجعد.\nكان يحمل صورة عربة قطار قديمة.\nوتحت الصورة كلمات باهتة جدًا.\nقرأت سلمى بصوت هادئ: مكتبة الريح.\nلم يسمع أحد بهذا الاسم من قبل.\nحتى معلمة التاريخ لم تعرفه.\nلمعت القطعة النحاسية تحت ضوء الغروب.\nثم تحركت إبرة صغيرة فوقها.\nأشارت الإبرة نحو السكة المهجورة.\nقاد الفضول الطفلين إلى بوابة المحطة.\nوجدوا البوابة مفتوحة قليلًا.\nدخلت سلمى أولًا وهي تمسك دفترها.\nتبعها آدم وهو ينظر خلفه.\nكان الغبار يغطي المقاعد القديمة.\nسمعا صفيرًا بعيدًا يشبه نغمة قصيرة.\nجاء الصوت من عربة متوقفة في الظل.\nلم تكن العربة موجودة في الصباح.\nاقتربا منها بخطوات بطيئة.\nكان بابها يحمل رسمة شجرة.\nوتحت الشجرة سبعة نجوم صغيرة.\nجرّب آدم المفتاح في القفل.\nلم يدخل المفتاح في الفتحة.\nقلبته سلمى بين أصابعها.\nوجدت على رأسه علامة ورقة.\nكانت العلامة تشبه الصورة على القماش.\nأدارت المفتاح إلى الجهة الأخرى.\nانفتح القفل بصوت لطيف.\nلم يصر الباب ولم يهتز.\nانزلق وحده كأنه ينتظرهما.\nظهرت داخل العربة رفوف مليئة بالكتب.\nلكن الكتب كانت تطفو فوق الرفوف.\nلم تلمس أي كتاب الأرض.\nكان في وسط المكان مصباح زجاجي صغير.\nأضاء المصباح حين دخلا.\nوعلى الطاولة كتاب مفتوح.\nلم تظهر فيه كلمات في البداية.\nوضعت سلمى دفترها بجانبه.\nظهرت كتابة ذهبية على الصفحة.\nقال آدم إنه لم يرَ شيئًا كهذا.\nبدأت الحروف تتحرك مثل أسراب الفراشات.\nثم استقرت في سطر واحد.\nقرأته سلمى ببطء شديد.\nمن يحمل الحكايات إلى القرية؟\nنظر الطفلان أحدهما إلى الآخر.\nكان السؤال بسيطًا، لكن جوابه صعب.\nفتح آدم نافذة العربة قليلًا.\nدخلت نسمة تحمل رائحة المطر.\nتحركت الكتب نحو النافذة.\nوخفق غلاف الكتاب مثل جناح.\nتذكرت سلمى جدتها هدى.\nكانت الجدة تحكي كل ليلة قصة جديدة.\nلكنها لم تعد تحكي منذ مرضها.\nقالت سلمى إن القصص لا تختفي.\nفهي تختبئ في الذاكرة أحيانًا.\nابتسم المصباح وازداد ضوؤه.\nظهرت خريطة صغيرة بجانب الكتاب.\nرسمت الخريطة شوارع القرية وساحتها.\nوكانت هناك خمس علامات على الطرق.\nتحمل العلامة الأولى شكل رغيف.\nأما الثانية فكانت على هيئة جرس.\nوالثالثة تشبه شجرة تين.\nوالرابعة كانت نافذة مفتوحة.\nوالخامسة نجمة زرقاء.\nسأل آدم لماذا توجد خمس علامات.\nأجاب الكتاب بسطر جديد.\nلكل حكاية باب يحتاج إلى مستمع.\nوفجأة سمعا طرقًا عند باب العربة.\nلم يكن الطرق قويًا أو مخيفًا.\nفتح آدم الباب بحذر.\nوجد فتاة صغيرة اسمها نور.\nكانت نور تحمل كتابًا ممزقًا.\nقالت إنها تبحث عن حكاية أمها.\nاختفى كتابها المفضل قبل سنوات.\nعرفت سلمى أن المهمة بدأت الآن.\nأعادت المفتاح إلى القماش الأزرق.\nووضعت الخريطة داخل دفترها.\nطلبت من نور أن ترافقهما.\nوافق آدم، لكنه أصر على العودة قبل العشاء.\nضحكت سلمى ووعدته ألا يتأخرا.\nخرج الثلاثة من العربة إلى الرصيف.\nتحركت الكتب خلفهم كأنها سرب من الطيور.\nوعند البوابة، توقفت الريح فجأة.\nظهرت على الملصق كلمة جديدة.\nكانت تقول: ابحثوا عن أول مستمع.\nرفعت سلمى عينيها نحو القرية.\nبدأت الأضواء تلمع في النوافذ.\nوأدركت أن الحكاية الأولى تنتظرهم."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "en-kids-wind-library-001",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "The Wind Library's Key",
+      "languageId": "en",
+      "audience": "children",
+      "ageRange": "10–12",
+      "author": "تأليف أصلي لمنصة نبض",
+      "translator": "ترجمة أصلية لمنصة نبض",
+      "summary": "Salma and her cousin Adam find a mysterious key that leads to an old library filled with their village's stories and secrets.",
+      "level": "Story reading · ages 10–12",
+      "cover": "🗝️",
+      "pageCount": 1,
+      "plannedPageCount": 50,
+      "license_proof": "original_platform_content",
+      "source_name": "عمل أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-01-27",
+      "is_published": true,
+      "parts": [
+        {
+          "id": "part-1",
+          "title": "Part 1: The Blue Key",
+          "chapters": [
+            {
+              "id": "page-01",
+              "title": "The Blue Poster",
+              "text": "In the village of Ain al-Waraq, the wind tapped on windows every evening.\nEleven-year-old Salma lived near the old railway station.\nShe loved collecting stories from older people.\nOne autumn day, she walked home from school with her cousin Adam.\nSalma carried a blue notebook.\nAn old poster flew off the station wall.\nIt landed beneath a wooden bench.\nAdam ran to catch it before it flew away again.\nSalma noticed something shining underneath.\nIt was a small object wrapped in blue cloth.\nThey carefully opened the cloth.\nA brass piece shaped like a leaf appeared.\nAdam said it was a tiny key.\nSalma studied the crumpled poster.\nIt showed an old railway carriage.\nFaded words sat beneath the picture.\nSalma read them softly: The Wind Library.\nNo one had ever heard that name.\nEven the history teacher did not know it.\nThe brass piece gleamed in the sunset.\nThen a tiny needle moved across it.\nThe needle pointed toward the abandoned tracks.\nCuriosity led the children to the station gate.\nThey found the gate slightly open.\nSalma went in first, holding her notebook.\nAdam followed and glanced behind him.\nDust covered the old seats.\nThey heard a distant whistle like a short tune.\nThe sound came from a carriage in the shadows.\nThe carriage had not been there that morning.\nThey approached it with slow steps.\nA picture of a tree marked its door.\nSeven tiny stars sat beneath the tree.\nAdam tried the key in the lock.\nThe key would not fit the opening.\nSalma turned it between her fingers.\nShe found a leaf symbol on its head.\nIt matched the picture on the cloth.\nShe turned the key the other way.\nThe lock opened with a gentle sound.\nThe door did not creak or shake.\nIt slid aside as if it had been waiting.\nShelves full of books appeared inside the carriage.\nYet the books floated above the shelves.\nNot one book touched the floor.\nA small glass lamp stood in the middle.\nThe lamp lit up when they entered.\nAn open book rested on the table.\nAt first, no words appeared on its page.\nSalma placed her notebook beside it.\nGolden writing appeared across the page.\nAdam said he had never seen anything like it.\nThe letters moved like flocks of butterflies.\nThen they settled into a single line.\nSalma read it very slowly.\nWho will carry the stories to the village?\nThe children looked at each other.\nThe question was simple, but its answer was hard.\nAdam opened a window in the carriage a little.\nA breeze carrying the smell of rain came in.\nThe books drifted toward the window.\nThe book cover fluttered like a wing.\nSalma remembered her grandmother Huda.\nGrandmother used to tell a new story every night.\nBut she had stopped telling stories after she became ill.\nSalma said that stories never truly disappear.\nSometimes they hide inside a memory.\nThe lamp smiled and glowed more brightly.\nA small map appeared beside the book.\nIt showed the village streets and its square.\nFive marks appeared along the roads.\nThe first mark looked like a loaf of bread.\nThe second was shaped like a bell.\nThe third looked like a fig tree.\nThe fourth was an open window.\nThe fifth was a blue star.\nAdam asked why there were five marks.\nThe book answered with a new line.\nEvery story has a door that needs a listener.\nSuddenly, someone knocked on the carriage door.\nThe knock was not loud or frightening.\nAdam opened the door carefully.\nA little girl named Noor stood there.\nShe was carrying a torn book.\nShe said she was looking for her mother's story.\nHer favorite book had disappeared years ago.\nSalma knew the mission had begun.\nShe put the key back in the blue cloth.\nShe tucked the map inside her notebook.\nShe asked Noor to come with them.\nAdam agreed but insisted they return before dinner.\nSalma laughed and promised they would not be late.\nThe three children left the carriage for the platform.\nThe books followed them like a flock of birds.\nAt the gate, the wind suddenly stopped.\nA new word appeared on the poster.\nIt said: Find the first listener.\nSalma looked toward the village.\nLights began to shine in the windows.\nShe realized the first story was waiting for them."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fr-kids-wind-library-001",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "La clé de la bibliothèque du vent",
+      "languageId": "fr",
+      "audience": "children",
+      "ageRange": "10–12",
+      "author": "تأليف أصلي لمنصة نبض",
+      "translator": "ترجمة أصلية لمنصة نبض",
+      "summary": "Salma et son cousin Adam découvrent une clé mystérieuse qui les conduit à une vieille bibliothèque remplie des histoires et des secrets du village.",
+      "level": "Lecture d’histoires · 10–12 ans",
+      "cover": "🗝️",
+      "pageCount": 1,
+      "plannedPageCount": 50,
+      "license_proof": "original_platform_content",
+      "source_name": "عمل أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-01-27",
+      "is_published": true,
+      "parts": [
+        {
+          "id": "part-1",
+          "title": "Part 1: The Blue Key",
+          "chapters": [
+            {
+              "id": "page-01",
+              "title": "L’affiche bleue",
+              "text": "Dans le village d’Aïn al-Waraq, le vent frappait aux fenêtres chaque soir.\nSalma, âgée de onze ans, vivait près de l’ancienne gare.\nElle adorait recueillir les histoires des personnes âgées.\nUn jour d’automne, elle rentra de l’école avec son cousin Adam.\nSalma tenait un carnet bleu.\nUne vieille affiche s’envola du mur de la gare.\nElle atterrit sous un banc en bois.\nAdam courut pour l’attraper avant qu’elle ne reparte.\nSalma remarqua quelque chose qui brillait dessous.\nC’était un petit objet enveloppé dans un tissu bleu.\nIls ouvrirent le tissu avec beaucoup de précaution.\nUne pièce en laiton en forme de feuille apparut.\nAdam dit que c’était une minuscule clé.\nSalma observa l’affiche toute froissée.\nElle représentait un ancien wagon de train.\nDes mots presque effacés se trouvaient sous l’image.\nSalma les lut doucement : la Bibliothèque du vent.\nPersonne n’avait jamais entendu ce nom.\nMême le professeur d’histoire ne le connaissait pas.\nLa pièce en laiton brilla dans le soleil couchant.\nPuis une petite aiguille bougea sur sa surface.\nL’aiguille indiquait les voies abandonnées.\nLes enfants, poussés par la curiosité, gagnèrent le portail.\nIls le trouvèrent légèrement ouvert.\nSalma entra la première en tenant son carnet.\nAdam la suivit en regardant derrière lui.\nDe la poussière recouvrait les vieux sièges.\nIls entendirent au loin un sifflement comme une courte mélodie.\nLe son venait d’un wagon dans l’ombre.\nCe wagon n’était pas là le matin.\nIls s’en approchèrent à petits pas.\nUn dessin d’arbre ornait sa porte.\nSept petites étoiles se trouvaient sous l’arbre.\nAdam essaya la clé dans la serrure.\nLa clé n’entrait pas dans l’ouverture.\nSalma la tourna entre ses doigts.\nElle trouva un symbole de feuille sur sa tête.\nIl ressemblait à celui du tissu.\nElle retourna la clé.\nLa serrure s’ouvrit dans un doux murmure.\nLa porte ne grinça pas et ne trembla pas.\nElle glissa de côté comme si elle les attendait.\nDes étagères pleines de livres apparurent dans le wagon.\nPourtant, les livres flottaient au-dessus des étagères.\nAucun livre ne touchait le sol.\nUne petite lampe en verre se tenait au milieu.\nElle s’alluma quand les enfants entrèrent.\nUn livre ouvert reposait sur la table.\nAu début, aucune parole n’apparaissait sur sa page.\nSalma posa son carnet à côté.\nDes mots dorés apparurent sur la page.\nAdam dit qu’il n’avait jamais rien vu de pareil.\nLes lettres bougèrent comme des vols de papillons.\nPuis elles formèrent une seule ligne.\nSalma la lut très lentement.\nQui portera les histoires jusqu’au village ?\nLes enfants se regardèrent.\nLa question était simple, mais la réponse difficile.\nAdam entrouvrit une fenêtre du wagon.\nUne brise portant l’odeur de la pluie entra.\nLes livres dérivèrent vers la fenêtre.\nLa couverture du livre battit comme une aile.\nSalma se souvint de sa grand-mère Huda.\nChaque soir, sa grand-mère racontait une nouvelle histoire.\nMais elle avait cessé depuis qu’elle était malade.\nSalma dit que les histoires ne disparaissent jamais vraiment.\nElles se cachent parfois dans un souvenir.\nLa lampe sourit et brilla davantage.\nUne petite carte apparut près du livre.\nElle montrait les rues et la place du village.\nCinq signes apparaissaient le long des chemins.\nLe premier ressemblait à une miche de pain.\nLe deuxième avait la forme d’une cloche.\nLe troisième ressemblait à un figuier.\nLe quatrième était une fenêtre ouverte.\nLe cinquième était une étoile bleue.\nAdam demanda pourquoi il y avait cinq signes.\nLe livre répondit par une nouvelle phrase.\nChaque histoire a une porte qui attend un auditeur.\nSoudain, quelqu’un frappa à la porte du wagon.\nLe coup n’était ni fort ni effrayant.\nAdam ouvrit prudemment.\nUne petite fille appelée Nour se tenait là.\nElle portait un livre déchiré.\nElle cherchait l’histoire de sa mère, expliqua-t-elle.\nSon livre préféré avait disparu des années auparavant.\nSalma comprit que leur mission commençait.\nElle remit la clé dans le tissu bleu.\nElle glissa la carte dans son carnet.\nElle demanda à Nour de les accompagner.\nAdam accepta, mais exigea de rentrer avant le dîner.\nSalma rit et promit qu’ils ne seraient pas en retard.\nLes trois enfants quittèrent le wagon et rejoignirent le quai.\nLes livres les suivirent comme une volée d’oiseaux.\nAu portail, le vent s’arrêta brusquement.\nUn nouveau mot apparut sur l’affiche.\nIl disait : trouvez le premier auditeur.\nSalma leva les yeux vers le village.\nDes lumières commencèrent à briller aux fenêtres.\nElle comprit que la première histoire les attendait."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "de-kids-wind-library-001",
+      "contentType": "story",
+      "origin": "ai_original",
+      "title": "Der Schlüssel der Windbibliothek",
+      "languageId": "de",
+      "audience": "children",
+      "ageRange": "10–12",
+      "author": "تأليف أصلي لمنصة نبض",
+      "translator": "ترجمة أصلية لمنصة نبض",
+      "summary": "Salma und ihr Cousin Adam finden einen geheimnisvollen Schlüssel, der sie zu einer alten Bibliothek voller Geschichten und Geheimnisse ihres Dorfes führt.",
+      "level": "Geschichten lesen · 10–12 Jahre",
+      "cover": "🗝️",
+      "pageCount": 1,
+      "plannedPageCount": 50,
+      "license_proof": "original_platform_content",
+      "source_name": "عمل أصلي لمنصة نبض",
+      "source_url": "",
+      "reviewed_at": "2026-01-27",
+      "is_published": true,
+      "parts": [
+        {
+          "id": "part-1",
+          "title": "Part 1: The Blue Key",
+          "chapters": [
+            {
+              "id": "page-01",
+              "title": "Das blaue Plakat",
+              "text": "Im Dorf Ain al-Waraq klopfte der Wind jeden Abend an die Fenster.\nDie elfjährige Salma wohnte nahe dem alten Bahnhof.\nSie sammelte gern Geschichten von älteren Menschen.\nAn einem Herbsttag ging sie mit ihrem Cousin Adam von der Schule nach Hause.\nSalma hielt ein blaues Notizbuch in der Hand.\nEin altes Plakat löste sich von der Bahnhofsmauer.\nEs landete unter einer Holzbank.\nAdam lief los, um es festzuhalten.\nSalma bemerkte darunter etwas Glänzendes.\nEs war ein kleiner Gegenstand in blauem Stoff.\nSie öffneten den Stoff sehr vorsichtig.\nEin Messingstück in Blattform kam zum Vorschein.\nAdam sagte, es sei ein winziger Schlüssel.\nSalma betrachtete das zerknitterte Plakat.\nDarauf war ein alter Eisenbahnwagen abgebildet.\nUnter dem Bild standen verblasste Wörter.\nSalma las leise: Die Windbibliothek.\nNiemand hatte diesen Namen je gehört.\nNicht einmal der Geschichtslehrer kannte ihn.\nDas Messingstück glänzte im Licht des Sonnenuntergangs.\nDann bewegte sich eine kleine Nadel darauf.\nDie Nadel zeigte zu den verlassenen Gleisen.\nNeugierig gingen die Kinder zum Bahnhofstor.\nSie fanden das Tor einen Spalt geöffnet.\nSalma ging mit ihrem Notizbuch zuerst hinein.\nAdam folgte ihr und blickte zurück.\nStaub bedeckte die alten Sitze.\nSie hörten in der Ferne einen kurzen, pfeifenden Ton.\nDas Geräusch kam aus einem Wagen im Schatten.\nAm Morgen hatte dieser Wagen noch nicht dort gestanden.\nLangsam näherten sie sich ihm.\nEine Baumzeichnung schmückte seine Tür.\nUnter dem Baum waren sieben kleine Sterne.\nAdam probierte den Schlüssel im Schloss aus.\nDer Schlüssel passte nicht in die Öffnung.\nSalma drehte ihn zwischen ihren Fingern.\nAuf seinem Kopf entdeckte sie ein Blattsymbol.\nEs sah genauso aus wie das Zeichen auf dem Stoff.\nSie drehte den Schlüssel um.\nDas Schloss öffnete sich mit einem sanften Ton.\nDie Tür knarrte nicht und wackelte nicht.\nSie glitt auf, als hätte sie auf die Kinder gewartet.\nIm Wagen erschienen Regale voller Bücher.\nDoch die Bücher schwebten über den Regalen.\nKein einziges Buch berührte den Boden.\nIn der Mitte stand eine kleine Glaslampe.\nAls die Kinder eintraten, leuchtete sie auf.\nEin offenes Buch lag auf dem Tisch.\nZuerst war kein einziges Wort auf der Seite zu sehen.\nSalma legte ihr Notizbuch daneben.\nGoldene Schrift erschien auf der Seite.\nAdam sagte, so etwas habe er noch nie gesehen.\nDie Buchstaben bewegten sich wie Schmetterlingsschwärme.\nDann ordneten sie sich zu einer Zeile.\nSalma las sie ganz langsam vor.\nWer bringt die Geschichten ins Dorf?\nDie Kinder sahen einander an.\nDie Frage war einfach, aber die Antwort schwierig.\nAdam öffnete ein Fenster des Wagens ein wenig.\nEine nach Regen duftende Brise strömte herein.\nDie Bücher schwebten zum Fenster.\nDer Buchdeckel flatterte wie ein Flügel.\nSalma erinnerte sich an ihre Großmutter Huda.\nFrüher erzählte die Großmutter jeden Abend eine neue Geschichte.\nDoch seit ihrer Krankheit erzählte sie keine mehr.\nSalma sagte, Geschichten verschwänden niemals ganz.\nManchmal versteckten sie sich in einer Erinnerung.\nDie Lampe lächelte und leuchtete heller.\nNeben dem Buch erschien eine kleine Karte.\nSie zeigte die Straßen und den Platz des Dorfes.\nFünf Zeichen lagen entlang der Wege.\nDas erste Zeichen sah wie ein Brotlaib aus.\nDas zweite hatte die Form einer Glocke.\nDas dritte ähnelte einem Feigenbaum.\nDas vierte war ein offenes Fenster.\nDas fünfte war ein blauer Stern.\nAdam fragte, warum es fünf Zeichen gab.\nDas Buch antwortete mit einer neuen Zeile.\nJede Geschichte hat eine Tür, die auf Zuhörer wartet.\nPlötzlich klopfte jemand an die Wagentür.\nDas Klopfen war weder laut noch unheimlich.\nAdam öffnete vorsichtig die Tür.\nEin kleines Mädchen namens Noor stand davor.\nSie hielt ein zerrissenes Buch in den Händen.\nSie suche die Geschichte ihrer Mutter, sagte sie.\nIhr Lieblingsbuch war vor Jahren verschwunden.\nSalma wusste, dass ihre Aufgabe begonnen hatte.\nSie legte den Schlüssel zurück in den blauen Stoff.\nDie Karte steckte sie in ihr Notizbuch.\nSie bat Noor, sie zu begleiten.\nAdam stimmte zu, wollte aber vor dem Abendessen zurück sein.\nSalma lachte und versprach, dass sie pünktlich wären.\nDie drei Kinder verließen den Wagen und gingen zum Bahnsteig.\nDie Bücher folgten ihnen wie ein Vogelschwarm.\nAm Tor hörte der Wind plötzlich auf.\nAuf dem Plakat erschien ein neues Wort.\nDort stand: Findet den ersten Zuhörer.\nSalma blickte zum Dorf hinüber.\nLichter begannen in den Fenstern zu leuchten.\nSie begriff, dass die erste Geschichte auf sie wartete."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

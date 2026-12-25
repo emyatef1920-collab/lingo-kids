@@ -31,6 +31,7 @@ import {
   listPublishedCurriculumItems
 } from "./data/curriculum-service.js";
 import { mountStudyTutor } from "./data/study-tutor-widget.js";
+import { speakText } from "./data/speech-synthesis.mjs";
 import { adhkar, adhkarCategories } from "./data/adhkar.js";
 import { createSectionController } from "./app/section-controller.js";
 import { appStore, backgroundOptions } from "./state/app-store.js";
@@ -256,7 +257,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function loadCompleteCurriculumItem(item) {
-    if (!publishedCurriculumItems.some((remoteItem) => remoteItem.id === item.id)) return item;
+    if (item.parts?.length || !publishedCurriculumItems.some((remoteItem) => remoteItem.id === item.id)) return item;
     if (!curriculumItemParts.has(item.id)) {
       curriculumItemParts.set(item.id, getPublishedCurriculumItemParts(item.id));
     }
@@ -293,7 +294,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             remoteError = error;
           }
         }
-        const items = [...new Map([...localItems, ...remoteItems].map((item) => [item.id, item])).values()];
+        const items = [...new Map([...remoteItems, ...localItems].map((item) => [item.id, item])).values()];
         const invalidItem = items.find((item) =>
             !["story", "novel"].includes(item.contentType) ||
             !languages.some((language) => language.id === item.languageId) ||
@@ -797,7 +798,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return `
           <button class="novel-chapter-btn${partIndex === 0 && chapterIndex === 0 ? " active" : ""}" type="button"
             data-show-story-chapter data-story-id="${escapeHtml(story.id)}"
-            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}">${story.pageCount ? `صفحة ${pageNumber} · ` : ""}${escapeHtml(chapter.title)}</button>
+            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}" data-page-number="${pageNumber}">${story.pageCount ? `صفحة ${pageNumber} · ` : ""}${escapeHtml(chapter.title)}</button>
         `;
       }).join("");
       return `
@@ -809,7 +810,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }).join("");
     storyReaderView.innerHTML = `
       <button class="back-btn" data-back-view="${escapeHtml(backView)}" data-nav-view="${escapeHtml(navView)}"><i data-lucide="arrow-right"></i> رجوع</button>
-      <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)} · ${escapeHtml(story.level)}${story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة قراءة` : ""}</span>
+      <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)} · ${escapeHtml(story.level)}${story.plannedPageCount ? ` · ` : story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة قراءة` : ""}<span id="storyPageProgress">${story.plannedPageCount ? `صفحة 1 من ${escapeHtml(story.plannedPageCount)}` : ""}</span></span>
       <h2 class="page-title">${escapeHtml(story.title)}</h2>
       <p class="reader-summary">${escapeHtml(story.summary)}</p>
       <section class="novel-rights" aria-label="بيانات الترخيص والمصدر">
@@ -966,6 +967,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <summary><span class="foundation-letter-symbol">${escapeHtml(letter.letter)}</span>
                       <span><strong>${escapeHtml(letter.name)}</strong><small>${escapeHtml(letter.sound)}${letter.ipa ? ` · ${escapeHtml(letter.ipa)}` : ""}</small></span>
                     </summary>
+                    <div class="lesson-actions">
+                      <button class="soft-action" type="button" data-speak="${escapeHtml(`${letter.name}. ${letter.sound}`)}" data-language="${escapeHtml(language.speechCode)}">استمع لصوت الحرف</button>
+                    </div>
                     <div class="foundation-word-list">
                       ${examples.map((example) => `
                         <article class="foundation-word-card">
@@ -1095,7 +1099,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <article class="story-card">
           <div class="story-cover">${escapeHtml(story.cover)}</div>
           <div class="story-copy">
-            <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}${story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة` : ""}</span>
+            <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}${story.plannedPageCount ? ` · ${escapeHtml(story.pageCount)} من ${escapeHtml(story.plannedPageCount)} صفحة` : story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة` : ""}</span>
             <h3>${escapeHtml(story.title)}</h3>
             <p>${escapeHtml(story.summary)}</p>
             <span class="story-level">${escapeHtml(story.level)}</span>
@@ -2402,6 +2406,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         storyReaderView.querySelector("#storyChapterText").textContent = chapter.text;
         const speakButton = storyReaderView.querySelector("#storySpeakButton");
         speakButton.dataset.speak = chapter.text;
+        if (story.plannedPageCount) {
+          storyReaderView.querySelector("#storyPageProgress").textContent =
+            `صفحة ${storyChapterButton.dataset.pageNumber} من ${story.plannedPageCount}`;
+        }
         storyReaderView.querySelectorAll("[data-show-story-chapter]").forEach((button) => {
           button.classList.toggle("active", button === storyChapterButton);
         });
@@ -2537,14 +2545,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const speakButton = event.target.closest("[data-speak]");
     if (speakButton) {
-      if (!("speechSynthesis" in window)) {
-        showToast("ميزة النطق غير مدعومة في هذا المتصفح.");
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(speakButton.dataset.speak);
-      utterance.lang = speakButton.dataset.language;
-      window.speechSynthesis.speak(utterance);
+      void speakText(speakButton.dataset.speak, speakButton.dataset.language, {
+        onError: showToast
+      }).catch((error) => showToast(error.message));
       return;
     }
 

@@ -4,9 +4,11 @@
   "main": "index.js",
   "scripts": {
     "curriculum:import": "node scripts/import-curriculum.js",
+    "stories:build": "node scripts/build-kids-story-batch.mjs",
     "lessons:sync": "node scripts/sync-lessons.js",
     "test:curriculum": "node --test scripts/curriculum-batch.test.js",
-    "test:study-tutor": "node --test scripts/study-tutor.test.js"
+    "test:study-tutor": "node --test scripts/study-tutor.test.js",
+    "test:speech": "node --test scripts/speech-synthesis.test.mjs"
   },
   "engines": {
     "node": "22"

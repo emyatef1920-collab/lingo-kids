@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "novels": [
+    {
+      "contentType": "story",
+      "title": "مغامرة الحروف الضائعة",
+      "languageId": "ar",
+      "audience": "children",
+      "ageRange": "6–9",
+      "author": "منصة نبض",
+      "summary": "مغامرة تعليمية ممتعة تساعد الأطفال على التعرف على الحروف العربية من خلال البحث عن الكنز.",
+      "origin": "ai_original",
+      "license_proof": "original_platform_content",
+      "source_name": "نبض التعليمية",
+      "source_url": "https://nabd.example.com",
+      "reviewed_at": "2026-12-25",
+      "is_published": true,
+      "parts": [
+        {
+          "title": "الجزء الأول: بداية المغامرة",
+          "chapters": [
+            {
+              "title": "الفصل الأول: الحرف الغامض",
+              "text": "استيقظت ليان لتجد حرفًا ذهبيًا يلمع في حديقتها. لقد كان حرف الألف، أول الحروف التي بدأت رحلة الكنز. أخذت ليان الحرف ووضعت الحقيبة على ظهرها، وانطلقت لتجمع بقية الحروف."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

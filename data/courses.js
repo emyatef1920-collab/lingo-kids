@@ -10,9 +10,14 @@ const childCurriculum = {
     beginner: {
       lessons: [
         { id: "greetings", title: "كلمات الترحيب", content: "مرحبًا! اسمي ليان. كيف حالك؟ أنا بخير، شكرًا." },
-        { id: "colors", title: "الألوان حولنا", content: "هذه زهرة حمراء، والسماء زرقاء، والعشب أخضر." }
+                { id: "colors", title: "الألوان حولنا", content: "هذه زهرة حمراء، والسماء زرقاء، والعشب أخضر." },
+        { id: "nature", title: "الطبيعة الجميلة", content: "الجبل عالٍ، والبحر واسع، والأشجار خضراء وجميلة." }
       ],
-      tests: [{ id: "greetings-quiz", title: "اختبار التحية والألوان", questions: [{ prompt: "ما لون السماء؟", choices: ["أخضر", "أزرق", "أحمر"], answerIndex: 1 }] }]
+      tests: [{ id: "greetings-quiz", title: "اختبار التحية والألوان", questions: [
+        { prompt: "ما لون السماء؟", choices: ["أخضر", "أزرق", "أحمر"], answerIndex: 1 },
+        { prompt: "كيف هو الجبل؟", choices: ["صغير", "واسع", "عالٍ"], answerIndex: 2 }
+      ] }]
+
     },
     intermediate: {
       lessons: [
@@ -26,9 +31,14 @@ const childCurriculum = {
     beginner: {
       lessons: [
         { id: "greetings", title: "Friendly Greetings", content: "Hello! My name is Lina. How are you? I am fine, thank you." },
-        { id: "colors", title: "Colors Around Us", content: "This flower is red, the sky is blue, and the grass is green." }
+                { id: "colors", title: "Colors Around Us", content: "This flower is red, the sky is blue, and the grass is green." },
+        { id: "nature", title: "Beautiful Nature", content: "The mountain is high, the sea is wide, and the trees are green and beautiful." }
       ],
-      tests: [{ id: "greetings-quiz", title: "Greetings and Colors Quiz", questions: [{ prompt: "What color is the sky?", choices: ["Green", "Blue", "Red"], answerIndex: 1 }] }]
+      tests: [{ id: "greetings-quiz", title: "Greetings and Colors Quiz", questions: [
+        { prompt: "What color is the sky?", choices: ["Green", "Blue", "Red"], answerIndex: 1 },
+        { prompt: "How is the mountain?", choices: ["Small", "Wide", "High"], answerIndex: 2 }
+      ] }]
+
     },
     intermediate: {
       lessons: [

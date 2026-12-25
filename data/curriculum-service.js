@@ -24,12 +24,30 @@ export async function listPublishedCurriculumItems() {
 
 export async function listLocalCurriculumItems() {
   if (!localItemsPromise) {
-    localItemsPromise = fetch(new URL("./curriculum/adult-tide-atlas-001.json", import.meta.url))
+    const curriculumRoot = new URL("./curriculum/", import.meta.url);
+    localItemsPromise = fetch(new URL("stories-manifest.json", curriculumRoot))
       .then(async (response) => {
-        if (!response.ok) throw new Error(`تعذّر تحميل القصص المحلية (HTTP ${response.status}).`);
-        const batch = await response.json();
-        if (!Array.isArray(batch.items)) throw new Error("ملف القصص المحلية لا يحتوي قائمة قصص صالحة.");
-        return batch.items;
+        if (!response.ok) throw new Error(`تعذّر تحميل فهرس القصص المحلية (HTTP ${response.status}).`);
+        const manifest = await response.json();
+        if (!Array.isArray(manifest.files) || manifest.files.some((file) => !/^[a-z0-9][a-z0-9-]{2,63}\.json$/.test(file))) {
+          throw new Error("فهرس القصص المحلية يحتوي أسماء ملفات غير صالحة.");
+        }
+        return Promise.all(manifest.files.map(async (file) => {
+          const batchResponse = await fetch(new URL(file, curriculumRoot));
+          if (!batchResponse.ok) throw new Error(`تعذّر تحميل ملف القصة ${file} (HTTP ${batchResponse.status}).`);
+          const batch = await batchResponse.json();
+          if (!Array.isArray(batch.items)) throw new Error(`ملف القصة ${file} لا يحتوي قائمة صالحة.`);
+          return batch.items;
+        }));
+      })
+      .then((itemGroups) => {
+        const items = itemGroups.flat();
+        const ids = new Set();
+        for (const item of items) {
+          if (ids.has(item.id)) throw new Error(`معرّف قصة محلي مكرر: ${item.id}.`);
+          ids.add(item.id);
+        }
+        return items;
       });
   }
   return localItemsPromise;
