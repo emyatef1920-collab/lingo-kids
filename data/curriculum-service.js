@@ -2,6 +2,7 @@ import { getFirebaseModule } from "../auth/firebase-app.js";
 
 let databasePromise;
 let foundationBatchPromise;
+let localItemsPromise;
 
 async function getCurriculumDatabase() {
   if (!databasePromise) {
@@ -19,6 +20,19 @@ export async function listPublishedCurriculumItems() {
     sdk.limit(100)
   ));
   return items.docs.map((document) => ({ id: document.id, ...document.data() }));
+}
+
+export async function listLocalCurriculumItems() {
+  if (!localItemsPromise) {
+    localItemsPromise = fetch(new URL("./curriculum/adult-tide-atlas-001.json", import.meta.url))
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`تعذّر تحميل القصص المحلية (HTTP ${response.status}).`);
+        const batch = await response.json();
+        if (!Array.isArray(batch.items)) throw new Error("ملف القصص المحلية لا يحتوي قائمة قصص صالحة.");
+        return batch.items;
+      });
+  }
+  return localItemsPromise;
 }
 
 export async function getPublishedCurriculumItemParts(itemId) {
@@ -62,13 +76,17 @@ export async function getPublishedCurriculumFoundation(foundationId) {
         if (!response.ok) throw new Error(`تعذّر تحميل ملف التأسيس المحلي (HTTP ${response.status}).`);
         const batch = await response.json();
         return new Map((batch.foundations || []).map((foundation) => [foundation.id, foundation]));
-      })
-      .catch(() => null);
+      });
   }
 
-  const localFoundations = await foundationBatchPromise;
-  const localFoundation = localFoundations?.get(foundationId);
-  if (localFoundation) return localFoundation;
+  let localError;
+  try {
+    const localFoundations = await foundationBatchPromise;
+    const localFoundation = localFoundations.get(foundationId);
+    if (localFoundation) return localFoundation;
+  } catch (error) {
+    localError = error;
+  }
 
   try {
     const { database, sdk } = await getCurriculumDatabase();
@@ -77,10 +95,10 @@ export async function getPublishedCurriculumFoundation(foundationId) {
       return { id: foundation.id, ...foundation.data() };
     }
   } catch (error) {
-    if (error?.code !== "not-found") {
-      // Static foundation data is the supported offline source.
-    }
+    const localMessage = localError ? ` تعذّر تحميل الملف المحلي: ${localError.message}` : "";
+    throw new Error(`تعذّر تحميل التأسيس من قاعدة البيانات: ${error.message}.${localMessage}`);
   }
+  if (localError) throw localError;
   throw new Error("المسار التأسيسي المطلوب غير متاح دون اتصال. تعذّر تحميل نسخة التأسيس المحلية.");
 }
 

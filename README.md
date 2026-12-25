@@ -177,6 +177,13 @@ npx --yes --package=node@22 -- firebase deploy --only firestore:rules
 
 يحفظ المستورد المسارات في `curriculumPathways/{languageId}`، والتأسيس في `curriculumFoundations/{id}`، وبيانات بطاقات القراءة في `curriculumItems/{id}`، بينما يحفظ النصوص في `curriculumItems/{id}/chapters/{chapterId}` كي لا تُحمّل الروايات كاملة مع قائمة المكتبة. سجل الدفعة في `curriculumBatches/{batchId}` خاص بالأدمن. المستورد يعمل بوضع التحقق افتراضيًا؛ يتطلب `--write` صراحةً لتغيير قاعدة البيانات.
 
+تحتوي `data/curriculum/adult-tide-atlas-001.json` على قصة **أطلس المدّ** الأصلية للكبار، مع ترجمات إنجليزية وفرنسية وألمانية متقابلة. لكل نسخة 20 صفحة قراءة (فصولًا يختارها القارئ من قائمة الفصول). يحمّل الموقع هذه النسخ من ملفات `public/data/curriculum/` مباشرة، لذلك تظهر القصص حتى إن تعذر الاتصال بـFirestore. لإضافتها إلى قاعدة البيانات وتشغيل تحميل الفصول عن بُعد:
+
+```powershell
+npm --prefix functions run curriculum:import -- --file data\curriculum\adult-tide-atlas-001.json
+npm --prefix functions run curriculum:import -- --file data\curriculum\adult-tide-atlas-001.json --write
+```
+
 ## مدرس المذاكرة بالذكاء الاصطناعي
 
 تحتوي صفحة كل درس على مدرس مرتبط بنصه ومستواه وفئة المتعلم. يدعم الأسئلة النصية، والاختبار القصير سؤالًا سؤالًا، وإرسال تسجيل صوتي قصير لتحويله إلى نص والرد عليه، ومحادثة Gemini Live الصوتية مع مقاطعة المدرس عند بدء الطالب الكلام. الرد على التسجيل القصير يُنطق عبر ميزة تحويل النص إلى كلام في المتصفح؛ أما Live فيعيد صوتًا من Gemini. يعمل للضيف والحساب المسجل، مع حصص يومية أقل للضيف.

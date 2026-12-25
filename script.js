@@ -27,6 +27,7 @@ import {
   getPublishedCurriculumFoundation,
   getPublishedCurriculumItemParts,
   getPublishedCurriculumPathway,
+  listLocalCurriculumItems,
   listPublishedCurriculumItems
 } from "./data/curriculum-service.js";
 import { mountStudyTutor } from "./data/study-tutor-widget.js";
@@ -242,7 +243,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           ageLabel: story.ageRange,
           level: story.level || "قراءة إضافية",
           cover: story.cover || "📖",
-          text: ""
+          text: story.parts
+            ? story.parts.flatMap((part) => part.chapters.map((chapter) => chapter.text)).join("\n\n")
+            : ""
         };
       });
     return [...stories, ...managedStories, ...remoteStories];
@@ -273,24 +276,49 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function loadCurriculumCatalog() {
     if (!curriculumLoadPromise) {
-      curriculumLoadPromise = listPublishedCurriculumItems()
-        .then((items) => {
-          const invalidItem = items.find((item) =>
+      curriculumLoadPromise = (async () => {
+        let localItems = [];
+        let localError;
+        let remoteItems = [];
+        let remoteError;
+        try {
+          localItems = await listLocalCurriculumItems();
+        } catch (error) {
+          localError = error;
+        }
+        if (hasFirebaseConfig()) {
+          try {
+            remoteItems = await listPublishedCurriculumItems();
+          } catch (error) {
+            remoteError = error;
+          }
+        }
+        const items = [...new Map([...localItems, ...remoteItems].map((item) => [item.id, item])).values()];
+        const invalidItem = items.find((item) =>
             !["story", "novel"].includes(item.contentType) ||
             !languages.some((language) => language.id === item.languageId) ||
             !["children", "adults"].includes(item.audience)
           );
-          if (invalidItem) {
-            throw new Error(`سجل المحتوى ${invalidItem.id} يحتوي نوعًا أو لغة أو فئة غير مدعومة.`);
-          }
-          publishedCurriculumItems = items;
+        if (invalidItem) {
+          throw new Error(`سجل المحتوى ${invalidItem.id} يحتوي نوعًا أو لغة أو فئة غير مدعومة.`);
+        }
+        publishedCurriculumItems = items;
+        if (remoteError) {
+          curriculumLoadError = `تعذّر تحديث قاعدة البيانات: ${remoteError.message}. القصص المحلية متاحة للقراءة.`;
+        } else if (localError && items.length === 0) {
+          curriculumLoadError = `تعذّر تحميل القصص المحلية: ${localError.message}`;
+        } else {
           curriculumLoadError = "";
-          return publishedCurriculumItems;
-        })
-        .catch((error) => {
+        }
+        if (localError && remoteError) {
           curriculumLoadPromise = undefined;
-          throw error;
-        });
+          throw new Error(`فشل تحميل القصص المحلية وقاعدة البيانات. المحلي: ${localError.message} قاعدة البيانات: ${remoteError.message}`);
+        }
+        return publishedCurriculumItems;
+      })().catch((error) => {
+        curriculumLoadPromise = undefined;
+        throw error;
+      });
     }
     return curriculumLoadPromise;
   }
@@ -759,22 +787,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     const parts = story.parts || [];
     const firstChapter = parts[0]?.chapters[0];
     const storyText = firstChapter ? firstChapter.text : story.text;
+    let pageNumber = 0;
     const proofText = hasSecureUrl(story.license_proof)
       ? `<a href="${escapeHtml(story.license_proof)}" target="_blank" rel="noopener noreferrer">فتح إثبات الترخيص</a>`
       : escapeHtml(story.license_proof);
-    const chapterButtons = parts.map((part, partIndex) => `
-      <section class="novel-part">
-        <h3>${escapeHtml(part.title)}</h3>
-        <div class="novel-chapter-list">${part.chapters.map((chapter, chapterIndex) => `
+    const chapterButtons = parts.map((part, partIndex) => {
+      const chapters = part.chapters.map((chapter, chapterIndex) => {
+        pageNumber += 1;
+        return `
           <button class="novel-chapter-btn${partIndex === 0 && chapterIndex === 0 ? " active" : ""}" type="button"
             data-show-story-chapter data-story-id="${escapeHtml(story.id)}"
-            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}">${escapeHtml(chapter.title)}</button>
-        `).join("")}</div>
-      </section>
-    `).join("");
+            data-part-index="${partIndex}" data-chapter-index="${chapterIndex}">${story.pageCount ? `صفحة ${pageNumber} · ` : ""}${escapeHtml(chapter.title)}</button>
+        `;
+      }).join("");
+      return `
+        <section class="novel-part">
+          <h3>${escapeHtml(part.title)}</h3>
+          <div class="novel-chapter-list">${chapters}</div>
+        </section>
+      `;
+    }).join("");
     storyReaderView.innerHTML = `
       <button class="back-btn" data-back-view="${escapeHtml(backView)}" data-nav-view="${escapeHtml(navView)}"><i data-lucide="arrow-right"></i> رجوع</button>
-      <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)} · ${escapeHtml(story.level)}</span>
+      <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)} · ${escapeHtml(story.level)}${story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة قراءة` : ""}</span>
       <h2 class="page-title">${escapeHtml(story.title)}</h2>
       <p class="reader-summary">${escapeHtml(story.summary)}</p>
       <section class="novel-rights" aria-label="بيانات الترخيص والمصدر">
@@ -789,7 +824,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p id="storyChapterText">${escapeHtml(storyText)}</p>
       </article>
       ${chapterButtons ? `<div class="novel-parts">${chapterButtons}</div>` : ""}
-      <button class="soft-action page-speak-btn" data-speak="${escapeHtml(story.text)}" data-language="${languages.find((item) => item.id === story.languageId).speechCode}"><i data-lucide="volume-2"></i> استمع للقصة</button>
+      <button class="soft-action page-speak-btn" id="storySpeakButton" data-speak="${escapeHtml(storyText)}" data-language="${languages.find((item) => item.id === story.languageId).speechCode}"><i data-lucide="volume-2"></i> ${story.pageCount ? "استمع للصفحة" : "استمع للقصة"}</button>
     `;
     if (window.lucide) window.lucide.createIcons();
     showView("صفحة القصة", navView);
@@ -1047,7 +1082,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderStories() {
     const state = appStore.getState();
     storiesView.querySelector("#curriculumStoriesStatus").textContent = curriculumLoadError
-      ? `تعذّر تحديث المحتوى المنشور من قاعدة البيانات: ${curriculumLoadError}`
+      ? curriculumLoadError
       : "";
     const filteredStories = getStoryCollection().filter((story) =>
       isNovelPublic(story) &&
@@ -1060,7 +1095,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <article class="story-card">
           <div class="story-cover">${escapeHtml(story.cover)}</div>
           <div class="story-copy">
-            <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}</span>
+            <span class="story-tags">${escapeHtml(story.language)} · ${escapeHtml(story.ageLabel)}${story.pageCount ? ` · ${escapeHtml(story.pageCount)} صفحة` : ""}</span>
             <h3>${escapeHtml(story.title)}</h3>
             <p>${escapeHtml(story.summary)}</p>
             <span class="story-level">${escapeHtml(story.level)}</span>
@@ -1113,7 +1148,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const audience = libraryView.querySelector("#libraryAudience").value;
     const type = libraryView.querySelector("#libraryType").value;
     libraryView.querySelector("#curriculumLibraryStatus").textContent = curriculumLoadError
-      ? `تعذّر تحديث المحتوى المنشور من قاعدة البيانات: ${curriculumLoadError}`
+      ? curriculumLoadError
       : "";
     const items = [
       ...(type === "novel" ? [] : getStoryCollection()
@@ -1525,20 +1560,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderMessages();
   if (window.lucide) window.lucide.createIcons();
 
-  if (hasFirebaseConfig()) {
-    storiesView.querySelector("#curriculumStoriesStatus").textContent = "جارٍ تحميل فهرس القراءات المنشورة...";
-    libraryView.querySelector("#curriculumLibraryStatus").textContent = "جارٍ تحميل فهرس القراءات المنشورة...";
-    void loadCurriculumCatalog()
-      .then(() => {
-        renderStories();
-        renderLibrary();
-      })
-      .catch((error) => {
-        curriculumLoadError = error.message;
-        renderStories();
-        renderLibrary();
-      });
-  }
+  storiesView.querySelector("#curriculumStoriesStatus").textContent = "جارٍ تحميل القصص...";
+  libraryView.querySelector("#curriculumLibraryStatus").textContent = "جارٍ تحميل القصص...";
+  void loadCurriculumCatalog()
+    .then(() => {
+      renderStories();
+      renderLibrary();
+    })
+    .catch((error) => {
+      curriculumLoadError = error.message;
+      renderStories();
+      renderLibrary();
+    });
 
   adultsView.querySelector("#adultCefrBtn").addEventListener("click", () => {
     void renderCefrRoadmap();
@@ -2367,6 +2400,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!chapter) throw new Error("الفصل المطلوب غير موجود.");
         storyReaderView.querySelector("#storyChapterTitle").textContent = chapter.title;
         storyReaderView.querySelector("#storyChapterText").textContent = chapter.text;
+        const speakButton = storyReaderView.querySelector("#storySpeakButton");
+        speakButton.dataset.speak = chapter.text;
         storyReaderView.querySelectorAll("[data-show-story-chapter]").forEach((button) => {
           button.classList.toggle("active", button === storyChapterButton);
         });
