@@ -11,6 +11,12 @@ service cloud.firestore {
       return activeUser() && request.auth.token.admin == true;
     }
 
+    function tutorOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/bannedUsers/$(uid));
+    }
+
     function noBlocksBetween(firstUid, secondUid) {
       return !exists(/databases/$(database)/documents/users/$(firstUid)/blocked/$(secondUid))
         && !exists(/databases/$(database)/documents/users/$(secondUid)/blocked/$(firstUid));
@@ -120,6 +126,46 @@ service cloud.firestore {
     match /bannedUsers/{uid} {
       allow get, list: if isAdmin();
       allow write: if false;
+    }
+
+    match /curriculumPathways/{languageId} {
+      allow get, list: if isAdmin() || resource.data.is_published == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /curriculumFoundations/{foundationId} {
+      allow get, list: if isAdmin() || resource.data.is_published == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /curriculumItems/{itemId} {
+      allow get, list: if isAdmin() || resource.data.is_published == true;
+      allow create, update, delete: if isAdmin();
+
+      match /chapters/{chapterId} {
+        allow read: if isAdmin()
+          || get(/databases/$(database)/documents/curriculumItems/$(itemId)).data.is_published == true;
+        allow write: if isAdmin();
+      }
+    }
+
+    match /curriculumBatches/{batchId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /curriculumLessons/{lessonId} {
+      allow get, list: if isAdmin() || resource.data.is_published == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /tutorTranscripts/{uid}/sessions/{sessionId} {
+      allow read: if tutorOwner(uid);
+      allow write: if false;
+
+      match /turns/{turnId} {
+        allow read: if tutorOwner(uid);
+        allow write: if false;
+      }
     }
   }
 }

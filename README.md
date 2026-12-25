@@ -132,4 +132,84 @@ await admin.auth().setCustomUserClaims(uid, {
 
 لا تشغّلي هذا المثال في المتصفح ولا تضعي مفتاح حساب خدمة في المستودع. بعد تغيير claim، يحتاج الحساب إلى رمز دخول مُحدّث (إعادة تسجيل الدخول تكفي عادةً). ظهور زر لوحة الإدارة في الواجهة ليس حاجز صلاحيات؛ الحماية الفعلية تطبقها قواعد Firestore وCloud Functions. لم تُنشر هذه الملفات تلقائيًا إلى مشروع Firebase.
 
+## دفعات المناهج والقراءات
+
+ملف `data/curriculum/ar-batch-001.json` هو الدفعة العربية الأولى بصيغة JSON ثابتة، وليس محتوى يُولّد أثناء فتح الموقع. يحتوي خارطة نواتج تعلم A1–C2 للغات الأربع، وتأسيس الحروف والأعداد العربية، وقصتين للأطفال وروايتين أصليتين للكبار. وتضيف `data/curriculum/foundation-languages-001.json` تأسيسًا ثابتًا للعربية والإنجليزية والفرنسية والألمانية: الحروف وأصواتها، وكلمتان على الأقل لكل حرف، وجملتان لكل كلمة، والأعداد من صفر إلى عشرة. لا تُحمّل هذه التفاصيل إلا عند فتح قسم التأسيس. تعرض الواجهة النطق عبر Speech Synthesis في المتصفح، وتتيح تسجيلًا محليًا وتمرين كتابة يقارن الإجابة بالنص ويعرض التصحيح والتشجيع؛ لا يُرسل التسجيل إلى قاعدة البيانات ولا يُصحّح النطق آليًا. تُكتب الدفعات اللاحقة كملفات JSON مستقلة بالصيغة نفسها؛ تبقى `id` ثابتة بين مرات الاستيراد.
+
+تظهر القراءات المنشورة في **مكتبة القصص** و**المكتبة** بعد رفعها. يحمل الموقع بيانات البطاقات الوصفية فقط في بداية التشغيل، ثم يجلب فصول القراءة عند فتحها. يُحمّل التأسيس المختار عند الضغط على **التأسيس: الحروف والأعداد**، وخارطة CEFR عند طلبها من صفحة الكبار. لا تُرسل مفاتيح Admin إلى المتصفح.
+
+يفحص المستورد الملف أولًا دون أي كتابة:
+
+```powershell
+npm --prefix functions run curriculum:import
+npm --prefix functions run curriculum:import -- --file data\curriculum\foundation-languages-001.json
+npm --prefix functions run test:curriculum
+```
+
+للنشر، انشري قواعد Firestore المحدثة ثم وفّري اعتماد Admin خارج المستودع. يمكن استخدام Application Default Credentials من حساب موثوق، أو ملف حساب خدمة محفوظ خارج مجلد المشروع:
+
+```powershell
+$env:FIREBASE_PROJECT_ID = "lingo-kids-e4c07"
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\secure\firebase-admin.json"
+npm --prefix functions run curriculum:import -- --write
+```
+
+لا تضعي ملف حساب الخدمة في Git أو في `public/`. في PowerShell، يمكن اختيار ملف دفعة آخر بهذا الشكل:
+
+```powershell
+npm --prefix functions run curriculum:import -- --file data\curriculum\fr-batch-001.json
+npm --prefix functions run curriculum:import -- --file data\curriculum\fr-batch-001.json --write
+```
+
+بعد نجاح التحقق، ارفعي دفعة التأسيس الموسعة باستخدام `--write` فقط عند اختيار مشروع Firebase الصحيح وتجهيز بيانات الاعتماد:
+
+```powershell
+npm --prefix functions run curriculum:import -- --file data\curriculum\foundation-languages-001.json --write
+```
+
+تحدّث هذه الدفعة سجلات التأسيس الأربعة في Firestore، بما فيها سجل العربية الحالي، ولا ترفعها تلقائيًا أو عند تشغيل الموقع.
+
+من جذر المشروع، انشري قواعد القراءة العامة للمحتوى المنشور والكتابة الإدارية فقط:
+
+```powershell
+npx --yes --package=node@22 -- firebase deploy --only firestore:rules
+```
+
+يحفظ المستورد المسارات في `curriculumPathways/{languageId}`، والتأسيس في `curriculumFoundations/{id}`، وبيانات بطاقات القراءة في `curriculumItems/{id}`، بينما يحفظ النصوص في `curriculumItems/{id}/chapters/{chapterId}` كي لا تُحمّل الروايات كاملة مع قائمة المكتبة. سجل الدفعة في `curriculumBatches/{batchId}` خاص بالأدمن. المستورد يعمل بوضع التحقق افتراضيًا؛ يتطلب `--write` صراحةً لتغيير قاعدة البيانات.
+
+## مدرس المذاكرة بالذكاء الاصطناعي
+
+تحتوي صفحة كل درس على مدرس مرتبط بنصه ومستواه وفئة المتعلم. يدعم الأسئلة النصية، والاختبار القصير سؤالًا سؤالًا، وإرسال تسجيل صوتي قصير لتحويله إلى نص والرد عليه، ومحادثة Gemini Live الصوتية مع مقاطعة المدرس عند بدء الطالب الكلام. الرد على التسجيل القصير يُنطق عبر ميزة تحويل النص إلى كلام في المتصفح؛ أما Live فيعيد صوتًا من Gemini. يعمل للضيف والحساب المسجل، مع حصص يومية أقل للضيف.
+
+قبل النشر، ثبّتي اعتماد الوظائف وحدّثي Secret Manager بمفتاح Gemini من Google AI Studio:
+
+```powershell
+npx --yes --package=node@22 --package=npm@11 -- npm --prefix functions install
+npx --yes --package=node@22 -- firebase functions:secrets:set GEMINI_API_KEY
+```
+
+تُستخدم `GEMINI_TEXT_MODEL` و`GEMINI_LIVE_MODEL` اختياريًا لتغيير النموذجين؛ الافتراضي النصي `gemini-3.5-flash-lite` والافتراضي الصوتي `gemini-live-1` عبر Live API `v1beta`. يمكن ضبطهما في `functions/.env.<project-id>`؛ لا تضعي مفتاح Gemini في هذا الملف أو في ملفات المتصفح. تأكدي من إتاحة النموذجين لمشروعك في Google AI Studio. مفتاح API الدائم يبقى في Cloud Functions فقط، ويصدر الخادم رمز Live قصير العمر ومقيدًا بالدرس قبل اتصال المتصفح.
+
+تُزامن الدروس التي يقرؤها الموقع من `data/courses.js` إلى مجموعة `curriculumLessons` على دفعات صغيرة. تحققي أولًا دون كتابة، ثم ارفعي بعد إعداد Application Default Credentials ومتغير المشروع:
+
+```powershell
+npm --prefix functions run lessons:sync
+$env:FIREBASE_PROJECT_ID = "معرّف-مشروع-Firebase"
+npm --prefix functions run lessons:sync -- --write
+```
+
+تُخزّن المحادثات نصيًا فقط في `tutorTranscripts/{uid}`، ولا تُرفع التسجيلات الصوتية أو تُحفظ في Firestore. يلزم تفعيل موافقة واضحة قبل الاستخدام؛ يرسل التسجيل إلى Gemini لمعالجته، ويستطيع صاحب الحساب حذف سجل الجلسة من واجهة الدرس. قواعد Firestore تمنع العميل من كتابة السجل، وتسمح له بقراءة سجلات UID الخاص به فقط. حذف الحساب من لوحة الإدارة يحذف سجلات المدرس وحدود الاستخدام أيضًا.
+
+بعد إعداد السر ومزامنة الدروس، انشري القواعد والوظائف:
+
+```powershell
+npx --yes --package=node@22 -- firebase deploy --only firestore:rules,functions
+```
+
+يجب تشغيل الموقع عبر HTTPS (أو `localhost`) للسماح بالميكروفون. اختبري تسجيل الصوت وLive على مشروع تطوير، وتحققي من صلاحية النماذج والميزانية وحدود Gemini قبل إتاحتهما للمتعلمين. الاختبارات المحلية:
+
+```powershell
+npm --prefix functions run test:study-tutor
+```
+
 رفع صورة الحساب مقيد في Storage إلى JPG أو PNG أو WebP وبحد أقصى 5 ميغابايت. تغيير كلمة المرور متاح للحسابات التي تستخدم مزوّد البريد وكلمة المرور ويتطلب إعادة التحقق؛ تغيير كلمة مرور حساب Google أو الهاتف يتم عبر مزود الدخول نفسه.

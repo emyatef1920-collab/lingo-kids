@@ -1,11 +1,21 @@
 const admin = require("firebase-admin");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
+const { createStudyTutorFunctions } = require("./study-tutor");
 
 admin.initializeApp();
 
 const firestore = admin.firestore();
 const userProfiles = firestore.collection("users");
 const bannedUsers = firestore.collection("bannedUsers");
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
+
+Object.assign(exports, createStudyTutorFunctions({
+  admin,
+  firestore,
+  bannedUsers,
+  geminiApiKey
+}));
 
 async function requireSignedIn(request) {
   if (!request.auth || request.auth.token.firebase?.sign_in_provider === "anonymous") {
@@ -147,6 +157,8 @@ exports.adminDeleteUser = onCall({ region: "us-central1", timeoutSeconds: 540 },
   }
   await deleteMatchingDocuments(firestore.collection("publicMessages").where("senderId", "==", uid));
   await firestore.recursiveDelete(userProfiles.doc(uid));
+  await firestore.recursiveDelete(firestore.collection("tutorTranscripts").doc(uid));
+  await firestore.recursiveDelete(firestore.collection("tutorUsage").doc(uid));
   await admin.storage().bucket().deleteFiles({ prefix: `profile-photos/${uid}/` });
   await admin.auth().deleteUser(uid);
   await banRef.delete();

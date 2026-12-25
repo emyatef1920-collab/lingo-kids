@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "batch": {
+    "id": "foundation-languages-001",
+    "title": "التأسيس الصوتي والكتابي للغات الأربع",
+    "languageId": "ar",
+    "instructionLanguageId": "ar",
+    "createdAt": "2026-12-25",
+    "status": "published"
+  },
+  "pathways": [],
+  "foundations": [
+    {
+      "id": "ar-foundation-001",
+      "languageId": "ar",
+      "instructionLanguageId": "ar",
+      "audience": "children",
+      "title": "تأسيس اللغة العربية",
+      "description": "الحروف العربية وأصواتها في كلمات مألوفة، مع جمل قصيرة وتدريب على الأعداد والكتابة.",
+      "is_published": true,
+      "letters": [
+        { "letter": "ا", "name": "ألف", "sound": "همزة أو مد بالألف", "ipa": "/ʔ/، /aː/" },
+        { "letter": "ب", "name": "باء", "sound": "باء", "ipa": "/b/" },
+        { "letter": "ت", "name": "تاء", "sound": "تاء", "ipa": "/t/" },
+        { "letter": "ث", "name": "ثاء", "sound": "ثاء مثل th في think", "ipa": "/θ/" },
+        { "letter": "ج", "name": "جيم", "sound": "جيم", "ipa": "/d͡ʒ/" },
+        { "letter": "ح", "name": "حاء", "sound": "حاء من الحلق", "ipa": "/ħ/" },
+        { "letter": "خ", "name": "خاء", "sound": "خاء", "ipa": "/x/" },
+        { "letter": "د", "name": "دال", "sound": "دال", "ipa": "/d/" },
+        { "letter": "ذ", "name": "ذال", "sound": "ذال مثل th في this", "ipa": "/ð/" },
+        { "letter": "ر", "name": "راء", "sound": "راء", "ipa": "/r/" },
+        { "letter": "ز", "name": "زاي", "sound": "زاي", "ipa": "/z/" },
+        { "letter": "س", "name": "سين", "sound": "سين", "ipa": "/s/" },
+        { "letter": "ش", "name": "شين", "sound": "شين", "ipa": "/ʃ/" },
+        { "letter": "ص", "name": "صاد", "sound": "صاد مفخمة", "ipa": "/sˤ/" },
+        { "letter": "ض", "name": "ضاد", "sound": "ضاد مفخمة", "ipa": "/dˤ/" },
+        { "letter": "ط", "name": "طاء", "sound": "طاء مفخمة", "ipa": "/tˤ/" },
+        { "letter": "ظ", "name": "ظاء", "sound": "ظاء مفخمة", "ipa": "/ðˤ/" },
+        { "letter": "ع", "name": "عين", "sound": "عين من وسط الحلق", "ipa": "/ʕ/" },
+        { "letter": "غ", "name": "غين", "sound": "غين", "ipa": "/ɣ/" },
+        { "letter": "ف", "name": "فاء", "sound": "فاء", "ipa": "/f/" },
+        { "letter": "ق", "name": "قاف", "sound": "قاف من أقصى اللسان", "ipa": "/q/" },
+        { "letter": "ك", "name": "كاف", "sound": "كاف", "ipa": "/k/" },
+        { "letter": "ل", "name": "لام", "sound": "لام", "ipa": "/l/" },
+        { "letter": "م", "name": "ميم", "sound": "ميم", "ipa": "/m/" },
+        { "letter": "ن", "name": "نون", "sound": "نون", "ipa": "/n/" },
+        { "letter": "ه", "name": "هاء", "sound": "هاء", "ipa": "/h/" },
+        { "letter": "و", "name": "واو", "sound": "واو أو مد بالواو", "ipa": "/w/، /uː/" },
+        { "letter": "ي", "name": "ياء", "sound": "ياء أو مد بالياء", "ipa": "/j/، /iː/" }
+      ],
+      "wordGroups": {
+        "ا": [
+          { "word": "أَسَد", "meaning": "حيوان قوي", "pronunciation": "asad", "sentences": ["رأيتُ أَسَدًا في الصورة.", "يعيشُ الأَسَدُ في الغابة."] },
+          { "word": "أَرْنَب", "meaning": "حيوان صغير بأذنين طويلتين", "pronunciation": "arnab", "sentences": ["الأَرْنَبُ يأكلُ الجزر.", "قفزَ الأَرْنَبُ فوقَ العشب."] }
+        ],
+        "ب": [
+          { "word": "بَاب", "meaning": "مدخل البيت", "pronunciation": "baab", "sentences": ["البابُ مفتوحٌ.", "أغلقتُ البابَ بهدوء."] },
+          { "word": "بَطَّة", "meaning": "طائر يعيش قرب الماء", "pronunciation": "batta", "sentences": ["البَطَّةُ تسبحُ في البركة.", "رأيتُ بَطَّةً بيضاء."] }
+        ],
+        "ت": [
+          { "word": "تُفَّاح", "meaning": "فاكهة حلوة", "pronunciation": "tuffaah", "sentences": ["التُّفَّاحُ أحمرُ ولذيذ.", "غسلتُ تُفَّاحةً قبلَ أكلها."] },
+          { "word": "تَاج", "meaning": "زينة توضع فوق الرأس", "pronunciation": "taaj", "sentences": ["التاجُ ذهبيٌّ جميل.", "رسمتْ ليلى تاجًا كبيرًا."] }
+        ],
+        "ث": [
+          { "word": "ثَوْب", "meaning": "لباس", "pronunciation": "thawb", "sentences": ["ثَوْبي نظيفٌ.", "لبسَ سامي ثوبًا أبيض."] },
+          { "word": "ثَعْلَب", "meaning": "حيوان ذكي", "pronunciation": "thaʿlab", "sentences": ["الثَّعْلَبُ سريعٌ.", "شاهدنا ثَعْلَبًا قربَ الشجرة."] }
+        ],
+        "ج": [
+          { "word": "جَمَل", "meaning": "حيوان يعيش في الصحراء", "pronunciation": "jamal", "sentences": ["الجَمَلُ يمشي في الصحراء.", "لِلجَمَلِ سنامٌ كبير."] },
+          { "word": "جَرَس", "meaning": "أداة تصدر صوتًا", "pronunciation": "jaras", "sentences": ["سمعتُ جَرَسَ المدرسة.", "هذا الجَرَسُ يصدرُ صوتًا جميلًا."] }
+        ],
+        "ح": [
+          { "word": "حِصَان", "meaning": "حيوان سريع", "pronunciation": "hisaan", "sentences": ["الحِصَانُ يركضُ في الحقل.", "أطعمَ الطفلُ الحِصَانَ."] },
+          { "word": "حَلِيب", "meaning": "شراب أبيض مفيد", "pronunciation": "haleeb", "sentences": ["شربتُ كوبًا من الحَلِيب.", "الحَلِيبُ باردٌ ولذيذ."] }
+        ],
+        "خ": [
+          { "word": "خُبْز", "meaning": "طعام يصنع من الدقيق", "pronunciation": "khubz", "sentences": ["الخُبْزُ دافئٌ.", "وضعتْ أمي الخُبْزَ على المائدة."] },
+          { "word": "خَرُوف", "meaning": "حيوان له صوف", "pronunciation": "kharouf", "sentences": ["الخَرُوفُ يأكلُ العشب.", "رأينا خَرُوفًا صغيرًا في المزرعة."] }
+        ],
+        "د": [
+          { "word": "دُبّ", "meaning": "حيوان كبير", "pronunciation": "dubb", "sentences": ["الدُّبُّ يأكلُ العسل.", "نامَ الدُّبُّ في كهفه."] },
+          { "word": "دَفْتَر", "meaning": "أوراق نكتب فيها", "pronunciation": "daftar", "sentences": ["كتبتُ اسمي في الدَّفْتَر.", "دَفْتَري جديدٌ ونظيف."] }
+        ],
+        "ذ": [
+          { "word": "ذُرَة", "meaning": "حبوب صفراء", "pronunciation": "dhurra", "sentences": ["الذُّرَةُ صفراءُ.", "أكلنا الذُّرَةَ في الحديقة."] },
+          { "word": "ذَهَب", "meaning": "معدن أصفر ثمين", "pronunciation": "dhahab", "sentences": ["الذَّهَبُ لامعٌ.", "رأيتُ خاتمًا من الذَّهَب."] }
+        ],
+        "ر": [
+          { "word": "رُمَّان", "meaning": "فاكهة حمراء", "pronunciation": "rummaan", "sentences": ["الرُّمَّانُ لذيذٌ.", "فتحتْ أختي حبّةَ رُمَّان."] },
+          { "word": "رِيشَة", "meaning": "غطاء خفيف لجسم الطائر", "pronunciation": "reesha", "sentences": ["وجدتُ رِيشَةً على الأرض.", "الرِّيشَةُ ناعمةٌ وخفيفة."] }
+        ],
+        "ز": [
+          { "word": "زَهْرَة", "meaning": "نبات جميل", "pronunciation": "zahra", "sentences": ["هذه زَهْرَةٌ جميلةٌ.", "سقيتُ الزَّهْرَةَ بالماء."] },
+          { "word": "زَرَافَة", "meaning": "حيوان طويل الرقبة", "pronunciation": "zaraafa", "sentences": ["الزَّرَافَةُ طويلةٌ.", "تأكلُ الزَّرَافَةُ أوراقَ الشجر."] }
+        ],
+        "س": [
+          { "word": "سَمَك", "meaning": "حيوان يعيش في الماء", "pronunciation": "samak", "sentences": ["أرى سَمَكةً في الماء.", "السَّمَكُ يسبحُ في البحر."] },
+          { "word": "سَيَّارَة", "meaning": "وسيلة نقل", "pronunciation": "sayyaara", "sentences": ["السَّيَّارَةُ حمراءُ.", "ركبنا السَّيَّارَةَ إلى المدرسة."] }
+        ],
+        "ش": [
+          { "word": "شَمْس", "meaning": "نجم يضيء النهار", "pronunciation": "shams", "sentences": ["الشَّمْسُ مشرقةٌ اليوم.", "تظهرُ الشَّمْسُ في الصباح."] },
+          { "word": "شَجَرَة", "meaning": "نبات له جذع وأغصان", "pronunciation": "shajara", "sentences": ["الشَّجَرَةُ عاليةٌ.", "جلسنا تحتَ الشَّجَرَة."] }
+        ],
+        "ص": [
+          { "word": "صَباح", "meaning": "بداية النهار", "pronunciation": "sabaah", "sentences": ["الصَّباحُ جميلٌ.", "ذهبتُ إلى المدرسةِ في الصَّباح."] },
+          { "word": "صَقْر", "meaning": "طائر قوي", "pronunciation": "saqr", "sentences": ["الصَّقْرُ يطيرُ عاليًا.", "رأيتُ صَقْرًا فوقَ الجبل."] }
+        ],
+        "ض": [
+          { "word": "ضِفْدَع", "meaning": "حيوان صغير قرب الماء", "pronunciation": "difdaʿ", "sentences": ["الضِّفْدَعُ يقفزُ قربَ البركة.", "سمعنا صوتَ ضِفْدَعٍ ليلًا."] },
+          { "word": "ضَوْء", "meaning": "نور يساعدنا على الرؤية", "pronunciation": "dawʾ", "sentences": ["الضَّوْءُ يدخلُ الغرفة.", "أشعلتُ ضَوْءَ المصباح."] }
+        ],
+        "ط": [
+          { "word": "طَائِرَة", "meaning": "وسيلة نقل تطير", "pronunciation": "taaʾira", "sentences": ["الطَّائِرَةُ في السماء.", "سافرتْ عائلتي بالطَّائِرَة."] },
+          { "word": "طَبْل", "meaning": "آلة موسيقية", "pronunciation": "tabl", "sentences": ["صوتُ الطَّبْلِ قويٌّ.", "ضربَ الطفلُ على الطَّبْل."] }
+        ],
+        "ظ": [
+          { "word": "ظِلّ", "meaning": "مكان بعيد عن ضوء الشمس", "pronunciation": "dhill", "sentences": ["جلستُ في الظِّل.", "الشجرةُ تصنعُ ظِلًّا واسعًا."] },
+          { "word": "ظَرْف", "meaning": "غلاف الرسالة", "pronunciation": "dharf", "sentences": ["وضعتُ الرسالةَ في الظَّرْف.", "الظَّرْفُ أبيضُ ونظيف."] }
+        ],
+        "ع": [
+          { "word": "عَيْن", "meaning": "عضو نرى به", "pronunciation": "ʿayn", "sentences": ["أغسلُ عَيْني بالماء.", "للطفلِ عَيْنانِ جميلتان."] },
+          { "word": "عَسَل", "meaning": "طعام حلو يصنعه النحل", "pronunciation": "ʿasal", "sentences": ["العَسَلُ حلوٌ.", "وضعتُ العَسَلَ في الحليب."] }
+        ],
+        "غ": [
+          { "word": "غَيْمَة", "meaning": "سحابة في السماء", "pronunciation": "ghayma", "sentences": ["غَيْمَةٌ بيضاءُ فوقَ البيت.", "غطَّتِ الغَيْمَةُ الشمسَ قليلًا."] },
+          { "word": "غَزَال", "meaning": "حيوان رشيق", "pronunciation": "ghazaal", "sentences": ["الغَزَالُ سريعٌ.", "رأينا غَزَالًا في المحمية."] }
+        ],
+        "ف": [
+          { "word": "فِيل", "meaning": "حيوان كبير له خرطوم", "pronunciation": "feel", "sentences": ["الفِيلُ يرشُّ الماء.", "للفِيلِ خرطومٌ طويل."] },
+          { "word": "فَرَاشَة", "meaning": "حشرة جميلة بأجنحة ملونة", "pronunciation": "faraasha", "sentences": ["الفَرَاشَةُ تطيرُ بين الزهور.", "جناحا الفَرَاشَةِ ملونان."] }
+        ],
+        "ق": [
+          { "word": "قَمَر", "meaning": "جرم يضيء ليلًا", "pronunciation": "qamar", "sentences": ["القَمَرُ ظاهرٌ في الليل.", "شاهدنا القَمَرَ من النافذة."] },
+          { "word": "قَلَم", "meaning": "أداة للكتابة", "pronunciation": "qalam", "sentences": ["هذا قَلَمٌ أزرق.", "كتبتُ بالقَلَمِ جملةً جميلة."] }
+        ],
+        "ك": [
+          { "word": "كِتَاب", "meaning": "صفحات نقرأها", "pronunciation": "kitaab", "sentences": ["أقرأُ كِتَابًا جديدًا.", "الكِتَابُ فوقَ الطاولة."] },
+          { "word": "كُرَة", "meaning": "لعبة مستديرة", "pronunciation": "kura", "sentences": ["رميتُ الكُرَةَ إلى صديقي.", "الكُرَةُ قربَ الباب."] }
+        ],
+        "ل": [
+          { "word": "لَيْمُون", "meaning": "فاكهة صفراء حامضة", "pronunciation": "laymoon", "sentences": ["اللَّيْمُونُ أصفرُ.", "أضفتُ اللَّيْمُونَ إلى الماء."] },
+          { "word": "لُؤْلُؤ", "meaning": "حجر أبيض لامع", "pronunciation": "luʾluʾ", "sentences": ["اللُّؤْلُؤُ لامعٌ.", "وجدتْ مريمُ لُؤْلُؤةً صغيرة."] }
+        ],
+        "م": [
+          { "word": "مَوْز", "meaning": "فاكهة صفراء", "pronunciation": "mawz", "sentences": ["أكلتُ مَوْزةً.", "المَوْزُ حلوٌّ ومفيد."] },
+          { "word": "مِفْتَاح", "meaning": "أداة لفتح الباب", "pronunciation": "miftaah", "sentences": ["المِفْتَاحُ على الطاولة.", "فتحتُ البابَ بالمِفْتَاح."] }
+        ],
+        "ن": [
+          { "word": "نَجْمَة", "meaning": "جسم لامع في السماء", "pronunciation": "najma", "sentences": ["رأيتُ نَجْمَةً لامعةً.", "تظهرُ النُّجُومُ في الليل."] },
+          { "word": "نَمْلَة", "meaning": "حشرة صغيرة", "pronunciation": "namla", "sentences": ["النَّمْلَةُ صغيرةٌ.", "حملتِ النَّمْلَةُ حبّةَ قمح."] }
+        ],
+        "ه": [
+          { "word": "هِلال", "meaning": "شكل القمر في أول الشهر", "pronunciation": "hilaal", "sentences": ["الهِلالُ رفيعٌ.", "رسمتُ هِلالًا في دفتري."] },
+          { "word": "هَدِيَّة", "meaning": "شيء نقدمه لمن نحب", "pronunciation": "hadiyya", "sentences": ["هذه هَدِيَّةٌ جميلة.", "قدَّمتُ هَدِيَّةً لصديقتي."] }
+        ],
+        "و": [
+          { "word": "وَرْدَة", "meaning": "زهرة جميلة", "pronunciation": "warda", "sentences": ["وضعتُ وَرْدَةً في الماء.", "الوَرْدَةُ حمراءُ وجميلة."] },
+          { "word": "وَلَد", "meaning": "طفل ذكر", "pronunciation": "walad", "sentences": ["الوَلَدُ يقرأُ قصةً.", "لَعِبَ الوَلَدُ في الحديقة."] }
+        ],
+        "ي": [
+          { "word": "يَد", "meaning": "عضو نمسك به الأشياء", "pronunciation": "yad", "sentences": ["أرفعُ يدي للإجابة.", "غسلتُ يدي قبلَ الطعام."] },
+          { "word": "يَمَامَة", "meaning": "طائر أبيض", "pronunciation": "yamaama", "sentences": ["اليَمَامَةُ تطيرُ بهدوء.", "شاهدتُ يَمَامَةً فوقَ السور."] }
+        ]
+      },
+      "numbers": [
+        { "digit": 0, "word": "صِفْر", "pronunciation": "ṣifr", "example": "صِفْرُ أقلامٍ", "sentence": "في العلبةِ صِفْرُ أقلامٍ." },
+        { "digit": 1, "word": "واحِد", "pronunciation": "wāḥid", "example": "كتابٌ واحِدٌ", "sentence": "معي كتابٌ واحِدٌ." },
+        { "digit": 2, "word": "اثْنان", "pronunciation": "ithnān", "example": "قلمانِ اثنانِ", "sentence": "على الطاولةِ قلمانِ اثنانِ." },
+        { "digit": 3, "word": "ثَلاثة", "pronunciation": "thalātha", "example": "ثلاثُ زهراتٍ", "sentence": "قطفتْ ليلى ثلاثَ زهراتٍ." },
+        { "digit": 4, "word": "أَرْبَعة", "pronunciation": "arbaʿa", "example": "أربعُ كراتٍ", "sentence": "في السلةِ أربعُ كراتٍ." },
+        { "digit": 5, "word": "خَمْسة", "pronunciation": "khamsa", "example": "خمسةُ أصابعَ", "sentence": "في يدي خمسةُ أصابعَ." },
+        { "digit": 6, "word": "سِتّة", "pronunciation": "sitta", "example": "ستُّ نجماتٍ", "sentence": "رسمتُ ستَّ نجماتٍ." },
+        { "digit": 7, "word": "سَبْعة", "pronunciation": "sabʿa", "example": "سبعةُ أيامٍ", "sentence": "في الأسبوعِ سبعةُ أيامٍ." },
+        { "digit": 8, "word": "ثَمانية", "pronunciation": "thamāniya", "example": "ثماني سمكاتٍ", "sentence": "في الحوضِ ثماني سمكاتٍ." },
+        { "digit": 9, "word": "تِسْعة", "pronunciation": "tisʿa", "example": "تسعُ نوافذَ", "sentence": "في المدرسةِ تسعُ نوافذَ." },
+        { "digit": 10, "word": "عَشَرة", "pronunciation": "ʿashara", "example": "عشرةُ أقلامٍ", "sentence": "اشتريتُ عشرةَ أقلامٍ." }
+      ]
+    },
+    {
+      "id": "en-foundation-001",
+      "languageId": "en",
+      "instructionLanguageId": "ar",
+      "audience": "children",
+      "title": "English letters and numbers",
+      "description": "الحروف الإنجليزية وأصواتها في كلمات مألوفة، مع جمل قصيرة وتدريب على الأعداد والكتابة.",
+      "is_published": true,
+      "letters": [
+        { "letter": "A", "name": "ay", "sound": "/æ/ as in apple", "ipa": "/æ/" },
+        { "letter": "B", "name": "bee", "sound": "/b/ as in ball", "ipa": "/b/" },
+        { "letter": "C", "name": "see", "sound": "/k/ as in cat; /s/ as in city", "ipa": "/k/, /s/" },
+        { "letter": "D", "name": "dee", "sound": "/d/ as in dog", "ipa": "/d/" },
+        { "letter": "E", "name": "ee", "sound": "/ɛ/ as in egg", "ipa": "/ɛ/" },
+        { "letter": "F", "name": "ef", "sound": "/f/ as in fish", "ipa": "/f/" },
+        { "letter": "G", "name": "gee", "sound": "/g/ as in goat; /dʒ/ as in giraffe", "ipa": "/g/, /dʒ/" },
+        { "letter": "H", "name": "aych", "sound": "/h/ as in hat", "ipa": "/h/" },
+        { "letter": "I", "name": "eye", "sound": "/ɪ/ as in insect", "ipa": "/ɪ/" },
+        { "letter": "J", "name": "jay", "sound": "/dʒ/ as in jam", "ipa": "/dʒ/" },
+        { "letter": "K", "name": "kay", "sound": "/k/ as in kite", "ipa": "/k/" },
+        { "letter": "L", "name": "el", "sound": "/l/ as in lamp", "ipa": "/l/" },
+        { "letter": "M", "name": "em", "sound": "/m/ as in moon", "ipa": "/m/" },
+        { "letter": "N", "name": "en", "sound": "/n/ as in nest", "ipa": "/n/" },
+        { "letter": "O", "name": "oh", "sound": "/ɑː/ as in orange", "ipa": "/ɑː/" },
+        { "letter": "P", "name": "pee", "sound": "/p/ as in pen", "ipa": "/p/" },
+        { "letter": "Q", "name": "cue", "sound": "/kw/ as in queen", "ipa": "/kw/" },
+        { "letter": "R", "name": "ar", "sound": "/r/ as in rabbit", "ipa": "/r/" },
+        { "letter": "S", "name": "ess", "sound": "/s/ as in sun; /z/ as in rose", "ipa": "/s/, /z/" },
+        { "letter": "T", "name": "tee", "sound": "/t/ as in tiger", "ipa": "/t/" },
+        { "letter": "U", "name": "you", "sound": "/ʌ/ as in umbrella", "ipa": "/ʌ/" },
+        { "letter": "V", "name": "vee", "sound": "/v/ as in van", "ipa": "/v/" },
+        { "letter": "W", "name": "double-u", "sound": "/w/ as in water", "ipa": "/w/" },
+        { "letter": "X", "name": "ex", "sound": "/ks/ as in box; /z/ at the start of xylophone", "ipa": "/ks/, /z/" },
+        { "letter": "Y", "name": "why", "sound": "/j/ as in yellow", "ipa": "/j/" },
+        { "letter": "Z", "name": "zee", "sound": "/z/ as in zebra", "ipa": "/z/" }
+      ],
+      "wordGroups": {
+        "A": [{ "word": "apple", "meaning": "تفاحة", "pronunciation": "ap-uhl", "sentences": ["The apple is red.", "I eat an apple."] }, { "word": "ant", "meaning": "نملة", "pronunciation": "ant", "sentences": ["An ant is small.", "I see an ant."] }],
+        "B": [{ "word": "ball", "meaning": "كرة", "pronunciation": "bawl", "sentences": ["The ball is blue.", "I kick the ball."] }, { "word": "book", "meaning": "كتاب", "pronunciation": "book", "sentences": ["This is my book.", "I read a book."] }],
+        "C": [{ "word": "cat", "meaning": "قطة", "pronunciation": "kat", "sentences": ["The cat is small.", "The cat can jump."] }, { "word": "cake", "meaning": "كعكة", "pronunciation": "kayk", "sentences": ["The cake is sweet.", "We share the cake."] }],
+        "D": [{ "word": "dog", "meaning": "كلب", "pronunciation": "dog", "sentences": ["The dog runs fast.", "I see a dog."] }, { "word": "door", "meaning": "باب", "pronunciation": "dor", "sentences": ["The door is open.", "Please close the door."] }],
+        "E": [{ "word": "egg", "meaning": "بيضة", "pronunciation": "eg", "sentences": ["The egg is white.", "I eat an egg."] }, { "word": "elephant", "meaning": "فيل", "pronunciation": "el-uh-fuhnt", "sentences": ["The elephant is big.", "An elephant has a long trunk."] }],
+        "F": [{ "word": "fish", "meaning": "سمكة", "pronunciation": "fish", "sentences": ["The fish can swim.", "I see a blue fish."] }, { "word": "flower", "meaning": "زهرة", "pronunciation": "flou-er", "sentences": ["The flower is yellow.", "I water the flower."] }],
+        "G": [{ "word": "goat", "meaning": "ماعز", "pronunciation": "goht", "sentences": ["The goat eats grass.", "A goat is on the farm."] }, { "word": "gift", "meaning": "هدية", "pronunciation": "gift", "sentences": ["This gift is for you.", "I open my gift."] }],
+        "H": [{ "word": "hat", "meaning": "قبعة", "pronunciation": "hat", "sentences": ["My hat is red.", "I wear a hat."] }, { "word": "house", "meaning": "منزل", "pronunciation": "hows", "sentences": ["The house is big.", "We live in a house."] }],
+        "I": [{ "word": "insect", "meaning": "حشرة", "pronunciation": "in-sekt", "sentences": ["The insect is tiny.", "I see an insect."] }, { "word": "igloo", "meaning": "بيت من الثلج", "pronunciation": "ig-loo", "sentences": ["The igloo is made of snow.", "We draw an igloo."] }],
+        "J": [{ "word": "jam", "meaning": "مربى", "pronunciation": "jam", "sentences": ["The jam is sweet.", "I put jam on bread."] }, { "word": "jacket", "meaning": "سترة", "pronunciation": "jak-it", "sentences": ["My jacket is warm.", "I wear my jacket."] }],
+        "K": [{ "word": "kite", "meaning": "طائرة ورقية", "pronunciation": "kyt", "sentences": ["The kite is in the sky.", "We fly a kite."] }, { "word": "key", "meaning": "مفتاح", "pronunciation": "kee", "sentences": ["The key is small.", "I use the key."] }],
+        "L": [{ "word": "lion", "meaning": "أسد", "pronunciation": "ly-un", "sentences": ["The lion is strong.", "A lion lives in the zoo."] }, { "word": "lemon", "meaning": "ليمونة", "pronunciation": "lem-un", "sentences": ["The lemon is yellow.", "The lemon tastes sour."] }],
+        "M": [{ "word": "moon", "meaning": "قمر", "pronunciation": "moon", "sentences": ["The moon is bright.", "I see the moon at night."] }, { "word": "milk", "meaning": "حليب", "pronunciation": "milk", "sentences": ["The milk is cold.", "I drink a glass of milk."] }],
+        "N": [{ "word": "nest", "meaning": "عش", "pronunciation": "nest", "sentences": ["The nest is in the tree.", "A bird has a nest."] }, { "word": "nose", "meaning": "أنف", "pronunciation": "nohz", "sentences": ["I have one nose.", "My nose can smell a flower."] }],
+        "O": [{ "word": "orange", "meaning": "برتقالة", "pronunciation": "or-inj", "sentences": ["The orange is sweet.", "I peel an orange."] }, { "word": "owl", "meaning": "بومة", "pronunciation": "owl", "sentences": ["The owl can see at night.", "An owl sits in a tree."] }],
+        "P": [{ "word": "pen", "meaning": "قلم", "pronunciation": "pen", "sentences": ["My pen is blue.", "I write with a pen."] }, { "word": "park", "meaning": "حديقة", "pronunciation": "park", "sentences": ["The park is green.", "We play in the park."] }],
+        "Q": [{ "word": "queen", "meaning": "ملكة", "pronunciation": "kween", "sentences": ["The queen wears a crown.", "The queen is kind."] }, { "word": "quiz", "meaning": "اختبار قصير", "pronunciation": "kwiz", "sentences": ["The quiz is fun.", "I answer the quiz."] }],
+        "R": [{ "word": "rabbit", "meaning": "أرنب", "pronunciation": "rab-it", "sentences": ["The rabbit is soft.", "A rabbit can hop."] }, { "word": "rain", "meaning": "مطر", "pronunciation": "rayn", "sentences": ["The rain is cold.", "We hear the rain."] }],
+        "S": [{ "word": "sun", "meaning": "شمس", "pronunciation": "sun", "sentences": ["The sun is bright.", "The sun is in the sky."] }, { "word": "star", "meaning": "نجمة", "pronunciation": "star", "sentences": ["A star shines at night.", "I draw a star."] }],
+        "T": [{ "word": "tiger", "meaning": "نمر", "pronunciation": "ty-ger", "sentences": ["The tiger has stripes.", "A tiger is strong."] }, { "word": "table", "meaning": "طاولة", "pronunciation": "tay-buhl", "sentences": ["The book is on the table.", "The table is brown."] }],
+        "U": [{ "word": "umbrella", "meaning": "مظلة", "pronunciation": "um-brel-uh", "sentences": ["My umbrella is blue.", "I use an umbrella in the rain."] }, { "word": "uncle", "meaning": "عم أو خال", "pronunciation": "un-kuhl", "sentences": ["My uncle is kind.", "I visit my uncle."] }],
+        "V": [{ "word": "van", "meaning": "شاحنة صغيرة", "pronunciation": "van", "sentences": ["The van is white.", "We ride in a van."] }, { "word": "violin", "meaning": "كمان", "pronunciation": "vy-uh-lin", "sentences": ["The violin makes music.", "I play the violin."] }],
+        "W": [{ "word": "water", "meaning": "ماء", "pronunciation": "waw-ter", "sentences": ["The water is clean.", "I drink water every day."] }, { "word": "window", "meaning": "نافذة", "pronunciation": "win-doh", "sentences": ["The window is open.", "I look out the window."] }],
+        "X": [{ "word": "xylophone", "meaning": "آلة موسيقية خشبية", "pronunciation": "zy-luh-fohn", "sentences": ["The xylophone makes a happy sound.", "I play the xylophone."] }, { "word": "x-ray", "meaning": "صورة بالأشعة", "pronunciation": "eks-ray", "sentences": ["The doctor sees an x-ray.", "The x-ray is on the screen."] }],
+        "Y": [{ "word": "yellow", "meaning": "أصفر", "pronunciation": "yel-oh", "sentences": ["The flower is yellow.", "I see a yellow ball."] }, { "word": "yo-yo", "meaning": "لعبة اليويو", "pronunciation": "yoh-yoh", "sentences": ["My yo-yo is red.", "I play with a yo-yo."] }],
+        "Z": [{ "word": "zebra", "meaning": "حمار وحشي", "pronunciation": "zee-bruh", "sentences": ["The zebra has stripes.", "A zebra eats grass."] }, { "word": "zero", "meaning": "صفر", "pronunciation": "zee-roh", "sentences": ["The score is zero.", "I write zero on the page."] }]
+      },
+      "numbers": [
+        { "digit": 0, "word": "zero", "pronunciation": "zee-roh", "example": "zero stars", "sentence": "I see zero stars." },
+        { "digit": 1, "word": "one", "pronunciation": "wun", "example": "one book", "sentence": "I have one book." },
+        { "digit": 2, "word": "two", "pronunciation": "too", "example": "two cats", "sentence": "Two cats are sleeping." },
+        { "digit": 3, "word": "three", "pronunciation": "three", "example": "three apples", "sentence": "I eat three apples." },
+        { "digit": 4, "word": "four", "pronunciation": "for", "example": "four flowers", "sentence": "Four flowers are in the garden." },
+        { "digit": 5, "word": "five", "pronunciation": "fyv", "example": "five fingers", "sentence": "I have five fingers on one hand." },
+        { "digit": 6, "word": "six", "pronunciation": "siks", "example": "six pencils", "sentence": "There are six pencils in the box." },
+        { "digit": 7, "word": "seven", "pronunciation": "sev-un", "example": "seven days", "sentence": "A week has seven days." },
+        { "digit": 8, "word": "eight", "pronunciation": "ayt", "example": "eight stars", "sentence": "I draw eight stars." },
+        { "digit": 9, "word": "nine", "pronunciation": "nyn", "example": "nine birds", "sentence": "Nine birds sit in the tree." },
+        { "digit": 10, "word": "ten", "pronunciation": "ten", "example": "ten crayons", "sentence": "I have ten crayons." }
+      ]
+    },
+    {
+      "id": "fr-foundation-001",
+      "languageId": "fr",
+      "instructionLanguageId": "ar",
+      "audience": "children",
+      "title": "Lettres et nombres français",
+      "description": "الحروف الفرنسية وأصواتها في كلمات مألوفة، مع جمل قصيرة وتدريب على الأعداد والكتابة.",
+      "is_published": true,
+      "letters": [
+        { "letter": "A", "name": "a", "sound": "/a/ comme ami", "ipa": "/a/" },
+        { "letter": "B", "name": "bé", "sound": "/b/ comme ballon", "ipa": "/b/" },
+        { "letter": "C", "name": "cé", "sound": "/k/ comme chat; /s/ comme citron", "ipa": "/k/, /s/" },
+        { "letter": "D", "name": "dé", "sound": "/d/ comme dame", "ipa": "/d/" },
+        { "letter": "E", "name": "e", "sound": "/ə/ ou /ɛ/ comme étoile", "ipa": "/ə/, /ɛ/" },
+        { "letter": "F", "name": "effe", "sound": "/f/ comme fleur", "ipa": "/f/" },
+        { "letter": "G", "name": "gé", "sound": "/g/ comme gâteau; /ʒ/ comme girafe", "ipa": "/g/, /ʒ/" },
+        { "letter": "H", "name": "ache", "sound": "lettre muette dans hibou", "ipa": "—" },
+        { "letter": "I", "name": "i", "sound": "/i/ comme île", "ipa": "/i/" },
+        { "letter": "J", "name": "ji", "sound": "/ʒ/ comme jardin", "ipa": "/ʒ/" },
+        { "letter": "K", "name": "ka", "sound": "/k/ comme kiwi", "ipa": "/k/" },
+        { "letter": "L", "name": "elle", "sound": "/l/ comme livre", "ipa": "/l/" },
+        { "letter": "M", "name": "emme", "sound": "/m/ comme maison", "ipa": "/m/" },
+        { "letter": "N", "name": "enne", "sound": "/n/ comme nuage", "ipa": "/n/" },
+        { "letter": "O", "name": "o", "sound": "/ɔ/ comme orange", "ipa": "/ɔ/" },
+        { "letter": "P", "name": "pé", "sound": "/p/ comme pomme", "ipa": "/p/" },
+        { "letter": "Q", "name": "ku", "sound": "/k/ dans quatre", "ipa": "/k/" },
+        { "letter": "R", "name": "erre", "sound": "/ʁ/ comme rose", "ipa": "/ʁ/" },
+        { "letter": "S", "name": "esse", "sound": "/s/ comme soleil; /z/ entre voyelles", "ipa": "/s/, /z/" },
+        { "letter": "T", "name": "té", "sound": "/t/ comme table", "ipa": "/t/" },
+        { "letter": "U", "name": "u", "sound": "/y/ comme lune", "ipa": "/y/" },
+        { "letter": "V", "name": "vé", "sound": "/v/ comme vélo", "ipa": "/v/" },
+        { "letter": "W", "name": "double vé", "sound": "/w/ dans week-end", "ipa": "/w/" },
+        { "letter": "X", "name": "ixe", "sound": "/ks/ comme taxi", "ipa": "/ks/" },
+        { "letter": "Y", "name": "i grec", "sound": "/j/ comme yaourt", "ipa": "/j/" },
+        { "letter": "Z", "name": "zède", "sound": "/z/ comme zéro", "ipa": "/z/" }
+      ],
+      "wordGroups": {
+        "A": [{ "word": "ami", "meaning": "صديق", "pronunciation": "a-mi", "sentences": ["Mon ami est gentil.", "Je joue avec mon ami."] }, { "word": "arbre", "meaning": "شجرة", "pronunciation": "arbr", "sentences": ["L'arbre est grand.", "Un oiseau est dans l'arbre."] }],
+        "B": [{ "word": "ballon", "meaning": "كرة", "pronunciation": "ba-lon", "sentences": ["Le ballon est rouge.", "Je lance le ballon."] }, { "word": "bébé", "meaning": "رضيع", "pronunciation": "bé-bé", "sentences": ["Le bébé sourit.", "Le bébé dort dans son lit."] }],
+        "C": [{ "word": "chat", "meaning": "قطة", "pronunciation": "sha", "sentences": ["Le chat est petit.", "Le chat boit du lait."] }, { "word": "citron", "meaning": "ليمون", "pronunciation": "si-tron", "sentences": ["Le citron est jaune.", "Le citron est dans le panier."] }],
+        "D": [{ "word": "dame", "meaning": "سيدة", "pronunciation": "dam", "sentences": ["La dame lit un livre.", "La dame est dans le jardin."] }, { "word": "dauphin", "meaning": "دلفين", "pronunciation": "do-fan", "sentences": ["Le dauphin nage vite.", "Je vois un dauphin dans la mer."] }],
+        "E": [{ "word": "école", "meaning": "مدرسة", "pronunciation": "é-kol", "sentences": ["L'école est grande.", "Je vais à l'école le matin."] }, { "word": "étoile", "meaning": "نجمة", "pronunciation": "é-twal", "sentences": ["L'étoile brille la nuit.", "Je dessine une étoile."] }],
+        "F": [{ "word": "fleur", "meaning": "زهرة", "pronunciation": "flœr", "sentences": ["La fleur est rose.", "J'arrose la fleur."] }, { "word": "famille", "meaning": "عائلة", "pronunciation": "fa-miy", "sentences": ["Ma famille est gentille.", "Je mange avec ma famille."] }],
+        "G": [{ "word": "gâteau", "meaning": "كعكة", "pronunciation": "ga-to", "sentences": ["Le gâteau est bon.", "Nous partageons le gâteau."] }, { "word": "girafe", "meaning": "زرافة", "pronunciation": "ji-raf", "sentences": ["La girafe est grande.", "La girafe mange des feuilles."] }],
+        "H": [{ "word": "hibou", "meaning": "بومة", "pronunciation": "i-bou", "sentences": ["Le hibou voit la nuit.", "Le hibou est dans l'arbre."] }, { "word": "hôtel", "meaning": "فندق", "pronunciation": "o-tel", "sentences": ["L'hôtel est près du parc.", "Nous entrons dans l'hôtel."] }],
+        "I": [{ "word": "île", "meaning": "جزيرة", "pronunciation": "il", "sentences": ["L'île est belle.", "Un bateau arrive sur l'île."] }, { "word": "image", "meaning": "صورة", "pronunciation": "i-maj", "sentences": ["L'image est colorée.", "Je regarde une image."] }],
+        "J": [{ "word": "jardin", "meaning": "حديقة", "pronunciation": "jar-dan", "sentences": ["Le jardin est vert.", "Nous jouons dans le jardin."] }, { "word": "jupe", "meaning": "تنورة", "pronunciation": "jyp", "sentences": ["La jupe est bleue.", "Elle porte une jupe."] }],
+        "K": [{ "word": "kiwi", "meaning": "فاكهة الكيوي", "pronunciation": "ki-wi", "sentences": ["Le kiwi est vert.", "Je mange un kiwi."] }, { "word": "kilo", "meaning": "كيلوغرام", "pronunciation": "ki-lo", "sentences": ["Un kilo est lourd.", "J'achète un kilo de pommes."] }],
+        "L": [{ "word": "livre", "meaning": "كتاب", "pronunciation": "livr", "sentences": ["Le livre est rouge.", "Je lis un livre."] }, { "word": "lune", "meaning": "قمر", "pronunciation": "lyn", "sentences": ["La lune est brillante.", "Je vois la lune le soir."] }],
+        "M": [{ "word": "maison", "meaning": "منزل", "pronunciation": "mɛ-zon", "sentences": ["La maison est grande.", "Ma maison a une porte bleue."] }, { "word": "maman", "meaning": "أم", "pronunciation": "ma-man", "sentences": ["Maman lit une histoire.", "Je parle avec maman."] }],
+        "N": [{ "word": "nuage", "meaning": "سحابة", "pronunciation": "nü-aj", "sentences": ["Le nuage est blanc.", "Un nuage cache le soleil."] }, { "word": "nez", "meaning": "أنف", "pronunciation": "né", "sentences": ["Mon nez est petit.", "Le nez sent la fleur."] }],
+        "O": [{ "word": "orange", "meaning": "برتقالة", "pronunciation": "o-ranj", "sentences": ["L'orange est douce.", "Je mange une orange."] }, { "word": "ours", "meaning": "دب", "pronunciation": "ours", "sentences": ["L'ours est grand.", "L'ours dort dans sa grotte."] }],
+        "P": [{ "word": "pomme", "meaning": "تفاحة", "pronunciation": "pom", "sentences": ["La pomme est rouge.", "Je lave une pomme."] }, { "word": "porte", "meaning": "باب", "pronunciation": "port", "sentences": ["La porte est ouverte.", "Je ferme la porte."] }],
+        "Q": [{ "word": "quatre", "meaning": "أربعة", "pronunciation": "katr", "sentences": ["J'ai quatre crayons.", "Quatre enfants jouent."] }, { "word": "question", "meaning": "سؤال", "pronunciation": "kɛs-tyon", "sentences": ["La question est facile.", "Je pose une question."] }],
+        "R": [{ "word": "rose", "meaning": "وردة", "pronunciation": "roz", "sentences": ["La rose sent bon.", "La rose est rouge."] }, { "word": "robot", "meaning": "روبوت", "pronunciation": "ro-bo", "sentences": ["Le robot est petit.", "Le robot marche lentement."] }],
+        "S": [{ "word": "soleil", "meaning": "شمس", "pronunciation": "so-lɛy", "sentences": ["Le soleil brille.", "Le soleil chauffe le jardin."] }, { "word": "sac", "meaning": "حقيبة", "pronunciation": "sak", "sentences": ["Mon sac est vert.", "Je mets le livre dans mon sac."] }],
+        "T": [{ "word": "table", "meaning": "طاولة", "pronunciation": "tabl", "sentences": ["La table est ronde.", "Le livre est sur la table."] }, { "word": "train", "meaning": "قطار", "pronunciation": "tran", "sentences": ["Le train arrive.", "Nous voyageons en train."] }],
+        "U": [{ "word": "usine", "meaning": "مصنع", "pronunciation": "ü-zin", "sentences": ["L'usine est grande.", "Mon oncle travaille à l'usine."] }, { "word": "univers", "meaning": "الكون", "pronunciation": "ü-ni-vɛr", "sentences": ["L'univers est immense.", "Nous parlons de l'univers."] }],
+        "V": [{ "word": "vélo", "meaning": "دراجة", "pronunciation": "vé-lo", "sentences": ["Mon vélo est bleu.", "Je roule à vélo."] }, { "word": "vache", "meaning": "بقرة", "pronunciation": "vash", "sentences": ["La vache mange de l'herbe.", "La vache est dans le pré."] }],
+        "W": [{ "word": "wagon", "meaning": "عربة قطار", "pronunciation": "va-gon", "sentences": ["Le wagon est long.", "Nous entrons dans le wagon."] }, { "word": "week-end", "meaning": "عطلة نهاية الأسبوع", "pronunciation": "wik-end", "sentences": ["Le week-end est calme.", "Je joue le week-end."] }],
+        "X": [{ "word": "xylophone", "meaning": "آلة إكسيلوفون", "pronunciation": "gzi-lo-fon", "sentences": ["Le xylophone fait de la musique.", "Je joue du xylophone."] }, { "word": "xénon", "meaning": "غاز الزينون", "pronunciation": "gzé-non", "sentences": ["Le xénon est un gaz.", "Nous lisons le mot xénon."] }],
+        "Y": [{ "word": "yaourt", "meaning": "زبادي", "pronunciation": "ya-our", "sentences": ["Le yaourt est frais.", "Je mange un yaourt."] }, { "word": "yeux", "meaning": "عيون", "pronunciation": "yø", "sentences": ["Mes yeux sont ouverts.", "Les yeux regardent l'image."] }],
+        "Z": [{ "word": "zèbre", "meaning": "حمار وحشي", "pronunciation": "zɛbr", "sentences": ["Le zèbre a des rayures.", "Le zèbre mange de l'herbe."] }, { "word": "zéro", "meaning": "صفر", "pronunciation": "zé-ro", "sentences": ["J'ai zéro faute.", "Le zéro est un nombre."] }]
+      },
+      "numbers": [
+        { "digit": 0, "word": "zéro", "pronunciation": "zé-ro", "example": "zéro pomme", "sentence": "J'ai zéro pomme." },
+        { "digit": 1, "word": "un", "pronunciation": "œ̃", "example": "un livre", "sentence": "J'ai un livre." },
+        { "digit": 2, "word": "deux", "pronunciation": "dø", "example": "deux chats", "sentence": "Je vois deux chats." },
+        { "digit": 3, "word": "trois", "pronunciation": "trwa", "example": "trois pommes", "sentence": "Je mange trois pommes." },
+        { "digit": 4, "word": "quatre", "pronunciation": "katr", "example": "quatre fleurs", "sentence": "Il y a quatre fleurs." },
+        { "digit": 5, "word": "cinq", "pronunciation": "sɛ̃k", "example": "cinq crayons", "sentence": "J'ai cinq crayons." },
+        { "digit": 6, "word": "six", "pronunciation": "sis", "example": "six étoiles", "sentence": "Je dessine six étoiles." },
+        { "digit": 7, "word": "sept", "pronunciation": "sɛt", "example": "sept jours", "sentence": "Une semaine a sept jours." },
+        { "digit": 8, "word": "huit", "pronunciation": "ɥit", "example": "huit livres", "sentence": "Il y a huit livres." },
+        { "digit": 9, "word": "neuf", "pronunciation": "nœf", "example": "neuf fleurs", "sentence": "Je vois neuf fleurs." },
+        { "digit": 10, "word": "dix", "pronunciation": "dis", "example": "dix doigts", "sentence": "J'ai dix doigts." }
+      ]
+    },
+    {
+      "id": "de-foundation-001",
+      "languageId": "de",
+      "instructionLanguageId": "ar",
+      "audience": "children",
+      "title": "Deutsche Buchstaben und Zahlen",
+      "description": "الحروف الألمانية وأصواتها في كلمات مألوفة، مع جمل قصيرة وتدريب على الأعداد والكتابة.",
+      "is_published": true,
+      "letters": [
+        { "letter": "A", "name": "ah", "sound": "/aː/ wie Apfel", "ipa": "/aː/" },
+        { "letter": "B", "name": "beh", "sound": "/b/ wie Ball", "ipa": "/b/" },
+        { "letter": "C", "name": "tseh", "sound": "/k/ wie Computer; /ts/ in manchen Wörtern", "ipa": "/k/, /ts/" },
+        { "letter": "D", "name": "deh", "sound": "/d/ wie Dach", "ipa": "/d/" },
+        { "letter": "E", "name": "eh", "sound": "/eː/ wie Elefant", "ipa": "/eː/" },
+        { "letter": "F", "name": "eff", "sound": "/f/ wie Fisch", "ipa": "/f/" },
+        { "letter": "G", "name": "geh", "sound": "/g/ wie Garten", "ipa": "/g/" },
+        { "letter": "H", "name": "hah", "sound": "/h/ wie Haus", "ipa": "/h/" },
+        { "letter": "I", "name": "ih", "sound": "/ɪ/ wie Insel", "ipa": "/ɪ/" },
+        { "letter": "J", "name": "yot", "sound": "/j/ wie Jacke", "ipa": "/j/" },
+        { "letter": "K", "name": "kah", "sound": "/k/ wie Katze", "ipa": "/k/" },
+        { "letter": "L", "name": "ell", "sound": "/l/ wie Lampe", "ipa": "/l/" },
+        { "letter": "M", "name": "emm", "sound": "/m/ wie Mond", "ipa": "/m/" },
+        { "letter": "N", "name": "enn", "sound": "/n/ wie Nase", "ipa": "/n/" },
+        { "letter": "O", "name": "oh", "sound": "/oː/ wie Oma", "ipa": "/oː/" },
+        { "letter": "P", "name": "peh", "sound": "/p/ wie Pferd", "ipa": "/p/" },
+        { "letter": "Q", "name": "kuh", "sound": "/kv/ wie Quelle", "ipa": "/kv/" },
+        { "letter": "R", "name": "err", "sound": "/ʁ/ wie Rose", "ipa": "/ʁ/" },
+        { "letter": "S", "name": "ess", "sound": "/z/ wie Sonne; /s/ wie Stern", "ipa": "/z/, /s/" },
+        { "letter": "T", "name": "teh", "sound": "/t/ wie Tisch", "ipa": "/t/" },
+        { "letter": "U", "name": "uh", "sound": "/uː/ wie Uhr", "ipa": "/uː/" },
+        { "letter": "V", "name": "fau", "sound": "/f/ wie Vater; /v/ in Fremdwörtern", "ipa": "/f/, /v/" },
+        { "letter": "W", "name": "veh", "sound": "/v/ wie Wasser", "ipa": "/v/" },
+        { "letter": "X", "name": "iks", "sound": "/ks/ wie Xylophon", "ipa": "/ks/" },
+        { "letter": "Y", "name": "üpsilon", "sound": "/yː/ wie Yoga", "ipa": "/yː/" },
+        { "letter": "Z", "name": "tsett", "sound": "/ts/ wie Zebra", "ipa": "/ts/" },
+        { "letter": "Ä", "name": "Ä", "sound": "/ɛː/ wie Äpfel", "ipa": "/ɛː/" },
+        { "letter": "Ö", "name": "Ö", "sound": "/øː/ wie Öl", "ipa": "/øː/" },
+        { "letter": "Ü", "name": "Ü", "sound": "/yː/ wie Übung", "ipa": "/yː/" },
+        { "letter": "ß", "name": "Eszett", "sound": "/s/ in Straße; kommt nicht am Wortanfang vor", "ipa": "/s/" }
+      ],
+      "wordGroups": {
+        "A": [{ "word": "Apfel", "meaning": "تفاحة", "pronunciation": "ap-fel", "sentences": ["Der Apfel ist rot.", "Ich esse einen Apfel."] }, { "word": "Auto", "meaning": "سيارة", "pronunciation": "ow-to", "sentences": ["Das Auto ist blau.", "Wir fahren mit dem Auto."] }],
+        "B": [{ "word": "Ball", "meaning": "كرة", "pronunciation": "bal", "sentences": ["Der Ball ist rund.", "Ich spiele mit dem Ball."] }, { "word": "Buch", "meaning": "كتاب", "pronunciation": "bookh", "sentences": ["Das Buch ist neu.", "Ich lese ein Buch."] }],
+        "C": [{ "word": "Clown", "meaning": "مهرج", "pronunciation": "klown", "sentences": ["Der Clown ist lustig.", "Der Clown trägt eine rote Nase."] }, { "word": "Computer", "meaning": "حاسوب", "pronunciation": "kom-pyoo-ter", "sentences": ["Der Computer ist an.", "Ich lerne am Computer."] }],
+        "D": [{ "word": "Dach", "meaning": "سقف", "pronunciation": "dakh", "sentences": ["Das Dach ist rot.", "Der Vogel sitzt auf dem Dach."] }, { "word": "Dose", "meaning": "علبة", "pronunciation": "doh-zeh", "sentences": ["Die Dose ist leer.", "Ich öffne die Dose."] }],
+        "E": [{ "word": "Elefant", "meaning": "فيل", "pronunciation": "eh-leh-fant", "sentences": ["Der Elefant ist groß.", "Der Elefant hat einen langen Rüssel."] }, { "word": "Erde", "meaning": "أرض", "pronunciation": "ehr-deh", "sentences": ["Die Erde ist rund.", "Die Erde ist unser Zuhause."] }],
+        "F": [{ "word": "Fisch", "meaning": "سمكة", "pronunciation": "fish", "sentences": ["Der Fisch schwimmt.", "Der Fisch ist orange."] }, { "word": "Fahrrad", "meaning": "دراجة", "pronunciation": "fahr-raht", "sentences": ["Mein Fahrrad ist grün.", "Ich fahre mit dem Fahrrad."] }],
+        "G": [{ "word": "Garten", "meaning": "حديقة", "pronunciation": "gar-ten", "sentences": ["Der Garten ist schön.", "Wir spielen im Garten."] }, { "word": "Gans", "meaning": "إوزة", "pronunciation": "gans", "sentences": ["Die Gans ist weiß.", "Die Gans läuft am Teich."] }],
+        "H": [{ "word": "Haus", "meaning": "منزل", "pronunciation": "hows", "sentences": ["Das Haus ist groß.", "Wir wohnen in einem Haus."] }, { "word": "Hund", "meaning": "كلب", "pronunciation": "hoont", "sentences": ["Der Hund ist freundlich.", "Der Hund spielt im Garten."] }],
+        "I": [{ "word": "Insel", "meaning": "جزيرة", "pronunciation": "in-zel", "sentences": ["Die Insel ist klein.", "Wir fahren zur Insel."] }, { "word": "Igel", "meaning": "قنفذ", "pronunciation": "ee-gel", "sentences": ["Der Igel ist klein.", "Der Igel schläft im Laub."] }],
+        "J": [{ "word": "Jacke", "meaning": "سترة", "pronunciation": "ya-keh", "sentences": ["Die Jacke ist warm.", "Ich trage eine Jacke."] }, { "word": "Junge", "meaning": "ولد", "pronunciation": "yoong-eh", "sentences": ["Der Junge liest.", "Der Junge spielt mit dem Ball."] }],
+        "K": [{ "word": "Katze", "meaning": "قطة", "pronunciation": "kat-seh", "sentences": ["Die Katze ist weich.", "Die Katze schläft auf dem Sofa."] }, { "word": "Kind", "meaning": "طفل", "pronunciation": "kint", "sentences": ["Das Kind malt.", "Das Kind lacht mit seiner Schwester."] }],
+        "L": [{ "word": "Lampe", "meaning": "مصباح", "pronunciation": "lam-peh", "sentences": ["Die Lampe ist hell.", "Ich mache die Lampe an."] }, { "word": "Löwe", "meaning": "أسد", "pronunciation": "lö-veh", "sentences": ["Der Löwe ist stark.", "Der Löwe ruht im Schatten."] }],
+        "M": [{ "word": "Mond", "meaning": "قمر", "pronunciation": "mohnt", "sentences": ["Der Mond ist hell.", "Ich sehe den Mond am Abend."] }, { "word": "Milch", "meaning": "حليب", "pronunciation": "milkh", "sentences": ["Die Milch ist kalt.", "Ich trinke ein Glas Milch."] }],
+        "N": [{ "word": "Nase", "meaning": "أنف", "pronunciation": "nah-zeh", "sentences": ["Meine Nase ist klein.", "Die Nase riecht die Blume."] }, { "word": "Nest", "meaning": "عش", "pronunciation": "nest", "sentences": ["Das Nest ist im Baum.", "Ein Vogel sitzt im Nest."] }],
+        "O": [{ "word": "Orange", "meaning": "برتقالة", "pronunciation": "oh-ran-zheh", "sentences": ["Die Orange ist süß.", "Ich esse eine Orange."] }, { "word": "Oma", "meaning": "جدة", "pronunciation": "oh-mah", "sentences": ["Meine Oma ist lieb.", "Ich besuche meine Oma."] }],
+        "P": [{ "word": "Pferd", "meaning": "حصان", "pronunciation": "pfairt", "sentences": ["Das Pferd ist schnell.", "Das Pferd läuft auf der Wiese."] }, { "word": "Puppe", "meaning": "دمية", "pronunciation": "poop-eh", "sentences": ["Die Puppe ist klein.", "Das Kind spielt mit der Puppe."] }],
+        "Q": [{ "word": "Quelle", "meaning": "نبع", "pronunciation": "kvel-eh", "sentences": ["Die Quelle ist klar.", "Wasser kommt aus der Quelle."] }, { "word": "Quadrat", "meaning": "مربع", "pronunciation": "kvah-draht", "sentences": ["Das Quadrat hat vier Seiten.", "Ich male ein Quadrat."] }],
+        "R": [{ "word": "Rose", "meaning": "وردة", "pronunciation": "roh-zeh", "sentences": ["Die Rose ist rot.", "Die Rose duftet gut."] }, { "word": "Regen", "meaning": "مطر", "pronunciation": "ray-gen", "sentences": ["Der Regen ist stark.", "Wir hören den Regen."] }],
+        "S": [{ "word": "Sonne", "meaning": "شمس", "pronunciation": "zon-eh", "sentences": ["Die Sonne scheint.", "Die Sonne wärmt den Garten."] }, { "word": "Stern", "meaning": "نجمة", "pronunciation": "shtern", "sentences": ["Der Stern leuchtet.", "Ich sehe einen Stern am Himmel."] }],
+        "T": [{ "word": "Tisch", "meaning": "طاولة", "pronunciation": "tish", "sentences": ["Der Tisch ist braun.", "Das Buch liegt auf dem Tisch."] }, { "word": "Tiger", "meaning": "نمر", "pronunciation": "tee-ger", "sentences": ["Der Tiger hat Streifen.", "Der Tiger ist stark."] }],
+        "U": [{ "word": "Uhr", "meaning": "ساعة", "pronunciation": "oor", "sentences": ["Die Uhr ist neu.", "Die Uhr zeigt die Zeit."] }, { "word": "U-Bahn", "meaning": "مترو", "pronunciation": "oo-bahn", "sentences": ["Die U-Bahn kommt.", "Wir fahren mit der U-Bahn."] }],
+        "V": [{ "word": "Vogel", "meaning": "طائر", "pronunciation": "foh-gel", "sentences": ["Der Vogel singt.", "Der Vogel sitzt auf dem Baum."] }, { "word": "Vater", "meaning": "أب", "pronunciation": "fah-ter", "sentences": ["Mein Vater liest.", "Ich gehe mit meinem Vater spazieren."] }],
+        "W": [{ "word": "Wasser", "meaning": "ماء", "pronunciation": "vas-ser", "sentences": ["Das Wasser ist klar.", "Ich trinke Wasser."] }, { "word": "Wald", "meaning": "غابة", "pronunciation": "valt", "sentences": ["Der Wald ist grün.", "Wir gehen durch den Wald."] }],
+        "X": [{ "word": "Xylophon", "meaning": "آلة إكسيلوفون", "pronunciation": "ksü-loh-fon", "sentences": ["Das Xylophon klingt schön.", "Ich spiele auf dem Xylophon."] }, { "word": "Xaver", "meaning": "اسم شخص", "pronunciation": "ksah-fer", "sentences": ["Xaver malt ein Bild.", "Xaver spielt im Garten."] }],
+        "Y": [{ "word": "Yacht", "meaning": "يخت", "pronunciation": "yacht", "sentences": ["Die Yacht ist weiß.", "Die Yacht fährt auf dem Meer."] }, { "word": "Yoga", "meaning": "يوغا", "pronunciation": "yo-ga", "sentences": ["Yoga macht Spaß.", "Wir machen Yoga im Garten."] }],
+        "Z": [{ "word": "Zebra", "meaning": "حمار وحشي", "pronunciation": "tseh-bra", "sentences": ["Das Zebra hat Streifen.", "Das Zebra frisst Gras."] }, { "word": "Zug", "meaning": "قطار", "pronunciation": "tsook", "sentences": ["Der Zug ist lang.", "Wir fahren mit dem Zug."] }],
+        "Ä": [{ "word": "Äpfel", "meaning": "تفاح", "pronunciation": "ep-fel", "sentences": ["Die Äpfel sind rot.", "Ich wasche die Äpfel."] }, { "word": "Ärztin", "meaning": "طبيبة", "pronunciation": "airt-tsin", "sentences": ["Die Ärztin ist freundlich.", "Die Ärztin hilft dem Kind."] }],
+        "Ö": [{ "word": "Öl", "meaning": "زيت", "pronunciation": "ööl", "sentences": ["Das Öl ist in der Flasche.", "Wir brauchen etwas Öl."] }, { "word": "Öse", "meaning": "حلقة صغيرة", "pronunciation": "ö-zeh", "sentences": ["Die Öse ist rund.", "Die Schnur geht durch die Öse."] }],
+        "Ü": [{ "word": "Übung", "meaning": "تدريب", "pronunciation": "ü-boong", "sentences": ["Die Übung ist leicht.", "Ich mache die Übung noch einmal."] }, { "word": "über", "meaning": "فوق", "pronunciation": "ü-ber", "sentences": ["Der Vogel fliegt über das Haus.", "Die Lampe hängt über dem Tisch."] }],
+        "ß": [{ "word": "Straße", "meaning": "شارع", "pronunciation": "shtrah-seh", "sentences": ["Die Straße ist lang.", "Wir gehen über die Straße."] }, { "word": "Fuß", "meaning": "قدم", "pronunciation": "foos", "sentences": ["Mein Fuß ist sauber.", "Ich stelle den Fuß auf den Boden."] }]
+      },
+      "numbers": [
+        { "digit": 0, "word": "null", "pronunciation": "nool", "example": "null Bücher", "sentence": "Ich habe null Bücher." },
+        { "digit": 1, "word": "eins", "pronunciation": "ayns", "example": "ein Buch", "sentence": "Ich habe ein Buch." },
+        { "digit": 2, "word": "zwei", "pronunciation": "tsvy", "example": "zwei Katzen", "sentence": "Ich sehe zwei Katzen." },
+        { "digit": 3, "word": "drei", "pronunciation": "dry", "example": "drei Äpfel", "sentence": "Ich esse drei Äpfel." },
+        { "digit": 4, "word": "vier", "pronunciation": "feer", "example": "vier Blumen", "sentence": "Hier sind vier Blumen." },
+        { "digit": 5, "word": "fünf", "pronunciation": "fümf", "example": "fünf Finger", "sentence": "Ich habe fünf Finger an einer Hand." },
+        { "digit": 6, "word": "sechs", "pronunciation": "zeks", "example": "sechs Stifte", "sentence": "Sechs Stifte liegen auf dem Tisch." },
+        { "digit": 7, "word": "sieben", "pronunciation": "zee-ben", "example": "sieben Tage", "sentence": "Eine Woche hat sieben Tage." },
+        { "digit": 8, "word": "acht", "pronunciation": "akht", "example": "acht Sterne", "sentence": "Ich male acht Sterne." },
+        { "digit": 9, "word": "neun", "pronunciation": "noyn", "example": "neun Vögel", "sentence": "Neun Vögel sitzen im Baum." },
+        { "digit": 10, "word": "zehn", "pronunciation": "tsehn", "example": "zehn Buntstifte", "sentence": "Ich habe zehn Buntstifte." }
+      ]
+    }
+  ],
+  "items": []
+}

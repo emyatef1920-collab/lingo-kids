@@ -23,6 +23,13 @@ import {
   novels,
   stories
 } from "./data/catalog.js";
+import {
+  getPublishedCurriculumFoundation,
+  getPublishedCurriculumItemParts,
+  getPublishedCurriculumPathway,
+  listPublishedCurriculumItems
+} from "./data/curriculum-service.js";
+import { mountStudyTutor } from "./data/study-tutor-widget.js";
 import { adhkar, adhkarCategories } from "./data/adhkar.js";
 import { createSectionController } from "./app/section-controller.js";
 import { appStore, backgroundOptions } from "./state/app-store.js";
@@ -76,6 +83,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const anonymousSignInButton = document.getElementById("anonymousSignInBtn");
   let emailAuthMode = "signIn";
   let managedNovels = [];
+  let publishedCurriculumItems = [];
+  let curriculumLoadError = "";
+  let curriculumLoadPromise;
+  const curriculumItemParts = new Map();
   let novelStorageError = "";
   let novelManagerMessage = "";
   try {
@@ -86,6 +97,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const content = document.querySelector(".content");
   let toastTimer;
   let recording;
+  let disposeStudyTutor;
   let sectionController;
   let chatProfileUid = null;
   let chatProfileReadyUid = null;
@@ -199,6 +211,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getNovelCollection() {
     return [
       ...novels,
+      ...publishedCurriculumItems
+        .filter((item) => item.contentType === "novel")
+        .map((item) => ({ ...item, parts: [] })),
       ...managedNovels.filter((item) => item.contentType === "novel")
     ];
   }
@@ -217,11 +232,67 @@ document.addEventListener("DOMContentLoaded", async () => {
           text: story.parts.flatMap((part) => part.chapters.map((chapter) => chapter.text)).join("\n\n")
         };
       });
-    return [...stories, ...managedStories];
+    const remoteStories = publishedCurriculumItems
+      .filter((item) => item.contentType === "story")
+      .map((story) => {
+        const language = languages.find((item) => item.id === story.languageId);
+        return {
+          ...story,
+          language: language.label,
+          ageLabel: story.ageRange,
+          level: story.level || "قراءة إضافية",
+          cover: story.cover || "📖",
+          text: ""
+        };
+      });
+    return [...stories, ...managedStories, ...remoteStories];
   }
 
   function getAllLibraryContent() {
     return [...getNovelCollection(), ...getStoryCollection()];
+  }
+
+  async function loadCompleteCurriculumItem(item) {
+    if (!publishedCurriculumItems.some((remoteItem) => remoteItem.id === item.id)) return item;
+    if (!curriculumItemParts.has(item.id)) {
+      curriculumItemParts.set(item.id, getPublishedCurriculumItemParts(item.id));
+    }
+    let parts;
+    try {
+      parts = await curriculumItemParts.get(item.id);
+    } catch (error) {
+      curriculumItemParts.delete(item.id);
+      throw error;
+    }
+    return {
+      ...item,
+      parts,
+      text: parts.flatMap((part) => part.chapters.map((chapter) => chapter.text)).join("\n\n")
+    };
+  }
+
+  function loadCurriculumCatalog() {
+    if (!curriculumLoadPromise) {
+      curriculumLoadPromise = listPublishedCurriculumItems()
+        .then((items) => {
+          const invalidItem = items.find((item) =>
+            !["story", "novel"].includes(item.contentType) ||
+            !languages.some((language) => language.id === item.languageId) ||
+            !["children", "adults"].includes(item.audience)
+          );
+          if (invalidItem) {
+            throw new Error(`سجل المحتوى ${invalidItem.id} يحتوي نوعًا أو لغة أو فئة غير مدعومة.`);
+          }
+          publishedCurriculumItems = items;
+          curriculumLoadError = "";
+          return publishedCurriculumItems;
+        })
+        .catch((error) => {
+          curriculumLoadPromise = undefined;
+          throw error;
+        });
+    }
+    return curriculumLoadPromise;
   }
 
   function hasSecureUrl(value) {
@@ -285,7 +356,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       <label>اللغة<select id="kidsLanguage">${languageOptions()}</select></label>
       <label>المستوى<select id="kidsLevel"><option value="beginner">المستوى الأول</option><option value="intermediate">المستوى الثاني</option></select></label>
       <button class="primary-btn level-open-btn" id="kidsOpenLevel">عرض محتوى المستوى</button>
+      <button class="soft-action" type="button" id="kidsFoundationBtn">التأسيس: الحروف والأعداد</button>
     </div>
+    <p class="form-status" id="kidsFoundationStatus" role="status" aria-live="polite"></p>
+    <div class="foundation-content" id="kidsFoundationContent" hidden></div>
     <div class="lesson-grid" id="kidsLessons"></div>
   `);
 
@@ -297,9 +371,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
     <div class="learning-filters">
       <label>اللغة<select id="adultsLanguage">${languageOptions()}</select></label>
+      <button class="soft-action" type="button" id="adultCefrBtn">خارطة المستويات A1–C2</button>
     </div>
     <h3 class="subheading">المستويات التعليمية</h3>
     <div class="level-grid" id="adultLevels"></div>
+    <p class="form-status" id="adultCefrStatus" role="status" aria-live="polite"></p>
+    <div class="level-grid" id="adultCefrRoadmap" hidden></div>
   `);
 
   const storiesView = addView("القصص", "learning-view stories-view", `
@@ -312,6 +389,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <label>اللغة<select id="storiesLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
       <label>الفئة العمرية<select id="storiesAudience"><option value="all">كل الأعمار</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label>
     </div>
+    <p class="form-status" id="curriculumStoriesStatus" role="status" aria-live="polite"></p>
     <div class="story-grid" id="storyList"></div>
   `);
 
@@ -381,6 +459,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="learning-filters"><label>اللغة<select id="libraryLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
     <label>الفئة<select id="libraryAudience"><option value="all">كل الأعمار</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label>
     <label>نوع القراءة<select id="libraryType"><option value="all">الكل</option><option value="story">قصص</option><option value="novel">روايات</option></select></label></div>
+    <p class="form-status" id="curriculumLibraryStatus" role="status" aria-live="polite"></p>
     <div class="recommendation-grid" id="libraryList"></div>
   `);
   const novelManagerView = addView("إدارة المكتبة", "learning-view dynamic-view novel-manager-view", `
@@ -585,6 +664,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function openLesson(lessonId) {
+    disposeStudyTutor?.();
     const { audience, languageId, levelId, rootView, returnView } = appStore.getState().currentLevel;
     const { course, level } = getCourseLevel(audience, languageId, levelId);
     const lesson = level.lessons.find((item) => item.id === lessonId);
@@ -599,7 +679,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p>${escapeHtml(lesson.content)}</p>
       </article>
       <button class="soft-action page-speak-btn" data-speak="${escapeHtml(lesson.content)}" data-language="${language.speechCode}"><i data-lucide="volume-2"></i> استمع إلى الدرس</button>
+      <div class="study-tutor-mount" data-study-tutor></div>
     `;
+    disposeStudyTutor = mountStudyTutor(lessonView.querySelector("[data-study-tutor]"), {
+      lesson,
+      audience,
+      languageId,
+      levelId,
+      speechCode: language.speechCode,
+      getProfile: () => appStore.getState().profile
+    });
     if (window.lucide) window.lucide.createIcons();
     showView("صفحة الدرس", rootView);
   }
@@ -652,8 +741,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     showView("صفحة الاختبار", rootView);
   }
 
-  function openStory(storyId, backView, navView) {
-    const story = getStoryById(storyId, getStoryCollection());
+  async function openStory(storyId, backView, navView) {
+    const story = await loadCompleteCurriculumItem(getStoryById(storyId, getStoryCollection()));
     if (!isNovelPublic(story)) {
       throw new Error("هذه القصة غير متاحة؛ يلزم توثيق الترخيص والمراجعة قبل العرض.");
     }
@@ -696,8 +785,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     showView("صفحة القصة", navView);
   }
 
-  function openNovel(novelId, backView, navView) {
-    const novel = getNovelById(novelId, getNovelCollection());
+  async function openNovel(novelId, backView, navView) {
+    const novel = await loadCompleteCurriculumItem(getNovelById(novelId, getNovelCollection()));
     if (!isNovelPublic(novel)) {
       throw new Error("هذه الرواية غير متاحة؛ يلزم توثيق الترخيص وتاريخ المراجعة أولًا.");
     }
@@ -773,6 +862,140 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function normalizeFoundationText(value, languageId) {
+    let normalized = String(value).normalize("NFKC").toLocaleLowerCase(languageId);
+    if (languageId === "ar") {
+      normalized = normalized.replace(/[\u0640\u064b-\u065f\u0670]/g, "");
+    }
+    return normalized.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().replace(/\s+/g, " ");
+  }
+
+  function foundationSentenceText(sentence) {
+    return typeof sentence === "string" ? sentence : sentence.text;
+  }
+
+  function renderFoundationPractice(text, languageId) {
+    const escapedText = escapeHtml(text);
+    return `
+      <div class="foundation-practice writing-practice" data-target-text="${escapedText}" data-language-id="${escapeHtml(languageId)}">
+        <label>اكتب العبارة كما تسمعها<input class="foundation-writing-answer" type="text" autocomplete="off" spellcheck="false" lang="${escapeHtml(languageId)}"></label>
+        <button class="soft-action" type="button" data-check-writing>تحقق من الكتابة</button>
+        <p class="foundation-writing-feedback" role="status" aria-live="polite"></p>
+      </div>
+    `;
+  }
+
+  function renderFoundationSentence(sentence, language) {
+    const text = foundationSentenceText(sentence);
+    return `
+      <div class="foundation-sentence">
+        <p lang="${escapeHtml(language.id)}" dir="${language.id === "ar" ? "rtl" : "ltr"}">${escapeHtml(text)}</p>
+        <div class="lesson-actions">
+          <button class="soft-action" type="button" data-speak="${escapeHtml(text)}" data-language="${escapeHtml(language.speechCode)}">استمع للجملة</button>
+          <button class="soft-action" type="button" data-record>سجّل نطقك</button>
+        </div>
+        <div class="recording-result"></div>
+        ${renderFoundationPractice(text, language.id)}
+      </div>
+    `;
+  }
+
+  async function renderKidsFoundation() {
+    const status = childrenView.querySelector("#kidsFoundationStatus");
+    const content = childrenView.querySelector("#kidsFoundationContent");
+    const languageId = childrenView.querySelector("#kidsLanguage").value;
+    const language = languages.find((item) => item.id === languageId);
+    status.textContent = "جارٍ تحميل الحروف والأعداد...";
+    content.hidden = true;
+    try {
+      const foundation = await getPublishedCurriculumFoundation(`${languageId}-foundation-001`);
+      if (foundation.wordGroups) {
+        content.innerHTML = `
+          <details class="foundation-section" open>
+            <summary>الحروف والكلمات والجمل</summary>
+            <div class="foundation-letter-list">
+              ${foundation.letters.map((letter) => {
+                const examples = foundation.wordGroups[letter.letter] || [];
+                return `
+                  <details class="foundation-letter">
+                    <summary><span class="foundation-letter-symbol">${escapeHtml(letter.letter)}</span>
+                      <span><strong>${escapeHtml(letter.name)}</strong><small>${escapeHtml(letter.sound)}${letter.ipa ? ` · ${escapeHtml(letter.ipa)}` : ""}</small></span>
+                    </summary>
+                    <div class="foundation-word-list">
+                      ${examples.map((example) => `
+                        <article class="foundation-word-card">
+                          <div class="foundation-word-heading">
+                            <div><h4 lang="${escapeHtml(language.id)}">${escapeHtml(example.word)}</h4>
+                              <p>${escapeHtml(example.meaning)} · ${escapeHtml(example.pronunciation)}</p></div>
+                            <div class="lesson-actions">
+                              <button class="soft-action" type="button" data-speak="${escapeHtml(example.word)}" data-language="${escapeHtml(language.speechCode)}">استمع للكلمة</button>
+                              <button class="soft-action" type="button" data-record>سجّل الكلمة</button>
+                            </div>
+                          </div>
+                          <div class="recording-result"></div>
+                          ${renderFoundationPractice(example.word, language.id)}
+                          <div class="foundation-sentence-list">
+                            ${example.sentences.map((sentence) => renderFoundationSentence(sentence, language)).join("")}
+                          </div>
+                        </article>
+                      `).join("")}
+                    </div>
+                  </details>
+                `;
+              }).join("")}
+            </div>
+          </details>
+          <details class="foundation-section">
+            <summary>الأعداد والجمل</summary>
+            <div class="foundation-number-list">
+              ${foundation.numbers.map((item) => `
+                <article class="foundation-number-card">
+                  <span class="level-number">${escapeHtml(item.digit)}</span>
+                  <div><h4 lang="${escapeHtml(language.id)}">${escapeHtml(item.word)}</h4>
+                    <p>${escapeHtml(item.pronunciation)} · <strong>${escapeHtml(item.example)}</strong></p>
+                    ${renderFoundationSentence(item.sentence, language)}
+                  </div>
+                  <div class="lesson-actions">
+                    <button class="soft-action" type="button" data-speak="${escapeHtml(item.word)}" data-language="${escapeHtml(language.speechCode)}">استمع للعدد</button>
+                    <button class="soft-action" type="button" data-record>سجّل العدد</button>
+                  </div>
+                  <div class="recording-result"></div>
+                  ${renderFoundationPractice(item.word, language.id)}
+                </article>
+              `).join("")}
+            </div>
+          </details>
+        `;
+      } else {
+        content.innerHTML = `
+          ${foundation.letters.map((item) => `
+            <article class="level-card">
+              <span class="level-number">${escapeHtml(item.letter)}</span>
+              <h4>${escapeHtml(item.name)} · ${escapeHtml(item.sound)}</h4>
+              <p><strong>${escapeHtml(item.word)}</strong> — ${escapeHtml(item.meaning)}</p>
+              <p>${escapeHtml(item.sentence)}</p>
+              <button class="soft-action" type="button" data-speak="${escapeHtml(item.audioText)}" data-language="${escapeHtml(language.speechCode)}">استمع للنطق</button>
+            </article>
+          `).join("")}
+          ${foundation.numbers.map((item) => `
+            <article class="level-card">
+              <span class="level-number">${escapeHtml(item.digit)}</span>
+              <h4>${escapeHtml(item.word)} · ${escapeHtml(item.pronunciation)}</h4>
+              <p><strong>${escapeHtml(item.example)}</strong></p>
+              <p>${escapeHtml(item.sentence)}</p>
+              <button class="soft-action" type="button" data-speak="${escapeHtml(`${item.word}. ${item.sentence}`)}" data-language="${escapeHtml(language.speechCode)}">استمع للنطق</button>
+            </article>
+          `).join("")}
+        `;
+      }
+      status.textContent = `${foundation.title}: ${foundation.letters.length} حرفًا و${foundation.numbers.length} عددًا.`;
+      if (window.lucide) window.lucide.createIcons();
+      content.hidden = false;
+    } catch (error) {
+      status.textContent = `تعذّر تحميل التأسيس: ${error.message}`;
+    }
+  }
+
   function renderAdultCourses() {
     const languageId = appStore.getState().languages.adults;
     const course = adultCourses.find((item) => item.languageId === languageId);
@@ -787,8 +1010,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     `).join("");
   }
 
+  async function renderCefrRoadmap() {
+    const status = adultsView.querySelector("#adultCefrStatus");
+    const content = adultsView.querySelector("#adultCefrRoadmap");
+    const languageId = adultsView.querySelector("#adultsLanguage").value;
+    status.textContent = "جارٍ تحميل خارطة المستويات...";
+    content.hidden = true;
+    try {
+      const pathway = await getPublishedCurriculumPathway(languageId);
+      content.innerHTML = pathway.levels.map((level) => `
+        <article class="level-card">
+          <span class="level-number">${escapeHtml(level.id)}</span>
+          <h4>${escapeHtml(level.label)}</h4>
+          <p>${escapeHtml(level.learningOutcomes.join(" · "))}</p>
+          <p><strong>المهمة الختامية:</strong> ${escapeHtml(level.realWorldTask)}</p>
+          <p><strong>محاور اللغة:</strong> ${escapeHtml(level.grammar.join(" · "))}</p>
+        </article>
+      `).join("");
+      status.textContent = `${pathway.title} · ${pathway.levels.length} مستويات وفق CEFR.`;
+      content.hidden = false;
+    } catch (error) {
+      status.textContent = `تعذّر تحميل خارطة CEFR: ${error.message}`;
+    }
+  }
+
   function renderStories() {
     const state = appStore.getState();
+    storiesView.querySelector("#curriculumStoriesStatus").textContent = curriculumLoadError
+      ? `تعذّر تحديث المحتوى المنشور من قاعدة البيانات: ${curriculumLoadError}`
+      : "";
     const filteredStories = getStoryCollection().filter((story) =>
       isNovelPublic(story) &&
       (state.languages.stories === "all" || story.languageId === state.languages.stories) &&
@@ -852,6 +1102,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const languageId = libraryView.querySelector("#libraryLanguage").value;
     const audience = libraryView.querySelector("#libraryAudience").value;
     const type = libraryView.querySelector("#libraryType").value;
+    libraryView.querySelector("#curriculumLibraryStatus").textContent = curriculumLoadError
+      ? `تعذّر تحديث المحتوى المنشور من قاعدة البيانات: ${curriculumLoadError}`
+      : "";
     const items = [
       ...(type === "novel" ? [] : getStoryCollection()
         .filter((story) =>
@@ -1262,6 +1515,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderMessages();
   if (window.lucide) window.lucide.createIcons();
 
+  if (hasFirebaseConfig()) {
+    storiesView.querySelector("#curriculumStoriesStatus").textContent = "جارٍ تحميل فهرس القراءات المنشورة...";
+    libraryView.querySelector("#curriculumLibraryStatus").textContent = "جارٍ تحميل فهرس القراءات المنشورة...";
+    void loadCurriculumCatalog()
+      .then(() => {
+        renderStories();
+        renderLibrary();
+      })
+      .catch((error) => {
+        curriculumLoadError = error.message;
+        renderStories();
+        renderLibrary();
+      });
+  }
+
+  childrenView.querySelector("#kidsFoundationBtn").addEventListener("click", () => {
+    void renderKidsFoundation();
+  });
+  adultsView.querySelector("#adultCefrBtn").addEventListener("click", () => {
+    void renderCefrRoadmap();
+  });
   childrenView.querySelector("#kidsLanguage").addEventListener("change", (event) => {
     appStore.setLanguage("children", event.target.value);
     renderKidsLessons();
@@ -2074,7 +2348,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const storyChapterButton = event.target.closest("[data-show-story-chapter]");
     if (storyChapterButton) {
       try {
-        const story = getStoryById(storyChapterButton.dataset.storyId, getStoryCollection());
+        const story = await loadCompleteCurriculumItem(
+          getStoryById(storyChapterButton.dataset.storyId, getStoryCollection())
+        );
         const part = story.parts[Number(storyChapterButton.dataset.partIndex)];
         const chapter = part?.chapters[Number(storyChapterButton.dataset.chapterIndex)];
         if (!chapter) throw new Error("الفصل المطلوب غير موجود.");
@@ -2092,7 +2368,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chapterButton = event.target.closest("[data-show-novel-chapter]");
     if (chapterButton) {
       try {
-        const novel = getNovelById(chapterButton.dataset.novelId, getNovelCollection());
+        const novel = await loadCompleteCurriculumItem(
+          getNovelById(chapterButton.dataset.novelId, getNovelCollection())
+        );
         const part = novel.parts[Number(chapterButton.dataset.partIndex)];
         const chapter = part?.chapters[Number(chapterButton.dataset.chapterIndex)];
         if (!chapter) throw new Error("الفصل المطلوب غير موجود.");
@@ -2193,21 +2471,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const storyButton = event.target.closest("[data-open-story]");
     if (storyButton) {
-      try {
-        openStory(storyButton.dataset.openStory, storyButton.dataset.backView, storyButton.dataset.navView);
-      } catch (error) {
-        showToast(error.message);
-      }
+      void openStory(storyButton.dataset.openStory, storyButton.dataset.backView, storyButton.dataset.navView)
+        .catch((error) => showToast(error.message));
       return;
     }
 
     const novelButton = event.target.closest("[data-open-novel]");
     if (novelButton) {
-      try {
-        openNovel(novelButton.dataset.openNovel, novelButton.dataset.backView, novelButton.dataset.navView);
-      } catch (error) {
-        showToast(error.message);
-      }
+      void openNovel(novelButton.dataset.openNovel, novelButton.dataset.backView, novelButton.dataset.navView)
+        .catch((error) => showToast(error.message));
       return;
     }
 
@@ -2227,6 +2499,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       const utterance = new SpeechSynthesisUtterance(speakButton.dataset.speak);
       utterance.lang = speakButton.dataset.language;
       window.speechSynthesis.speak(utterance);
+      return;
+    }
+
+    const writingCheckButton = event.target.closest("[data-check-writing]");
+    if (writingCheckButton) {
+      const practice = writingCheckButton.closest(".writing-practice");
+      const answer = practice.querySelector(".foundation-writing-answer").value;
+      const feedback = practice.querySelector(".foundation-writing-feedback");
+      const expected = practice.dataset.targetText;
+      if (!answer.trim()) {
+        feedback.textContent = "اكتب الكلمة أو الجملة أولًا، ثم حاول مرة أخرى.";
+        return;
+      }
+      if (normalizeFoundationText(answer, practice.dataset.languageId) ===
+        normalizeFoundationText(expected, practice.dataset.languageId)) {
+        feedback.textContent = "ممتاز! كتابتك صحيحة، واصل التعلّم.";
+      } else {
+        feedback.textContent = `محاولة جميلة! الصواب: ${expected}. جرّب كتابتها مرة أخرى.`;
+      }
       return;
     }
 
@@ -2253,7 +2544,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (recordingEvent.data.size) chunks.push(recordingEvent.data);
       });
       recorder.addEventListener("stop", () => {
-        const result = recordButton.closest(".lesson-card").querySelector(".recording-result");
+        const sentenceCard = recordButton.closest(".foundation-sentence");
+        const wordCard = recordButton.closest(".foundation-word-card");
+        const numberCard = recordButton.closest(".foundation-number-card");
+        const lessonCard = recordButton.closest(".lesson-card");
+        let result = sentenceCard?.querySelector(".recording-result") ||
+          wordCard?.querySelector(".recording-result");
+        if (numberCard) {
+          result = Array.from(numberCard.children).find((child) => child.classList.contains("recording-result"));
+        }
+        if (!result && lessonCard) result = lessonCard.querySelector(".recording-result");
+        if (!result) {
+          stream.getTracks().forEach((track) => track.stop());
+          recordButton.disabled = false;
+          if (recording?.recorder === recorder) recording = null;
+          showToast("تعذّر العثور على موضع تشغيل التسجيل.");
+          return;
+        }
         const audio = document.createElement("audio");
         audio.controls = true;
         audio.src = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
@@ -2522,6 +2829,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateAuthenticatedUser(profile) {
     if (appStore.getState().profile?.uid !== profile?.uid) {
+      disposeStudyTutor?.();
+      disposeStudyTutor = null;
       appStore.clearUserData();
       showView("الرئيسية", "الرئيسية");
       renderMyCourses();

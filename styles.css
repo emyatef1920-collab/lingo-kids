@@ -553,6 +553,42 @@ body.authenticated .auth-screen { display: none; }
 .soft-action svg { width: 15px; height: 15px; }
 .recording-result { margin-top: 10px; }
 .recording-result audio { width: 100%; height: 34px; }
+.foundation-content { display: grid; gap: 12px; }
+.foundation-section, .foundation-letter, .foundation-word-card, .foundation-sentence,
+.foundation-number-card {
+  min-width: 0; border: 1px solid var(--line); border-radius: 13px;
+  padding: 14px; background: var(--surface);
+}
+.foundation-section > summary, .foundation-letter > summary {
+  display: flex; align-items: center; gap: 12px; cursor: pointer;
+  color: var(--text); font-weight: 800; list-style-position: inside;
+}
+.foundation-letter-list, .foundation-word-list, .foundation-sentence-list,
+.foundation-number-list { display: grid; gap: 10px; margin-top: 12px; }
+.foundation-letter-symbol {
+  width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center;
+  border-radius: 11px; background: var(--purple-soft); color: var(--purple); font-size: 20px;
+}
+.foundation-letter > summary small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.foundation-word-card { background: var(--bg); }
+.foundation-word-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.foundation-word-heading h4, .foundation-number-card h4 { margin: 0 0 4px; font-size: 16px; }
+.foundation-word-heading p, .foundation-number-card > div > p { margin: 0; color: var(--muted); font-size: 12px; }
+.foundation-sentence { padding: 12px; }
+.foundation-sentence > p { margin: 0 0 8px; font-size: 14px; line-height: 1.7; }
+.foundation-sentence > p[dir="rtl"] { text-align: right; }
+.foundation-number-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; }
+.foundation-number-card > .lesson-actions, .foundation-number-card > .recording-result,
+.foundation-number-card > .foundation-practice { grid-column: 1 / -1; }
+.foundation-practice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-top: 10px; }
+.foundation-practice label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+.foundation-writing-answer {
+  min-height: 36px; width: 100%; border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 9px; background: var(--surface); color: var(--text); font: inherit;
+}
+.foundation-writing-answer[lang="ar"] { direction: rtl; }
+.foundation-writing-feedback { grid-column: 1 / -1; min-height: 18px; margin: 0; color: var(--purple); font-size: 12px; }
+.foundation-practice .soft-action { white-space: nowrap; }
 .subheading { margin: 24px 0 12px; font-size: 16px; }
 .level-card {
   position: relative;
@@ -690,6 +726,50 @@ body.authenticated .auth-screen { display: none; }
   font-size: 18px; line-height: 2;
 }
 .lesson-reading p { margin: 0; white-space: pre-wrap; }
+.study-tutor {
+  margin-top: 26px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.study-tutor-heading { display: flex; align-items: center; justify-content: space-between; }
+.study-tutor-heading h3 { margin: 3px 0; font-size: 20px; }
+.study-tutor-mark {
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border-radius: 12px; background: var(--purple-soft); color: var(--purple); font-size: 22px;
+}
+.study-tutor-intro, .study-tutor-status { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.study-tutor-consent {
+  display: flex; align-items: flex-start; gap: 9px;
+  margin: 15px 0; border: 1px solid var(--line); border-radius: 11px;
+  padding: 11px; color: var(--muted); font-size: 12px; line-height: 1.7;
+}
+.study-tutor-consent input { flex: 0 0 auto; margin-top: 4px; accent-color: var(--purple); }
+.study-tutor-log {
+  min-height: 80px; max-height: 360px; overflow-y: auto;
+  display: grid; align-content: start; gap: 9px;
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg);
+}
+.study-tutor-message { max-width: 90%; border-radius: 11px; padding: 10px 12px; line-height: 1.7; }
+.study-tutor-message strong { font-size: 11px; }
+.study-tutor-message p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.study-tutor-message-user { justify-self: start; background: var(--purple-soft); }
+.study-tutor-message-assistant { justify-self: end; background: var(--surface); border: 1px solid var(--line); }
+.study-tutor-message .text-action { margin-top: 6px; }
+.study-tutor-status.error { color: #c46b78; }
+.study-tutor-compose { margin-top: 14px; }
+.study-tutor-compose > label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+.study-tutor-compose textarea {
+  width: 100%; min-height: 78px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  background: var(--surface); color: var(--text); outline-color: var(--purple);
+}
+.study-tutor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.study-tutor-actions button { min-height: 38px; }
+.study-tutor-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.study-tutor-actions [data-tutor-delete] { margin-inline-start: auto; }
 .reader-summary, .reader-note { color: var(--muted); line-height: 1.7; }
 .reader-note { margin-top: 20px; font-size: 12px; }
 .page-speak-btn { width: fit-content; min-height: 40px; padding: 0 13px; }
@@ -765,7 +845,14 @@ body.authenticated .auth-screen { display: none; }
 .theme-dark .soft-action { background: #28273a; color: var(--text); }
 .theme-dark .kids-view { background: linear-gradient(145deg, var(--surface), #29283a); }
 .theme-dark .lesson-card { border-color: #49425a; }
+.theme-dark .foundation-section, .theme-dark .foundation-letter,
+.theme-dark .foundation-word-card, .theme-dark .foundation-sentence,
+.theme-dark .foundation-number-card { background: var(--surface); }
+.theme-dark .foundation-word-card { background: var(--bg); }
 .theme-dark .soft-action { border-color: var(--line); }
+.theme-dark .study-tutor, .theme-dark .study-tutor-message-assistant { background: var(--surface); }
+.theme-dark .study-tutor-message-user { background: #302b52; }
+.theme-dark .study-tutor-log, .theme-dark .study-tutor-compose textarea { background: var(--bg); }
 .theme-dark .novel-status.draft { background: #433728; color: #edc27e; }
 .theme-dark .novel-status.published { background: #263b31; color: #8bd2a7; }
 .theme-dark .main-shell { color: var(--text); }
@@ -1215,6 +1302,8 @@ body.theme-dark[data-background="sky"] {
   .side-panel { border-top: 1px solid var(--line); padding-top: 12px; }
   .dynamic-grid { grid-template-columns: repeat(2, 1fr); }
   .lesson-grid, .level-grid, .story-grid, .recommendation-grid { grid-template-columns: 1fr; }
+  .foundation-word-heading { align-items: flex-start; flex-direction: column; }
+  .foundation-practice { grid-template-columns: 1fr; }
   .quran-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quran-ayah-list, .adhkar-grid { grid-template-columns: 1fr; }
 }

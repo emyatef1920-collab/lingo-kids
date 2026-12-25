@@ -2,10 +2,17 @@
   "name": "nabd-firebase-functions",
   "private": true,
   "main": "index.js",
+  "scripts": {
+    "curriculum:import": "node scripts/import-curriculum.js",
+    "lessons:sync": "node scripts/sync-lessons.js",
+    "test:curriculum": "node --test scripts/curriculum-batch.test.js",
+    "test:study-tutor": "node --test scripts/study-tutor.test.js"
+  },
   "engines": {
     "node": "22"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "firebase-admin": "^13.0.2",
     "firebase-functions": "^6.3.2"
   }
