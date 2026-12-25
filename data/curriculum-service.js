@@ -1,6 +1,7 @@
 import { getFirebaseModule } from "../auth/firebase-app.js";
 
 let databasePromise;
+let foundationBatchPromise;
 
 async function getCurriculumDatabase() {
   if (!databasePromise) {
@@ -55,12 +56,32 @@ export async function getPublishedCurriculumItemParts(itemId) {
 }
 
 export async function getPublishedCurriculumFoundation(foundationId) {
-  const { database, sdk } = await getCurriculumDatabase();
-  const foundation = await sdk.getDoc(sdk.doc(database, "curriculumFoundations", foundationId));
-  if (!foundation.exists() || foundation.data().is_published !== true) {
-    throw new Error("المسار التأسيسي المطلوب غير منشور أو غير متاح.");
+  if (!foundationBatchPromise) {
+    foundationBatchPromise = fetch(new URL("./data/curriculum/foundation-languages-001.json", document.baseURI).toString())
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`تعذّر تحميل ملف التأسيس المحلي (HTTP ${response.status}).`);
+        const batch = await response.json();
+        return new Map((batch.foundations || []).map((foundation) => [foundation.id, foundation]));
+      })
+      .catch(() => null);
   }
-  return { id: foundation.id, ...foundation.data() };
+
+  const localFoundations = await foundationBatchPromise;
+  const localFoundation = localFoundations?.get(foundationId);
+  if (localFoundation) return localFoundation;
+
+  try {
+    const { database, sdk } = await getCurriculumDatabase();
+    const foundation = await sdk.getDoc(sdk.doc(database, "curriculumFoundations", foundationId));
+    if (foundation.exists() && foundation.data().is_published === true) {
+      return { id: foundation.id, ...foundation.data() };
+    }
+  } catch (error) {
+    if (error?.code !== "not-found") {
+      // Static foundation data is the supported offline source.
+    }
+  }
+  throw new Error("المسار التأسيسي المطلوب غير متاح دون اتصال. تعذّر تحميل نسخة التأسيس المحلية.");
 }
 
 export async function getPublishedCurriculumPathway(languageId) {

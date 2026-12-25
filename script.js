@@ -356,10 +356,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <label>اللغة<select id="kidsLanguage">${languageOptions()}</select></label>
       <label>المستوى<select id="kidsLevel"><option value="beginner">المستوى الأول</option><option value="intermediate">المستوى الثاني</option></select></label>
       <button class="primary-btn level-open-btn" id="kidsOpenLevel">عرض محتوى المستوى</button>
-      <button class="soft-action" type="button" id="kidsFoundationBtn">التأسيس: الحروف والأعداد</button>
     </div>
-    <p class="form-status" id="kidsFoundationStatus" role="status" aria-live="polite"></p>
-    <div class="foundation-content" id="kidsFoundationContent" hidden></div>
     <div class="lesson-grid" id="kidsLessons"></div>
   `);
 
@@ -377,6 +374,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="level-grid" id="adultLevels"></div>
     <p class="form-status" id="adultCefrStatus" role="status" aria-live="polite"></p>
     <div class="level-grid" id="adultCefrRoadmap" hidden></div>
+  `);
+
+  const foundationView = addView("التأسيس", "learning-view foundation-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">ابدأ بخطوات ثابتة 🌱</span><h2>التأسيس اللغوي الكامل</h2>
+      <p>الحروف والأرقام والكلمات والجمل مع الاستماع والكتابة والتسجيل لكل لغة.</p></div>
+      <div class="cartoon-mascot" aria-hidden="true">🔤</div>
+    </div>
+    <div class="learning-filters">
+      <label>اللغة<select id="foundationLanguage">${languageOptions()}</select></label>
+    </div>
+    <p class="form-status" id="foundationStatus" role="status" aria-live="polite"></p>
+    <div class="foundation-content" id="foundationContent" hidden></div>
   `);
 
   const storiesView = addView("القصص", "learning-view stories-view", `
@@ -900,10 +910,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     `;
   }
 
-  async function renderKidsFoundation() {
-    const status = childrenView.querySelector("#kidsFoundationStatus");
-    const content = childrenView.querySelector("#kidsFoundationContent");
-    const languageId = childrenView.querySelector("#kidsLanguage").value;
+  async function renderFoundation() {
+    const status = foundationView.querySelector("#foundationStatus");
+    const content = foundationView.querySelector("#foundationContent");
+    const languageId = foundationView.querySelector("#foundationLanguage").value;
     const language = languages.find((item) => item.id === languageId);
     status.textContent = "جارٍ تحميل الحروف والأعداد...";
     content.hidden = true;
@@ -1530,9 +1540,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
   }
 
-  childrenView.querySelector("#kidsFoundationBtn").addEventListener("click", () => {
-    void renderKidsFoundation();
-  });
   adultsView.querySelector("#adultCefrBtn").addEventListener("click", () => {
     void renderCefrRoadmap();
   });
@@ -1543,6 +1550,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   childrenView.querySelector("#kidsLevel").addEventListener("change", (event) => {
     appStore.setLevel("children", event.target.value);
     renderKidsLessons();
+  });
+  foundationView.querySelector("#foundationLanguage").addEventListener("change", () => {
+    void renderFoundation();
   });
   childrenView.querySelector("#kidsOpenLevel").addEventListener("click", () => {
     const { languages: selectedLanguages, levels: selectedLevels } = appStore.getState();
@@ -2324,6 +2334,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "الرسائل": renderMessages,
     "تعلم الأطفال": renderKidsLessons,
     "تعلم الكبار": renderAdultCourses,
+    "التأسيس": () => void renderFoundation(),
     "القرآن والأذكار": () => void loadQuranSurahs(),
     "لوحة الإدارة": () => void loadAdminUsers(true),
     "الإعدادات": () => {
