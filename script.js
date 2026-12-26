@@ -2056,6 +2056,108 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  const DAILY_DRILL_STORAGE_KEY = "nabd.dailyDrill.v1";
+  const DAILY_DRILL_OPTION_LETTERS = ["أ", "ب", "ج"];
+  const dailyDrillQuestions = [
+    { prompt: "ما معنى كلمة «شكرًا» بالإنجليزية؟", choices: ["Please", "Thank you", "Sorry"], answer: 1 },
+    { prompt: "أي عبارة تعني «صباح الخير» بالألمانية؟", choices: ["Gute Nacht", "Guten Morgen", "Guten Abend"], answer: 1 },
+    { prompt: "ماذا تعني كلمة «Bonjour» الفرنسية؟", choices: ["مرحبًا", "إلى اللقاء", "شكرًا"], answer: 0 },
+    { prompt: "أي كلمة إنجليزية تعني «كتاب»؟", choices: ["Book", "Pen", "Door"], answer: 0 },
+    { prompt: "ما عكس كلمة «كبير» في اللغة العربية؟", choices: ["واسع", "صغير", "طويل"], answer: 1 },
+    { prompt: "ماذا تعني كلمة «Merci» الفرنسية؟", choices: ["شكرًا", "عفوًا", "مرحبًا"], answer: 0 },
+    { prompt: "أي جملة إنجليزية تعني «اسمي لينا»؟", choices: ["I am fine.", "My name is Lina.", "Nice to meet you."], answer: 1 },
+    { prompt: "ماذا تعني كلمة «Danke» الألمانية؟", choices: ["شكرًا", "من فضلك", "نعم"], answer: 0 },
+    { prompt: "أي كلمة فرنسية تعني «الماء»؟", choices: ["L'eau", "Le pain", "Le livre"], answer: 0 },
+    { prompt: "أي كلمة ألمانية تعني «الكتاب»؟", choices: ["Das Buch", "Der Tisch", "Die Tür"], answer: 0 }
+  ];
+
+  function dailyDrillDateKey(date) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  function getDailyDrillQuestion(date = new Date()) {
+    const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    return dailyDrillQuestions[((dayNumber % dailyDrillQuestions.length) + dailyDrillQuestions.length) % dailyDrillQuestions.length];
+  }
+
+  function readDailyDrillState() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DAILY_DRILL_STORAGE_KEY) || "null");
+      return {
+        streak: Number.isFinite(parsed?.streak) && parsed.streak > 0 ? Math.floor(parsed.streak) : 0,
+        lastCompletedDate: typeof parsed?.lastCompletedDate === "string" ? parsed.lastCompletedDate : ""
+      };
+    } catch (error) {
+      return { streak: 0, lastCompletedDate: "" };
+    }
+  }
+
+  function writeDailyDrillState(state) {
+    try {
+      localStorage.setItem(DAILY_DRILL_STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      return;
+    }
+  }
+
+  function renderDailyDrill() {
+    const questionEl = document.getElementById("dailyDrillQuestion");
+    const optionsEl = document.getElementById("dailyDrillOptions");
+    const feedbackEl = document.getElementById("dailyDrillFeedback");
+    const streakCountEl = document.getElementById("dailyDrillStreakCount");
+    const streakBox = document.getElementById("dailyDrillStreak");
+    if (!questionEl || !optionsEl || !feedbackEl || !streakCountEl) return;
+    const question = getDailyDrillQuestion();
+    const state = readDailyDrillState();
+    const today = new Date();
+    const todayKey = dailyDrillDateKey(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const completedToday = state.lastCompletedDate === todayKey;
+    const streakAlive = completedToday || state.lastCompletedDate === dailyDrillDateKey(yesterday);
+    const visibleStreak = streakAlive ? state.streak : 0;
+    streakCountEl.textContent = String(visibleStreak);
+    if (streakBox) {
+      streakBox.classList.toggle("is-active", visibleStreak > 0);
+      streakBox.setAttribute("aria-label", `Streak: ${visibleStreak} ${visibleStreak === 1 ? "يوم" : "أيام"}`);
+    }
+    questionEl.textContent = question.prompt;
+    optionsEl.innerHTML = question.choices.map((choice, index) => {
+      const classes = ["daily-drill-option"];
+      if (completedToday) classes.push(index === question.answer ? "is-correct" : "is-dimmed");
+      return `<button class="${classes.join(" ")}" type="button" data-drill-choice="${index}"${completedToday ? " disabled" : ""}><span class="daily-drill-option-letter">${DAILY_DRILL_OPTION_LETTERS[index]}</span><span>${escapeHtml(choice)}</span></button>`;
+    }).join("");
+    feedbackEl.className = "daily-drill-feedback";
+    feedbackEl.textContent = completedToday ? "أحسنت! أنجزت تمرين اليوم. عُد غدًا للحفاظ على سلسلتك." : "";
+    if (completedToday) feedbackEl.classList.add("is-success");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  document.getElementById("dailyDrillOptions").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-drill-choice]");
+    if (!button || button.disabled) return;
+    const question = getDailyDrillQuestion();
+    const state = readDailyDrillState();
+    const today = new Date();
+    const todayKey = dailyDrillDateKey(today);
+    if (state.lastCompletedDate === todayKey) return;
+    if (Number(button.dataset.drillChoice) === question.answer) {
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const nextStreak = state.lastCompletedDate === dailyDrillDateKey(yesterday) ? state.streak + 1 : 1;
+      writeDailyDrillState({ streak: nextStreak, lastCompletedDate: todayKey });
+      renderDailyDrill();
+      return;
+    }
+    button.classList.add("is-wrong");
+    button.disabled = true;
+    const feedbackEl = document.getElementById("dailyDrillFeedback");
+    feedbackEl.className = "daily-drill-feedback is-error";
+    feedbackEl.textContent = "إجابة غير صحيحة، جرّب خيارًا آخر.";
+  });
+
   renderKidsLessons();
   renderKidsNovels();
   renderAdultCourses();
@@ -3638,6 +3740,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderHomeSchedule();
     renderHomeResults();
     renderHomeChart();
+    renderDailyDrill();
     if (window.lucide) window.lucide.createIcons();
   }
 

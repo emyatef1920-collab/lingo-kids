@@ -183,6 +183,33 @@
     </header>
 
     <div class="content">
+      <section class="daily-drill" id="dailyDrill" aria-labelledby="dailyDrillTitle">
+        <div class="daily-drill-head">
+          <div class="daily-drill-heading">
+            <span class="daily-drill-icon" aria-hidden="true"><i data-lucide="timer"></i></span>
+            <div>
+              <p class="section-kicker">تحدٍّ سريع</p>
+              <h2 id="dailyDrillTitle">تمرين اليوم <span>(3 دقائق)</span></h2>
+            </div>
+          </div>
+          <div class="daily-drill-streak" id="dailyDrillStreak" role="status" aria-live="polite" aria-label="Streak: 0 يوم">
+            <i data-lucide="flame" aria-hidden="true"></i>
+            <span>Streak</span>
+            <strong id="dailyDrillStreakCount">0</strong>
+            <small>يوم</small>
+          </div>
+        </div>
+        <div class="daily-drill-body">
+          <p class="daily-drill-question" id="dailyDrillQuestion">ما معنى كلمة «شكرًا» بالإنجليزية؟</p>
+          <div class="daily-drill-options" id="dailyDrillOptions" role="group" aria-label="خيارات الإجابة">
+            <button class="daily-drill-option" type="button" data-drill-choice="0"><span class="daily-drill-option-letter">أ</span><span>Please</span></button>
+            <button class="daily-drill-option" type="button" data-drill-choice="1"><span class="daily-drill-option-letter">ب</span><span>Thank you</span></button>
+            <button class="daily-drill-option" type="button" data-drill-choice="2"><span class="daily-drill-option-letter">ج</span><span>Sorry</span></button>
+          </div>
+          <p class="daily-drill-feedback" id="dailyDrillFeedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
       <section class="welcome-row" aria-labelledby="userGreeting">
         <div>
           <p class="eyebrow" id="todayDate"></p>
