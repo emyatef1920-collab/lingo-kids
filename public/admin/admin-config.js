@@ -127,8 +127,10 @@ export function resolveAdminStatus(profile) {
   if (!profile || profile.isAnonymous) {
     return Object.freeze({ isAdmin: false, adminSource: "none" });
   }
-  if (profile.claimAdmin === true) {
-    return Object.freeze({ isAdmin: true, adminSource: "claim" });
+  if (profile.adminsCollectionChecked === true) {
+    return profile.adminsCollectionAdmin === true
+      ? Object.freeze({ isAdmin: true, adminSource: "admins" })
+      : Object.freeze({ isAdmin: false, adminSource: "none" });
   }
   if (profile.serverAdmin === true) {
     return Object.freeze({ isAdmin: true, adminSource: "server" });
@@ -164,9 +166,19 @@ export function markServerAdmin(profile, serverAdmin) {
   return withAdminStatus({ ...profile, serverAdmin: serverAdmin === true });
 }
 
+export function markAdminsCollectionAdmin(profile, isAdmin, checked = true) {
+  if (!profile) return null;
+  return withAdminStatus({
+    ...profile,
+    serverAdmin: false,
+    adminsCollectionChecked: checked === true,
+    adminsCollectionAdmin: checked === true && isAdmin === true
+  });
+}
+
 export function formatAdminSourceLabel(source) {
   switch (source) {
-    case "claim": return "Custom Claim (admin)";
+    case "admins": return "مجموعة admins في Firestore";
     case "server": return "تحقق الخادم";
     case "uid": return "قائمة معرّفات الأدمن";
     case "email": return "قائمة بريد الأدمن";

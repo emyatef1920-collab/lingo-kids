@@ -18,7 +18,7 @@ import {
   formatAdminSourceLabel,
   getAdminAllowlistDetails,
   isAdminProfile,
-  markServerAdmin,
+  markAdminsCollectionAdmin,
   normalizeAdminEmail,
   normalizeAdminUid,
   readStoredAdminAllowlist,
@@ -1570,7 +1570,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </form>
         <p class="form-status" id="adminAllowlistStatus" role="status" aria-live="polite"></p>
         <div class="admin-allowlist" id="adminAllowlistList"></div>
-        <p class="admin-hint">تُحفظ القائمة محليًا وتُكتب مباشرةً في <code>adminConfig/allowlist</code> عبر Firestore Client SDK، ويقرأ التحقق من الصلاحيات القائمة مباشرةً من Firestore أو من إعدادات الصفحة الثابتة دون استدعاء Cloud Functions. بريد الأدمن يجب أن يكون موثّقًا (Google أو بريد مُتحقق منه).</p>
+        <p class="admin-hint">تُحفظ القائمة محليًا وتُكتب مباشرةً في <code>adminConfig/allowlist</code> عبر Firestore Client SDK، بينما يقرأ التحقق من الصلاحيات قيمة <code>isAdmin</code> مباشرةً من مجموعة <code>admins</code> في Firestore حسب بريد المستخدم الحالي، مع بقاء الإعدادات الثابتة والقائمة المحلية احتياطًا عند تعذّر القراءة، ودون الاعتماد على توكن Firebase أو Cloud Functions. بريد الأدمن يجب أن يكون موثّقًا (Google أو بريد مُتحقق منه).</p>
         <p class="admin-hint">رمز قفل الإعدادات ولوحة الإدارة (طبقة الحماية الإضافية للأدمن) يُدار من <button class="text-action" type="button" data-go-view="الإعدادات">الإعدادات</button>.</p>
         <div class="admin-danger-zone">
           <button class="text-action" id="adminResetLocalContent" type="button">مسح تخصيصات المحتوى المحلية</button>
@@ -1771,14 +1771,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       const session = await fetchAdminSession(profile);
       const latest = appStore.getState().profile;
       if (requestId !== adminSessionRequestId || !latest || latest.uid !== profile.uid) return;
-      if (!session.isAdmin) return;
       if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
-      const nextProfile = markServerAdmin(latest, true);
-      if (nextProfile && (nextProfile.isAdmin !== latest.isAdmin || nextProfile.serverAdmin !== latest.serverAdmin || nextProfile.adminSource !== latest.adminSource)) {
+      const nextProfile = markAdminsCollectionAdmin(latest, session.isAdmin === true, session.collectionChecked === true);
+      if (
+        nextProfile
+        && (
+          nextProfile.isAdmin !== latest.isAdmin
+          || nextProfile.adminSource !== latest.adminSource
+          || nextProfile.adminsCollectionChecked !== latest.adminsCollectionChecked
+          || nextProfile.adminsCollectionAdmin !== latest.adminsCollectionAdmin
+        )
+      ) {
         appStore.setProfile(nextProfile);
       }
     } catch (error) {
-      // تعذّرت قراءة Firestore: يبقى الفحص المحلي الصارم (claim أو قائمة الأدمن من الإعدادات) هو المرجع.
+      // تعذّرت قراءة Firestore: يبقى الفحص المحلي من الإعدادات والقائمة المخزّنة هو المرجع دون الاعتماد على توكن Firebase.
     }
   }
 
@@ -2059,19 +2066,38 @@ document.addEventListener("DOMContentLoaded", async () => {
     const profile = appStore.getState().profile;
     const status = adminStatusElement("adminAllowlistStatus");
     if (!profile || profile.isAnonymous || !hasFirebaseConfig()) return;
-    if (status) status.textContent = "جارٍ مزامنة إعدادات الأدمن من Firestore...";
+    if (status) status.textContent = "جارٍ قراءة صلاحية الأدمن من مجموعة admins في Firestore...";
     try {
       const session = await fetchAdminSession(profile);
-      if (session.isAdmin) {
-        if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
-        const latest = appStore.getState().profile;
-        if (latest && latest.uid === profile.uid) appStore.setProfile(markServerAdmin(latest, true));
-        if (status) status.textContent = "تمت المزامنة مع Firestore.";
-      } else if (status) {
-        status.textContent = "قائمة أدمن Firestore لا تعتبر هذا الحساب أدمن حاليًا؛ تُعتمد القائمة المحلية والإعدادات الثابتة المتاحة.";
+      if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
+      const latest = appStore.getState().profile;
+      if (latest && latest.uid === profile.uid) {
+        const nextProfile = markAdminsCollectionAdmin(latest, session.isAdmin === true, session.collectionChecked === true);
+        if (
+          nextProfile
+          && (
+            nextProfile.isAdmin !== latest.isAdmin
+            || nextProfile.adminSource !== latest.adminSource
+            || nextProfile.adminsCollectionChecked !== latest.adminsCollectionChecked
+            || nextProfile.adminsCollectionAdmin !== latest.adminsCollectionAdmin
+          )
+        ) {
+          appStore.setProfile(nextProfile);
+        }
+      }
+      if (status) {
+        if (session.isAdmin && session.source === "admins") {
+          status.textContent = "تمت قراءة صلاحية الأدمن من مجموعة admins في Firestore.";
+        } else if (session.isAdmin) {
+          status.textContent = "تمت المزامنة مع Firestore.";
+        } else if (session.collectionChecked) {
+          status.textContent = "سجل هذا البريد في مجموعة admins لا يمنح صلاحية أدمن حاليًا.";
+        } else {
+          status.textContent = "لا يوجد سجل لهذا البريد في مجموعة admins؛ تُعتمد القائمة المحلية والإعدادات الثابتة إن وُجدت.";
+        }
       }
     } catch (error) {
-      if (status) status.textContent = `تعذّرت قراءة قائمة الأدمن من Firestore: ${error.message}`;
+      if (status) status.textContent = `تعذّرت قراءة صلاحية الأدمن من Firestore: ${error.message}`;
     }
     renderAdminIdentityCard();
     renderAdminAllowlist();

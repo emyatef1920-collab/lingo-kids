@@ -443,14 +443,77 @@ function remoteTimestampToIso(value) {
   return "";
 }
 
-function resolveDirectAdminSource(profile, allowlist) {
+function resolveAllowlistAdminSource(profile, allowlist) {
   if (!profile || profile.isAnonymous) return "none";
-  if (profile.claimAdmin === true) return "claim";
   const uid = normalizeAdminUid(profile.uid);
   if (uid && allowlist.uids.includes(uid)) return "uid";
   const email = normalizeAdminEmail(profile.email);
   if (email && profile.emailVerified === true && allowlist.emails.includes(email)) return "email";
   return "none";
+}
+
+function snapshotExists(snapshot) {
+  return typeof snapshot?.exists === "function" ? snapshot.exists() : snapshot?.exists === true;
+}
+
+function normalizeAdminFlag(value) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "admin", "enabled", "active"].includes(normalized)) return true;
+    if (["false", "0", "no", "disabled", "inactive"].includes(normalized)) return false;
+  }
+  return null;
+}
+
+function evaluateAdminRecord(data) {
+  if (!data || typeof data !== "object") return false;
+  if (normalizeAdminFlag(data.disabled ?? data.isDisabled) === true || data.banned === true) return false;
+  if (normalizeAdminFlag(data.active ?? data.isActive ?? data.enabled) === false) return false;
+  const explicitFlag = normalizeAdminFlag(data.isAdmin ?? data.is_admin);
+  if (explicitFlag !== null) return explicitFlag;
+  const role = cleanString(data.role, 40).toLowerCase();
+  if (role) {
+    return ["admin", "superadmin", "super_admin", "owner"].includes(role);
+  }
+  return false;
+}
+
+async function readAdminsCollectionRecord(db, sdk, email) {
+  if (typeof sdk.doc === "function" && typeof sdk.getDoc === "function") {
+    try {
+      const snapshot = await sdk.getDoc(sdk.doc(db, "admins", email));
+      if (snapshotExists(snapshot)) {
+        return { found: true, data: snapshot.data() || {} };
+      }
+    } catch (error) {
+      // قد يمنع المستند المباشر لأسباب تتعلق بالقواعد أو الصلاحيات؛ نكمل بالبحث بالبريد.
+    }
+  }
+  if (
+    typeof sdk.collection === "function"
+    && typeof sdk.query === "function"
+    && typeof sdk.where === "function"
+    && typeof sdk.getDocs === "function"
+  ) {
+    try {
+      const adminsQuery = sdk.query(sdk.collection(db, "admins"), sdk.where("email", "==", email));
+      const results = await sdk.getDocs(adminsQuery);
+      const docs = Array.isArray(results?.docs)
+        ? results.docs
+        : Array.isArray(results) ? results : [];
+      for (const docItem of docs) {
+        const data = typeof docItem?.data === "function"
+          ? docItem.data() || {}
+          : docItem && typeof docItem === "object" ? docItem : {};
+        const entryEmail = normalizeAdminEmail(data.email);
+        if (!entryEmail || entryEmail === email) return { found: true, data };
+      }
+    } catch (error) {
+      // تعذّر البحث بالبريد؛ نكمل بالقائمة الاحتياطية أدناه.
+    }
+  }
+  return { found: false, data: null };
 }
 
 async function getFirebaseAuthProfile() {
@@ -475,29 +538,67 @@ export async function fetchAdminSession(profile = null) {
     return { isAdmin: false, source: "none" };
   }
 
-  let remoteAllowlist = null;
+  const email = normalizeAdminEmail(activeProfile.email);
+  const emailEligible = Boolean(
+    email
+    && email.length <= 254
+    && ADMIN_EMAIL_PATTERN.test(email)
+    && activeProfile.emailVerified !== false
+  );
+  let firestore = null;
   try {
-    const { db, sdk } = await getAdminFirestore();
-    const snapshot = await sdk.getDoc(sdk.doc(db, "adminConfig", "allowlist"));
-    const snapshotExists = typeof snapshot?.exists === "function" ? snapshot.exists() : snapshot?.exists === true;
-    if (snapshotExists) {
-      const raw = snapshot.data() || {};
-      remoteAllowlist = {
-        ...normalizeRemoteAllowlist(raw),
-        updatedAt: remoteTimestampToIso(raw.updatedAt),
-        updatedBy: cleanString(raw.updatedBy, 200)
-      };
-      cacheRemoteAllowlist(remoteAllowlist);
-    }
+    firestore = await getAdminFirestore();
   } catch (error) {
-    // تعذّرت قراءة Firestore: يكمل الفحص بالقائمة الثابتة من الإعدادات والقائمة المحلية المخزّنة.
+    firestore = null;
+  }
+
+  if (firestore && emailEligible) {
+    try {
+      const { db, sdk } = firestore;
+      const adminRecord = await readAdminsCollectionRecord(db, sdk, email);
+      if (adminRecord.found) {
+        const recordEmail = normalizeAdminEmail(adminRecord.data?.email);
+        const emailMatches = !recordEmail || recordEmail === email;
+        const isAdmin = emailMatches && evaluateAdminRecord(adminRecord.data);
+        return {
+          isAdmin,
+          source: isAdmin ? "admins" : "none",
+          collection: "admins",
+          collectionChecked: true,
+          email
+        };
+      }
+    } catch (error) {
+      // تعذّرت قراءة مجموعة admins: يكمل الفحص بالقائمة الاحتياطية أدناه.
+    }
+  }
+
+  let remoteAllowlist = null;
+  if (firestore) {
+    try {
+      const { db, sdk } = firestore;
+      const snapshot = await sdk.getDoc(sdk.doc(db, "adminConfig", "allowlist"));
+      if (snapshotExists(snapshot)) {
+        const raw = snapshot.data() || {};
+        remoteAllowlist = {
+          ...normalizeRemoteAllowlist(raw),
+          updatedAt: remoteTimestampToIso(raw.updatedAt),
+          updatedBy: cleanString(raw.updatedBy, 200)
+        };
+        cacheRemoteAllowlist(remoteAllowlist);
+      }
+    } catch (error) {
+      // تعذّرت قراءة Firestore: يكمل الفحص بالقائمة الثابتة من الإعدادات والقائمة المحلية المخزّنة.
+    }
   }
 
   const allowlist = getAdminAllowlistDetails();
-  const source = resolveDirectAdminSource(activeProfile, allowlist);
+  const source = resolveAllowlistAdminSource(activeProfile, allowlist);
   const session = {
     isAdmin: source !== "none",
-    source
+    source,
+    collection: "admins",
+    collectionChecked: false
   };
   if (session.isAdmin && remoteAllowlist) session.allowlist = remoteAllowlist;
   return session;

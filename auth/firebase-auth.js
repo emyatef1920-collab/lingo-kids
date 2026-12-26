@@ -19,7 +19,6 @@ async function getFirebaseAuth() {
 async function toProfile(user, { forceRefresh = false } = {}) {
   if (!user) return null;
   const token = await user.getIdTokenResult(forceRefresh);
-  const claimAdmin = token.claims.admin === true;
   const emailVerified = token.claims.email_verified === true || Boolean(user.emailVerified);
   return withAdminStatus(Object.freeze({
     uid: user.uid,
@@ -30,9 +29,8 @@ async function toProfile(user, { forceRefresh = false } = {}) {
     phoneNumber: user.phoneNumber || "",
     providerId: user.isAnonymous ? "anonymous" : user.providerData[0]?.providerId || "",
     isAnonymous: Boolean(user.isAnonymous),
-    claimAdmin,
     serverAdmin: false,
-    isAdmin: claimAdmin,
+    isAdmin: false,
     createdAt: user.metadata.creationTime || null,
     lastSignInAt: user.metadata.lastSignInTime || null
   }));

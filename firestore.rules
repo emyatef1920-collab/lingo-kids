@@ -19,22 +19,61 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'emyatef208523@gmail.com';
     }
 
+    function adminEmailLower() {
+      return request.auth != null && request.auth.token.keys().hasAny(['email'])
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function adminRecordDataEnabled(data) {
+      return (
+        data.get('isAdmin', false) == true
+        || data.get('role', '') in ['admin', 'superadmin', 'super_admin', 'owner']
+      )
+        && data.get('active', true) != false
+        && data.get('disabled', false) != true;
+    }
+
+    function adminRecordEnabled(email) {
+      let path = /databases/$(database)/documents/admins/$(email);
+      return email != ''
+        && exists(path)
+        && adminRecordDataEnabled(get(path).data);
+    }
+
+    function adminsRecordDenies() {
+      let email = adminEmailLower();
+      let path = /databases/$(database)/documents/admins/$(email);
+      return email != ''
+        && exists(path)
+        && !adminRecordDataEnabled(get(path).data);
+    }
+
+    function isAdminsRecordAdmin() {
+      return activeUser()
+        && request.auth.token.keys().hasAny(['email'])
+        && request.auth.token.email_verified == true
+        && adminRecordEnabled(adminEmailLower());
+    }
+
     function isAdmin() {
-      return activeUser() && (
-        request.auth.token.admin == true
-        || isStaticAdmin()
-        || (
-          exists(/databases/$(database)/documents/adminConfig/allowlist)
-          && (
-            request.auth.uid in adminAllowlist().get('uids', [])
-            || (
-              request.auth.token.keys().hasAny(['email'])
-              && request.auth.token.email_verified == true
-              && request.auth.token.email.lower() in adminAllowlist().get('emails', [])
+      return activeUser()
+        && !adminsRecordDenies()
+        && (
+          isStaticAdmin()
+          || isAdminsRecordAdmin()
+          || (
+            exists(/databases/$(database)/documents/adminConfig/allowlist)
+            && (
+              request.auth.uid in adminAllowlist().get('uids', [])
+              || (
+                request.auth.token.keys().hasAny(['email'])
+                && request.auth.token.email_verified == true
+                && request.auth.token.email.lower() in adminAllowlist().get('emails', [])
+              )
             )
           )
-        )
-      );
+        );
     }
 
     function tutorOwner(uid) {
@@ -166,6 +205,31 @@ service cloud.firestore {
         && request.resource.data.emails.size() <= 100
         && request.resource.data.uids.size() <= 100;
       allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin()
+        || (
+          activeUser()
+          && adminEmailLower() != ''
+          && (
+            adminId == adminEmailLower()
+            || (
+              resource.data.keys().hasAny(['email'])
+              && resource.data.email is string
+              && resource.data.email.lower() == adminEmailLower()
+            )
+          )
+        );
+      allow list: if isAdmin()
+        || (
+          activeUser()
+          && adminEmailLower() != ''
+          && resource.data.keys().hasAny(['email'])
+          && resource.data.email is string
+          && resource.data.email.lower() == adminEmailLower()
+        );
+      allow write: if isAdmin();
     }
 
     match /siteSettings/{docId} {
