@@ -330,6 +330,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderStories();
         renderLibrary();
         renderTales();
+        renderDailyLife();
 
         if (hasFirebaseConfig()) {
           void listPublishedCurriculumItems()
@@ -339,12 +340,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               renderStories();
               renderLibrary();
               renderTales();
+              renderDailyLife();
             })
             .catch((error) => {
               curriculumLoadError = `تعذّر تحديث قاعدة البيانات: ${error.message}. المحتوى المحلي متاح للقراءة.`;
               renderStories();
               renderLibrary();
               renderTales();
+              renderDailyLife();
             });
         }
         return publishedCurriculumItems;
@@ -749,6 +752,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     <p>نجمع هنا الأسئلة والكلمات التي أخطأت فيها في «تمرين اليوم» أو الاختبارات. اضغط «إعادة المحاولة» وأجب بشكل صحيح ليُحذف العنصر بعد إتقانه.</p></div><div class="adult-mascot" aria-hidden="true">🎯</div></div>
     <div class="mistake-review-summary"><span class="mistake-review-count" id="mistakeReviewCount" role="status" aria-live="polite"></span></div>
     <div class="mistake-review-list" id="mistakeReviewList"></div>
+  `);
+  const dailyLifeView = addView("مواقف وحياة يومية", "learning-view dynamic-view daily-life-view", `
+    <div class="learning-heading">
+      <div><span class="view-kicker">جمل عملية من الحياة اليومية</span><h2>مواقف وحياة يومية</h2>
+      <p>جمل قصيرة للسفر والعمل والمقابلات والمقهى والتسوق، مع الاستماع والترجمة وروابط مباشرة إلى دروس المنهج و<b id="dailyLifeReadingsCount">90</b> قراءة منشورة في نبض.</p></div>
+      <div class="adult-mascot" aria-hidden="true">🧳</div>
+    </div>
+    <div class="learning-filters daily-life-filters">
+      <label>لغة الجمل<select id="dailyLifeLanguage">${languageOptions()}</select></label>
+      <button class="soft-action" type="button" data-go-view="المكتبة"><i data-lucide="library"></i> تصفّح كل القراءات</button>
+    </div>
+    <p class="daily-life-hint"><i data-lucide="volume-2" aria-hidden="true"></i> اضغط «استمع» لسماع الجملة عبر Web Speech API عند توفر صوت في المتصفح، و«إظهار الترجمة» لكشف المعنى.</p>
+    <div class="daily-life-list" id="dailyLifeList"></div>
   `);
   const scheduleView = addView("الجدول", "learning-view dynamic-view", `
     <div class="learning-heading"><div><span class="view-kicker">خطتك القادمة</span><h2>جدولي</h2>
@@ -2372,6 +2388,321 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  const DAILY_LIFE_VIEW = "مواقف وحياة يومية";
+  const DAILY_LIFE_STORAGE_KEY = "nabd.dailyLife.v1";
+  const DAILY_LIFE_SITUATIONS = [
+    {
+      id: "travel",
+      title: "في المطار والسفر",
+      emoji: "✈️",
+      summary: "جمل تحتاجها عند السفر والطيران والوصول إلى وجهتك.",
+      phrases: [
+        { ar: "أين بوابة المغادرة؟", en: "Where is the departure gate?", de: "Wo ist der Abflugsteig?", fr: "Où est la porte d'embarquement ?" },
+        { ar: "متى تقلع الطائرة؟", en: "What time does the plane take off?", de: "Wann startet das Flugzeug?", fr: "À quelle heure l'avion décolle-t-il ?" },
+        { ar: "أحتاج إلى بطاقة الصعود إلى الطائرة.", en: "I need my boarding pass.", de: "Ich brauche meine Bordkarte.", fr: "J'ai besoin de ma carte d'embarquement." }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "elementary", lessonId: "directions" },
+        { audience: "adults", levelId: "intermediate", lessonId: "past-experiences" }
+      ],
+      readings: {
+        ar: ["ar-adult-tide-atlas-001", "adult-novel-adventure-04"],
+        en: ["en-adult-tide-atlas-001", "demo-en-adults"],
+        de: ["de-adult-tide-atlas-001", "demo-de-adults"],
+        fr: ["fr-adult-tide-atlas-001", "demo-fr-adults"]
+      }
+    },
+    {
+      id: "hotel",
+      title: "في الفندق والتنقل",
+      emoji: "🏨",
+      summary: "جمل للحجز وتسجيل الخروج والسؤال عن الطريق والمواصلات.",
+      phrases: [
+        { ar: "لديّ حجز باسم…", en: "I have a reservation under the name…", de: "Ich habe eine Reservierung auf den Namen …", fr: "J'ai une réservation au nom de …" },
+        { ar: "في أي ساعة موعد تسجيل الخروج؟", en: "What time is check-out?", de: "Um wie viel Uhr ist der Check-out?", fr: "À quelle heure est le check-out ?" },
+        { ar: "هل يوجد قرب الفندق محطة مترو؟", en: "Is there a metro station near the hotel?", de: "Gibt es eine U-Bahn-Station in der Nähe des Hotels?", fr: "Y a-t-il une station de métro près de l'hôtel ?" },
+        { ar: "هل هذا القطار متجه إلى وسط المدينة؟", en: "Does this train go to the city center?", de: "Fährt dieser Zug ins Stadtzentrum?", fr: "Ce train va-t-il au centre-ville ?" }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "elementary", lessonId: "daily-routine" },
+        { audience: "adults", levelId: "elementary", lessonId: "directions" }
+      ],
+      readings: {
+        ar: ["adult-novel-mystery-01", "demo-ar-adults"],
+        en: ["en-adult-tide-atlas-001", "demo-en-adults"],
+        de: ["de-adult-tide-atlas-001", "demo-de-adults"],
+        fr: ["fr-adult-tide-atlas-001", "demo-fr-adults"]
+      }
+    },
+    {
+      id: "work",
+      title: "في العمل والاجتماعات",
+      emoji: "💼",
+      summary: "جمل للمواعيد والاجتماعات وتأجيل أي موعد وإرسال التقارير.",
+      phrases: [
+        { ar: "لديّ اجتماع في الساعة العاشرة.", en: "I have a meeting at ten o'clock.", de: "Ich habe um zehn Uhr eine Besprechung.", fr: "J'ai une réunion à dix heures." },
+        { ar: "هل يمكننا تأجيل الموعد إلى الغد؟", en: "Can we postpone the appointment to tomorrow?", de: "Können wir den Termin auf morgen verschieben?", fr: "Pouvons-nous reporter le rendez-vous à demain ?" },
+        { ar: "سأرسل لك التقرير قبل نهاية اليوم.", en: "I will send you the report before the end of the day.", de: "Ich schicke Ihnen den Bericht vor Ende des Tages.", fr: "Je vous enverrai le rapport avant la fin de la journée." }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "elementary", lessonId: "daily-routine" },
+        { audience: "adults", levelId: "advanced", lessonId: "formal-discussion" }
+      ],
+      readings: {
+        ar: ["demo-ar-adults", "adult-novel-drama-03"],
+        en: ["demo-en-adults", "en-adult-tide-atlas-001"],
+        de: ["demo-de-adults", "de-adult-tide-atlas-001"],
+        fr: ["demo-fr-adults", "fr-adult-tide-atlas-001"]
+      }
+    },
+    {
+      id: "interview",
+      title: "مقابلة العمل",
+      emoji: "🤝",
+      summary: "جمل للتعريف بنفسك والخبرة والسؤال عن الفريق والنتيجة.",
+      phrases: [
+        { ar: "أنا مهتم بهذه الوظيفة.", en: "I am interested in this position.", de: "Ich interessiere mich für diese Stelle.", fr: "Ce poste m'intéresse." },
+        { ar: "لديّ خبرة ثلاث سنوات في المجال.", en: "I have three years of experience in this field.", de: "Ich habe drei Jahre Erfahrung in diesem Bereich.", fr: "J'ai trois ans d'expérience dans ce domaine." },
+        { ar: "هل يمكنك إخباري المزيد عن الفريق؟", en: "Can you tell me more about the team?", de: "Können Sie mir mehr über das Team erzählen?", fr: "Pouvez-vous m'en dire plus sur l'équipe ?" },
+        { ar: "متى يمكنني معرفة النتيجة؟", en: "When can I find out the result?", de: "Wann erfahre ich das Ergebnis?", fr: "Quand pourrai-je connaître le résultat ?" }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "beginner", lessonId: "introductions" },
+        { audience: "adults", levelId: "intermediate", lessonId: "past-experiences" },
+        { audience: "adults", levelId: "intermediate", lessonId: "expressing-opinions" }
+      ],
+      readings: {
+        ar: ["demo-ar-adults", "adult-novel-drama-06"],
+        en: ["demo-en-adults", "en-adult-tide-atlas-001"],
+        de: ["demo-de-adults", "de-adult-tide-atlas-001"],
+        fr: ["demo-fr-adults", "fr-adult-tide-atlas-001"]
+      }
+    },
+    {
+      id: "cafe",
+      title: "في المقهى والمطعم",
+      emoji: "☕",
+      summary: "جمل لطلب الطعام والشراب وسؤال الحساب.",
+      phrases: [
+        { ar: "أريد كوبًا من القهوة من فضلك.", en: "I would like a cup of coffee, please.", de: "Ich hätte gern eine Tasse Kaffee, bitte.", fr: "Je voudrais une tasse de café, s'il vous plaît." },
+        { ar: "هل لديكم طعام نباتي؟", en: "Do you have any vegetarian food?", de: "Haben Sie vegetarische Gerichte?", fr: "Avez-vous des plats végétariens ?" },
+        { ar: "الحساب من فضلك.", en: "The bill, please.", de: "Die Rechnung, bitte.", fr: "L'addition, s'il vous plaît." }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "beginner", lessonId: "daily-words" },
+        { audience: "adults", levelId: "elementary", lessonId: "daily-routine" }
+      ],
+      readings: {
+        ar: ["adult-novel-romance-01", "kids-novel-35"],
+        en: ["demo-en-adults", "demo-en-children"],
+        de: ["demo-de-adults", "demo-de-children"],
+        fr: ["demo-fr-adults", "demo-fr-children"]
+      }
+    },
+    {
+      id: "shopping",
+      title: "في التسوق",
+      emoji: "🛍️",
+      summary: "جمل للسؤال عن السعر والمقاس وتجربة الملابس والدفع.",
+      phrases: [
+        { ar: "كم سعر هذا؟", en: "How much does this cost?", de: "Wie viel kostet das?", fr: "Combien ça coûte ?" },
+        { ar: "هل يمكنني تجربته؟", en: "Can I try it on?", de: "Kann ich das anprobieren?", fr: "Puis-je l'essayer ?" },
+        { ar: "هل لديكم مقاس أكبر؟", en: "Do you have a larger size?", de: "Haben Sie eine größere Größe?", fr: "Avez-vous une taille plus grande ?" },
+        { ar: "هل تقبلون البطاقات؟", en: "Do you accept cards?", de: "Akzeptieren Sie Karten?", fr: "Acceptez-vous les cartes ?" }
+      ],
+      lessons: [
+        { audience: "adults", levelId: "beginner", lessonId: "daily-words" },
+        { audience: "adults", levelId: "elementary", lessonId: "directions" }
+      ],
+      readings: {
+        ar: ["kids-novel-24", "adult-novel-drama-05"],
+        en: ["en-kids-wind-library-001", "demo-en-children"],
+        de: ["de-kids-wind-library-001", "demo-de-children"],
+        fr: ["fr-kids-wind-library-001", "demo-fr-children"]
+      }
+    }
+  ];
+
+  function readDailyLifeLanguage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DAILY_LIFE_STORAGE_KEY) || "{}")?.language;
+      if (languages.some((item) => item.id === saved)) return saved;
+    } catch (error) {
+      // تجاهل التخزين غير المتاح أو التالف
+    }
+    const preferred = appStore.getState().languages?.adults;
+    return preferred && preferred !== "ar" ? preferred : "en";
+  }
+
+  function saveDailyLifeLanguage(languageId) {
+    try {
+      localStorage.setItem(DAILY_LIFE_STORAGE_KEY, JSON.stringify({ language: languageId }));
+    } catch (error) {
+      // تجاهل التخزين غير المتاح
+    }
+  }
+
+  let dailyLifeLanguage = readDailyLifeLanguage();
+  const openDailyLifeTranslations = new Set();
+
+  function findDailyLifeReading(readingId) {
+    const story = getStoryCollection().find((item) => item.id === readingId && isNovelPublic(item));
+    if (story) return { kind: "story", item: story };
+    const novel = getNovelCollection().find((item) => item.id === readingId && isNovelPublic(item));
+    if (novel) return { kind: "novel", item: novel };
+    return null;
+  }
+
+  function renderDailyLife() {
+    if (activeSpeakButton && dailyLifeView.contains(activeSpeakButton)) stopActiveSpeech();
+    if (!languages.some((item) => item.id === dailyLifeLanguage)) {
+      dailyLifeLanguage = readDailyLifeLanguage();
+    }
+    const language = languages.find((item) => item.id === dailyLifeLanguage) || languages[1];
+    const select = dailyLifeView.querySelector("#dailyLifeLanguage");
+    if (select) select.value = language.id;
+    const countEl = dailyLifeView.querySelector("#dailyLifeReadingsCount");
+    if (countEl) countEl.textContent = String(getPublishedReadingCounts().total);
+    const listEl = dailyLifeView.querySelector("#dailyLifeList");
+    if (!listEl) return;
+    const isArabic = language.id === "ar";
+    const translationLang = isArabic ? "en" : "ar";
+    const translationTag = isArabic ? "الترجمة بالإنجليزية" : "الترجمة بالعربية";
+    listEl.innerHTML = DAILY_LIFE_SITUATIONS.map((situation) => {
+      const phrasesHtml = situation.phrases.map((phrase, index) => {
+        const key = `${situation.id}-${index}`;
+        const text = phrase[language.id] || "";
+        const translation = phrase[translationLang] || "";
+        const isOpen = openDailyLifeTranslations.has(key);
+        const translationId = `dailyLifeTranslation-${key}`;
+        return `
+          <div class="situation-phrase-item">
+            <p class="situation-text" lang="${language.id}" dir="${isArabic ? "rtl" : "ltr"}">${escapeHtml(text)}</p>
+            <div class="situation-phrase-actions">
+              <button class="soft-action situation-listen-btn" type="button" data-speak="${escapeHtml(text)}" data-language="${escapeHtml(language.speechCode)}" data-idle-label="استمع" aria-pressed="false">
+                <i data-lucide="volume-2" aria-hidden="true"></i> <span data-speak-label>استمع</span>
+              </button>
+              <button class="soft-action situation-translate-btn${isOpen ? " is-open" : ""}" type="button" data-toggle-translation="${key}" aria-expanded="${isOpen ? "true" : "false"}" aria-controls="${translationId}">
+                <i data-lucide="languages" aria-hidden="true"></i> <span data-translation-label>${isOpen ? "إخفاء الترجمة" : "إظهار الترجمة"}</span>
+              </button>
+            </div>
+            <div class="situation-translation" id="${translationId}" data-translation-text="${key}"${isOpen ? "" : " hidden"}>
+              <span class="situation-translation-tag">${translationTag}</span>
+              <p lang="${translationLang}" dir="${translationLang === "ar" ? "rtl" : "ltr"}">${escapeHtml(translation)}</p>
+            </div>
+          </div>`;
+      }).join("");
+      const lessonLinksHtml = situation.lessons.map((ref) => {
+        try {
+          const { course, level } = getCourseLevel(ref.audience, language.id, ref.levelId);
+          const lesson = level.lessons.find((item) => item.id === ref.lessonId);
+          if (!lesson) return "";
+          return `
+            <button class="situation-link is-lesson" type="button" data-situation-lesson="${ref.audience}|${ref.levelId}|${ref.lessonId}">
+              <span>
+                <span class="situation-link-kicker"><i data-lucide="graduation-cap" aria-hidden="true"></i> ${escapeHtml(course.language)} · ${escapeHtml(level.label)}</span>
+                <strong>${escapeHtml(lesson.title)}</strong>
+              </span>
+              <i data-lucide="arrow-left" aria-hidden="true"></i>
+            </button>`;
+        } catch (error) {
+          return "";
+        }
+      }).join("");
+      const readingLinksHtml = (situation.readings?.[language.id] || []).map((readingId) => {
+        const entry = findDailyLifeReading(readingId);
+        if (!entry) return "";
+        const { kind, item } = entry;
+        const meta = [
+          kind === "story" ? "قصة" : "رواية",
+          item.audience === "children" ? "للأطفال" : "للكبار",
+          item.level
+        ].filter(Boolean).join(" · ");
+        return `
+          <button class="situation-link is-reading" type="button" data-situation-reading="${kind}|${escapeHtml(item.id)}">
+            <span>
+              <span class="situation-link-kicker"><i data-lucide="${kind === "story" ? "book-heart" : "book-open"}" aria-hidden="true"></i> ${escapeHtml(meta)}</span>
+              <strong>${escapeHtml(item.title)}</strong>
+            </span>
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+          </button>`;
+      }).join("");
+      return `
+        <article class="situation-card" aria-labelledby="situationTitle-${situation.id}">
+          <div class="situation-card-head">
+            <span class="situation-emoji" aria-hidden="true">${situation.emoji}</span>
+            <div>
+              <h3 id="situationTitle-${situation.id}">${escapeHtml(situation.title)}</h3>
+              <p class="situation-summary">${escapeHtml(situation.summary)}</p>
+            </div>
+          </div>
+          <div class="situation-phrases">${phrasesHtml}</div>
+          <div class="situation-links">
+            <div class="situation-link-group">
+              <h4><i data-lucide="graduation-cap" aria-hidden="true"></i> دروس مرتبطة من المنهج</h4>
+              <div class="situation-link-list">${lessonLinksHtml || '<p class="situation-link-empty">لا توجد دروس مرتبطة متاحة لهذه اللغة.</p>'}</div>
+            </div>
+            <div class="situation-link-group">
+              <h4><i data-lucide="library" aria-hidden="true"></i> قراءات مرتبطة من القراءات المنشورة</h4>
+              <div class="situation-link-list">${readingLinksHtml || '<p class="situation-link-empty">لا توجد قراءات مرتبطة متاحة لهذه اللغة بعد.</p>'}</div>
+            </div>
+          </div>
+        </article>`;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  dailyLifeView.addEventListener("click", (event) => {
+    const translateButton = event.target.closest("[data-toggle-translation]");
+    if (translateButton) {
+      const key = translateButton.dataset.toggleTranslation;
+      const translationEl = dailyLifeView.querySelector(`[data-translation-text="${key}"]`);
+      if (!translationEl) return;
+      const willShow = translationEl.hidden;
+      translationEl.hidden = !willShow;
+      translateButton.classList.toggle("is-open", willShow);
+      translateButton.setAttribute("aria-expanded", String(willShow));
+      const label = translateButton.querySelector("[data-translation-label]");
+      if (label) label.textContent = willShow ? "إخفاء الترجمة" : "إظهار الترجمة";
+      if (willShow) openDailyLifeTranslations.add(key);
+      else openDailyLifeTranslations.delete(key);
+      return;
+    }
+    const lessonButton = event.target.closest("[data-situation-lesson]");
+    if (lessonButton) {
+      try {
+        const [audience, levelId, lessonId] = lessonButton.dataset.situationLesson.split("|");
+        appStore.setCurrentLevel({
+          audience,
+          languageId: dailyLifeLanguage,
+          levelId,
+          rootView: DAILY_LIFE_VIEW,
+          returnView: DAILY_LIFE_VIEW
+        });
+        openLesson(lessonId);
+      } catch (error) {
+        showToast(error.message);
+      }
+      return;
+    }
+    const readingButton = event.target.closest("[data-situation-reading]");
+    if (readingButton) {
+      const [kind, ...idParts] = readingButton.dataset.situationReading.split("|");
+      const readingId = idParts.join("|");
+      const openReading = kind === "story" ? openStory : openNovel;
+      void openReading(readingId, DAILY_LIFE_VIEW, DAILY_LIFE_VIEW)
+        .catch((error) => showToast(error.message));
+    }
+  });
+
+  dailyLifeView.querySelector("#dailyLifeLanguage").addEventListener("change", (event) => {
+    const nextLanguage = event.target.value;
+    if (!languages.some((item) => item.id === nextLanguage)) return;
+    dailyLifeLanguage = nextLanguage;
+    saveDailyLifeLanguage(nextLanguage);
+    renderDailyLife();
+  });
+
   renderKidsLessons();
   renderKidsNovels();
   renderAdultCourses();
@@ -2382,6 +2713,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderNovelManager();
   renderTests();
   renderMistakeReview();
+  renderDailyLife();
   renderSchedule();
   renderMessages();
   renderHome();
@@ -4074,6 +4406,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "مكتبة الحكايات": renderTales,
     "الاختبارات": renderTests,
     "مراجعة أخطائي": renderMistakeReview,
+    "مواقف وحياة يومية": renderDailyLife,
     "الجدول": renderSchedule,
     "الرسائل": renderMessages,
     "تعلم الأطفال": () => {

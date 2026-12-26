@@ -3828,3 +3828,110 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   .mistake-review-view { min-height: 0; }
   .daily-drill-review-link { font-size: 11.5px; }
 }
+
+/* ---------- مواقف وحياة يومية ---------- */
+.daily-life-view { min-height: 520px; }
+.daily-life-filters { align-items: flex-end; }
+.daily-life-filters .soft-action { min-height: 38px; padding: 0 13px; font-size: 12.5px; cursor: pointer; }
+.daily-life-hint {
+  display: flex; align-items: center; gap: 8px;
+  margin: -6px 0 18px;
+  color: var(--muted);
+  font-size: 12.5px; font-weight: 600; line-height: 1.8;
+}
+.daily-life-hint svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--purple); }
+.daily-life-list { display: grid; gap: 16px; }
+.situation-card {
+  display: grid; gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  box-shadow: var(--shadow-sm);
+}
+.situation-card-head { display: flex; align-items: flex-start; gap: 12px; }
+.situation-emoji {
+  width: 46px; height: 46px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--purple) 12%, var(--surface));
+  font-size: 22px;
+}
+.situation-card-head h3 { margin: 2px 0 4px; color: var(--text); font-size: 18px; font-weight: 800; }
+.situation-summary { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.8; }
+.situation-phrases { display: grid; gap: 10px; }
+.situation-phrase-item {
+  display: grid; gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.situation-text { margin: 0; color: var(--text); font-size: 16px; font-weight: 800; line-height: 1.75; }
+.situation-text[lang="ar"] { direction: rtl; text-align: right; }
+.situation-text:not([lang="ar"]) { direction: ltr; text-align: left; }
+.situation-phrase-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.situation-phrase-actions .soft-action { min-height: 34px; padding: 0 11px; font-size: 12px; cursor: pointer; }
+.situation-listen-btn.is-speaking { background: var(--purple); border-color: var(--purple); color: #fff; }
+.situation-translate-btn.is-open {
+  background: color-mix(in srgb, var(--purple) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--purple) 45%, var(--line));
+  color: var(--purple-dark);
+}
+.situation-translation {
+  display: grid; gap: 4px;
+  margin: 0; padding: 9px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--purple) 7%, var(--surface));
+  border: 1px dashed color-mix(in srgb, var(--purple) 30%, var(--line));
+}
+.situation-translation-tag { color: var(--muted); font-size: 11px; font-weight: 700; }
+.situation-translation p { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.8; }
+.situation-translation p[lang="ar"] { direction: rtl; text-align: right; }
+.situation-translation p:not([lang="ar"]) { direction: ltr; text-align: left; }
+.situation-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.situation-link-group { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.situation-link-group h4 {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0; color: var(--muted); font-size: 12px; font-weight: 800;
+}
+.situation-link-group h4 svg { width: 15px; height: 15px; color: var(--purple); }
+.situation-link-list { display: grid; gap: 7px; }
+.situation-link {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit; text-align: right;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease, transform .2s var(--ease-soft);
+}
+.situation-link:hover { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 7%, var(--surface)); transform: translateY(-1px); }
+.situation-link > span { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.situation-link-kicker { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10.5px; font-weight: 700; }
+.situation-link-kicker svg { width: 12px; height: 12px; }
+.situation-link strong { font-size: 12.5px; font-weight: 800; line-height: 1.6; overflow-wrap: anywhere; }
+.situation-link > svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--purple); }
+.situation-link-empty { margin: 0; color: var(--muted); font-size: 12px; }
+.theme-dark .situation-card { background: #28273a; border-color: #3d3a52; }
+.theme-dark .situation-phrase-item { background: #1f1e2e; border-color: #3d3a52; }
+.theme-dark .situation-emoji { background: color-mix(in srgb, var(--purple) 24%, #28273a); }
+.theme-dark .situation-translation { background: color-mix(in srgb, var(--purple) 16%, #28273a); border-color: color-mix(in srgb, var(--purple) 45%, #3d3a52); }
+.theme-dark .situation-translate-btn.is-open { background: color-mix(in srgb, var(--purple) 24%, #28273a); border-color: color-mix(in srgb, var(--purple) 55%, #3d3a52); color: #d7d4ff; }
+.theme-dark .situation-link { background: #1f1e2e; border-color: #3d3a52; }
+.theme-dark .situation-link:hover { background: #302d47; border-color: color-mix(in srgb, var(--purple) 60%, #3d3a52); }
+.theme-dark .situation-listen-btn.is-speaking { background: color-mix(in srgb, var(--purple) 78%, #ffffff); border-color: transparent; color: #1f1e2e; }
+@media (max-width: 780px) {
+  .daily-life-view { min-height: 0; }
+  .daily-life-filters { align-items: stretch; }
+  .daily-life-filters label { width: 100%; }
+  .daily-life-filters select { width: 100%; min-width: 0; height: 42px; }
+  .daily-life-filters .soft-action { width: 100%; justify-content: center; min-height: 42px; }
+  .situation-card { padding: 14px 15px; border-radius: 16px; }
+  .situation-card-head h3 { font-size: 16px; }
+  .situation-text { font-size: 15px; }
+  .situation-links { grid-template-columns: 1fr; }
+  .situation-phrase-actions .soft-action { flex: 1 1 auto; justify-content: center; }
+}
