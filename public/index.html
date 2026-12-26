@@ -38,9 +38,9 @@
       <p>اختاري طريقة الدخول لمتابعة دوراتك وقصصك التعليمية.</p>
       <button class="google-btn" id="googleSignInBtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.63 5.91c4.45-4.11 7.14-10.16 7.14-17.56Z"/><path fill="#FBBC05" d="M10.53 28.59A14.38 14.38 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.92 23.92 0 0 0 0 24c0 3.88.93 7.55 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.63-5.91c-2.12 1.42-4.84 2.27-8.27 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg> المتابعة باستخدام Google</button>
       <div class="auth-divider"><span>أو اختاري طريقة أخرى</span></div>
-      <div class="auth-method-tabs" role="tablist" aria-label="طرق الدخول">
+      <div class="auth-method-tabs" role="tablist" aria-label="طرق الدخول" hidden>
         <button class="auth-method-tab active" id="emailMethodBtn" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="emailAuthPanel">البريد الإلكتروني</button>
-        <button class="auth-method-tab" id="phoneMethodBtn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="phoneAuthPanel">رقم الهاتف</button>
+        <button class="auth-method-tab" id="phoneMethodBtn" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="phoneAuthPanel" hidden>رقم الهاتف</button>
       </div>
       <section class="auth-method-panel" id="emailAuthPanel" role="tabpanel" aria-labelledby="emailMethodBtn">
         <form class="auth-form" id="emailAuthForm">
@@ -68,7 +68,7 @@
       </section>
       <button class="anonymous-btn" id="anonymousSignInBtn" type="button">المتابعة كضيف دون إنشاء حساب</button>
       <p class="auth-message" id="authMessage" role="status" aria-live="polite">جارٍ التحقق من إعدادات تسجيل الدخول...</p>
-      <small>تسجيل الدخول برقم الهاتف يحتاج إلى رمز تحقق ورسوم/حدود الرسائل حسب إعدادات Firebase.</small>
+      <small hidden>تسجيل الدخول برقم الهاتف يحتاج إلى رمز تحقق ورسوم/حدود الرسائل حسب إعدادات Firebase.</small>
     </div>
   </section>
 
@@ -197,7 +197,7 @@
         <div class="hero-copy">
           <span class="hero-tag"><i data-lucide="sparkles"></i> <span id="heroTag">محتوى تعليمي حقيقي</span></span>
           <h2 id="heroTitle">رحلتك اللغوية تبدأ من هنا</h2>
-          <p id="heroSummary">جارٍ تجهيز ملخص المحتوى المتاح...</p>
+          <p id="heroSummary">يحتوي المنهج حاليًا على <strong>50</strong> درسًا و<strong>24</strong> اختبارًا في <strong>4</strong> لغات و<strong>90</strong> قراءة منشورة، وكلها متاحة للتصفح الآن.</p>
           <div class="hero-progress">
             <div class="hero-progress-head"><span>المستويات المضافة إلى دوراتك</span><b id="heroEnrollmentCount">0 من 0</b></div>
             <div class="progress-track" id="heroProgressTrack" role="progressbar" aria-label="المستويات المضافة إلى دوراتك" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
@@ -211,8 +211,8 @@
           <div class="main-orb">
             <i data-lucide="graduation-cap"></i>
           </div>
-          <div class="float-card float-card-one"><i data-lucide="book-open"></i><span><b id="heroLessonCount">0</b><small>درسًا متاحًا</small></span></div>
-          <div class="float-card float-card-two"><i data-lucide="clipboard-check"></i><span><b id="heroTestCount">0</b><small>اختبارًا قصيرًا</small></span></div>
+          <div class="float-card float-card-one"><i data-lucide="book-open"></i><span><b id="heroLessonCount">50</b><small>درسًا متاحًا</small></span></div>
+          <div class="float-card float-card-two"><i data-lucide="clipboard-check"></i><span><b id="heroTestCount">24</b><small>اختبارًا قصيرًا</small></span></div>
           <svg class="spark-lines" viewBox="0 0 180 150"><path d="M20 110c25-35 42-54 67-49 23 5 22 42 48 45"/><circle cx="20" cy="110" r="4"/><circle cx="135" cy="106" r="4"/></svg>
         </div>
       </section>
@@ -220,19 +220,19 @@
       <section class="stats-grid" aria-label="ملخص المحتوى المتاح">
         <article class="stat-card">
           <div class="stat-icon purple"><i data-lucide="book-open"></i></div>
-          <div><span>الدروس المتاحة</span><strong id="homeStatLessons">…</strong><small id="homeStatLessonsNote">في جميع المسارات</small></div>
+          <div><span>الدروس المتاحة</span><strong id="homeStatLessons">50</strong><small id="homeStatLessonsNote">في 4 لغات و24 مستوى</small></div>
         </article>
         <article class="stat-card">
           <div class="stat-icon green"><i data-lucide="clipboard-check"></i></div>
-          <div><span>الاختبارات القصيرة</span><strong id="homeStatTests">…</strong><small id="homeStatTestsNote">للأطفال والكبار</small></div>
+          <div><span>الاختبارات القصيرة</span><strong id="homeStatTests">24</strong><small id="homeStatTestsNote">للأطفال والكبار</small></div>
         </article>
         <article class="stat-card">
           <div class="stat-icon orange"><i data-lucide="book-heart"></i></div>
-          <div><span>القراءات المنشورة</span><strong id="homeStatReadings">…</strong><small id="homeStatReadingsNote">قصص وروايات موثقة</small></div>
+          <div><span>القراءات المنشورة</span><strong id="homeStatReadings">90</strong><small id="homeStatReadingsNote">8 قصص · 82 رواية</small></div>
         </article>
         <article class="stat-card">
           <div class="stat-icon blue"><i data-lucide="graduation-cap"></i></div>
-          <div><span>دوراتك المضافة</span><strong id="homeStatEnrollments">…</strong><small id="homeStatEnrollmentsNote">ابدئي من الاستكشاف</small></div>
+          <div><span>دوراتك المضافة</span><strong id="homeStatEnrollments">0</strong><small id="homeStatEnrollmentsNote">ابدئي من الاستكشاف</small></div>
         </article>
       </section>
 

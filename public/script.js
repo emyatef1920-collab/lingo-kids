@@ -3603,10 +3603,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderHome() {
     const metrics = getHomeMetrics();
     const enrollmentPercent = metrics.levels ? Math.round((metrics.enrolled / metrics.levels) * 100) : 0;
-    const readingsSentence = metrics.readings ? ` و<strong>${metrics.readings}</strong> قراءة منشورة` : "";
+    const summaryParts = [];
+    if (metrics.lessons > 0) summaryParts.push(`<strong>${metrics.lessons}</strong> درسًا`);
+    if (metrics.tests > 0) summaryParts.push(`<strong>${metrics.tests}</strong> اختبارًا`);
+    if (metrics.readings > 0) summaryParts.push(`<strong>${metrics.readings}</strong> قراءة منشورة`);
+    const heroSummary = document.getElementById("heroSummary");
+    heroSummary.hidden = summaryParts.length === 0;
+    heroSummary.innerHTML = summaryParts.length
+      ? `يحتوي المنهج حاليًا على ${summaryParts.join(" و")} في <strong>${languages.length}</strong> لغات${metrics.enrolled ? `، ولديك <strong>${metrics.enrolled}</strong> مستوى في دوراتك.` : "، وكلها متاحة للتصفح الآن."}`
+      : "";
     document.getElementById("heroTag").textContent = metrics.enrolled ? "تابع من حيث توقفت" : "محتوى تعليمي حقيقي";
     document.getElementById("heroTitle").textContent = metrics.enrolled ? "واصل رحلتك التعليمية" : "رحلتك اللغوية تبدأ من هنا";
-    document.getElementById("heroSummary").innerHTML = `يحتوي المنهج حاليًا على <strong>${metrics.lessons}</strong> درسًا و<strong>${metrics.tests}</strong> اختبارًا في <strong>${languages.length}</strong> لغات${readingsSentence}${metrics.enrolled ? `، ولديك <strong>${metrics.enrolled}</strong> مستوى في دوراتك.` : "، وكلها متاحة للتصفح الآن."}`;
     document.getElementById("heroLessonCount").textContent = String(metrics.lessons);
     document.getElementById("heroTestCount").textContent = String(metrics.tests);
     document.getElementById("heroEnrollmentCount").textContent = `${metrics.enrolled} من ${metrics.levels}`;
@@ -3622,6 +3629,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("homeStatReadingsNote").textContent = `${formatArabicCount(metrics.stories, "قصة واحدة", "قصتان", "قصص", "قصة")} · ${formatArabicCount(metrics.novels, "رواية واحدة", "روايتان", "روايات", "رواية")}`;
     document.getElementById("homeStatEnrollments").textContent = String(metrics.enrolled);
     document.getElementById("homeStatEnrollmentsNote").textContent = metrics.enrolled ? `من أصل ${metrics.levels} مستوى` : "ابدئي من الاستكشاف";
+    document.querySelector(".float-card-one").hidden = metrics.lessons <= 0;
+    document.querySelector(".float-card-two").hidden = metrics.tests <= 0;
+    document.getElementById("homeStatLessons").closest(".stat-card").hidden = metrics.lessons <= 0;
+    document.getElementById("homeStatTests").closest(".stat-card").hidden = metrics.tests <= 0;
+    document.getElementById("homeStatReadings").closest(".stat-card").hidden = metrics.readings <= 0;
     renderHomeEnrollments();
     renderHomeSchedule();
     renderHomeResults();
