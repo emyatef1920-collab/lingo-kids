@@ -218,12 +218,19 @@
           </div>
           <div class="daily-drill-foot">
             <p class="daily-drill-feedback" id="dailyDrillFeedback" role="status" aria-live="polite"></p>
-            <button class="text-btn daily-drill-review-link" type="button" data-go-view="مراجعة أخطائي">
-              <i data-lucide="rotate-ccw" aria-hidden="true"></i>
-              <span>مراجعة أخطائي</span>
-              <b class="daily-drill-review-count" id="dailyDrillReviewCount" hidden>0</b>
-            </button>
+            <div class="daily-drill-foot-actions">
+              <button class="daily-drill-share-btn" id="dailyDrillShareBtn" type="button" aria-expanded="false" aria-controls="dailyDrillShareCard" hidden>
+                <i data-lucide="share-2" aria-hidden="true"></i>
+                <span>مشاركة إنجازي</span>
+              </button>
+              <button class="text-btn daily-drill-review-link" type="button" data-go-view="مراجعة أخطائي">
+                <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                <span>مراجعة أخطائي</span>
+                <b class="daily-drill-review-count" id="dailyDrillReviewCount" hidden>0</b>
+              </button>
+            </div>
           </div>
+          <div class="daily-drill-share-card share-card" id="dailyDrillShareCard" role="region" aria-label="بطاقة ملخص الإنجاز" tabindex="-1" hidden></div>
         </div>
       </section>
 

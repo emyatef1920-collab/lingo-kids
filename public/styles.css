@@ -4106,3 +4106,161 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   .profile-switch-btn svg { width: 15px; height: 15px; }
   .profile-btn img { width: 36px; height: 36px; }
 }
+
+/* ---------- مشاركة إنجازي (تمرين اليوم) ---------- */
+.daily-drill-foot-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; }
+.daily-drill-share-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--purple) 34%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--purple) 9%, var(--surface));
+  color: var(--purple-dark);
+  font-size: 12.5px; font-weight: 800;
+  white-space: nowrap;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s var(--ease-soft), box-shadow .2s ease;
+}
+.daily-drill-share-btn svg { width: 15px; height: 15px; }
+.daily-drill-share-btn:hover {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px -12px rgba(99, 102, 241, .65);
+}
+.daily-drill-share-btn:active { transform: translateY(0); }
+.share-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--purple) 24%, var(--line));
+  border-radius: 18px;
+  background:
+    radial-gradient(110% 140% at 100% 0%, color-mix(in srgb, var(--purple) 14%, transparent) 0%, transparent 58%),
+    radial-gradient(110% 140% at 0% 100%, color-mix(in srgb, var(--orange) 11%, transparent) 0%, transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.share-card:focus-visible { outline-offset: 3px; }
+.share-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.share-card-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.share-card-mark {
+  width: 38px; height: 38px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  border-radius: 11px;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 8px 18px -8px rgba(99, 102, 241, .55), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.share-card-mark svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; }
+.share-card-brand-copy { display: grid; line-height: 1.25; }
+.share-card-brand-copy strong { font-size: 19px; font-weight: 800; letter-spacing: -.4px; }
+.share-card-brand-copy small { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.share-card-tag {
+  display: inline-flex; align-items: center;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 12%, var(--surface));
+  color: #15803d;
+  font-size: 11.5px; font-weight: 800;
+  white-space: nowrap;
+}
+.share-card-main { display: grid; gap: 3px; }
+.share-card-kicker { margin: 0; color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.share-card-title { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.45; }
+.share-card-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.share-card-stat {
+  display: grid; gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+}
+.share-card-stat-label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.share-card-stat-label svg { width: 14px; height: 14px; }
+.share-card-stat-value { color: var(--text); font-size: 26px; font-weight: 800; line-height: 1.15; }
+.share-card-stat.is-streak { border-color: color-mix(in srgb, var(--orange) 34%, var(--line)); background: color-mix(in srgb, var(--orange) 9%, var(--surface)); }
+.share-card-stat.is-streak .share-card-stat-label { color: #b45309; }
+.share-card-stat.is-streak .share-card-stat-label svg { color: var(--orange); fill: color-mix(in srgb, var(--orange) 30%, transparent); }
+.share-card-stat.is-streak .share-card-stat-value { color: #b45309; }
+.share-card-stat-note { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.share-card-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.share-card-copy,
+.share-card-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 12.5px; font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform .2s var(--ease-soft), box-shadow .2s ease, background .2s ease, border-color .2s ease, color .2s ease, filter .2s ease;
+}
+.share-card-copy {
+  grid-column: 1 / -1;
+  border: 0;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(99, 102, 241, .65), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.share-card-copy:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.share-card-copy:active { transform: translateY(0); }
+.share-card-copy.is-copied { background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%); box-shadow: 0 10px 22px -12px rgba(34, 197, 94, .65); }
+.share-card-copy svg { width: 16px; height: 16px; }
+.share-card-link {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.share-card-link:hover {
+  border-color: color-mix(in srgb, var(--purple) 45%, var(--line));
+  background: color-mix(in srgb, var(--purple) 8%, var(--surface));
+  color: var(--purple-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+.share-card-link svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.share-card-glyph {
+  width: 17px; height: 17px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  font-family: Arial, sans-serif;
+  font-size: 14px; font-weight: 800; line-height: 1;
+}
+.theme-dark .daily-drill-foot-actions .daily-drill-share-btn {
+  border-color: color-mix(in srgb, var(--purple) 48%, #3d3a52);
+  background: color-mix(in srgb, var(--purple) 18%, #28273a);
+  color: #c7c3ff;
+}
+.theme-dark .daily-drill-foot-actions .daily-drill-share-btn:hover { border-color: transparent; background: var(--accent-gradient); color: #fff; }
+.theme-dark .share-card {
+  border-color: color-mix(in srgb, var(--purple) 38%, #3d3a52);
+  background:
+    radial-gradient(110% 140% at 100% 0%, color-mix(in srgb, var(--purple) 20%, transparent) 0%, transparent 58%),
+    radial-gradient(110% 140% at 0% 100%, color-mix(in srgb, var(--orange) 12%, transparent) 0%, transparent 55%),
+    var(--surface);
+}
+.theme-dark .share-card-tag { color: #86efac; border-color: color-mix(in srgb, var(--green) 42%, #3d3a52); background: color-mix(in srgb, var(--green) 16%, #28273a); }
+.theme-dark .share-card-stat { background: #28273a; border-color: #3d3a52; }
+.theme-dark .share-card-stat.is-streak { background: color-mix(in srgb, var(--orange) 14%, #28273a); border-color: color-mix(in srgb, var(--orange) 40%, #3d3a52); }
+.theme-dark .share-card-stat.is-streak .share-card-stat-label,
+.theme-dark .share-card-stat.is-streak .share-card-stat-value { color: #fcd34d; }
+.theme-dark .share-card-link { background: #28273a; border-color: #3d3a52; }
+.theme-dark .share-card-link:hover { background: #302d47; border-color: color-mix(in srgb, var(--purple) 60%, #3d3a52); color: #d7d4ff; }
+@media (max-width: 620px) {
+  .daily-drill-share-btn { min-height: 32px; padding: 0 11px; font-size: 11.5px; }
+  .share-card { padding: 14px; border-radius: 16px; gap: 12px; }
+  .share-card-title { font-size: 16px; }
+  .share-card-brand-copy strong { font-size: 17px; }
+  .share-card-stat { padding: 10px 12px; }
+  .share-card-stat-value { font-size: 22px; }
+  .share-card-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .share-card-copy, .share-card-link { min-height: 38px; font-size: 12px; }
+}
+@media (max-width: 420px) {
+  .share-card-head { gap: 8px; }
+  .share-card-tag { padding: 4px 9px; font-size: 11px; }
+  .daily-drill-foot-actions { gap: 4px; }
+}

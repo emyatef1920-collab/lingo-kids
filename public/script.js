@@ -2159,6 +2159,142 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  const DAILY_DRILL_SHARE_URL = "https://lingo-kids-lkt5.vercel.app/";
+
+  function getDailyDrillShareSummary({ completedToday, streak }) {
+    const safeStreak = Math.max(0, Math.floor(Number(streak) || 0));
+    const streakWord = safeStreak === 1 ? "يوم" : "أيام";
+    const summary = [
+      "إنجازي في منصة نبض",
+      "النتيجة: 1/1",
+      `Streak: ${safeStreak} ${streakWord}`
+    ].join("\n");
+    const fullText = `${summary}\n${DAILY_DRILL_SHARE_URL}`;
+    const encodedSummary = encodeURIComponent(summary);
+    const encodedFullText = encodeURIComponent(fullText);
+    const encodedUrl = encodeURIComponent(DAILY_DRILL_SHARE_URL);
+    return {
+      eligible: Boolean(completedToday) || safeStreak > 0,
+      completedToday: Boolean(completedToday),
+      streak: safeStreak,
+      streakWord,
+      summary,
+      fullText,
+      links: {
+        whatsapp: `https://wa.me/?text=${encodedFullText}`,
+        x: `https://x.com/intent/tweet?text=${encodedFullText}`,
+        telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedSummary}`,
+        facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedSummary}`
+      }
+    };
+  }
+
+  function getCurrentDailyDrillShareSummary() {
+    const state = readDailyDrillState();
+    const today = new Date();
+    const todayKey = dailyDrillDateKey(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const completedToday = state.lastCompletedDate === todayKey;
+    const streakAlive = completedToday || state.lastCompletedDate === dailyDrillDateKey(yesterday);
+    return getDailyDrillShareSummary({ completedToday, streak: streakAlive ? state.streak : 0 });
+  }
+
+  function dailyDrillShareCardMarkup(summary) {
+    const kicker = summary.completedToday ? "تمرين اليوم" : "سلسلة الإنجاز";
+    const title = summary.completedToday ? "أحسنت! أنجزت تمرين اليوم" : "سلسلتك اليومية مستمرة";
+    const resultNote = summary.completedToday ? "تمرين اليوم مكتمل" : "آخر تمرين مكتمل";
+    return `
+      <header class="share-card-head">
+        <span class="share-card-brand">
+          <span class="share-card-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40"><path d="M20 4 33 11v18L20 36 7 29V11Z"/><path d="M20 10v20M13 14l7-4 7 4v12l-7 4-7-4Z"/></svg>
+          </span>
+          <span class="share-card-brand-copy">
+            <strong>نبض</strong>
+            <small>منصة تعلّم اللغات</small>
+          </span>
+        </span>
+        <span class="share-card-tag">إنجاز اليوم</span>
+      </header>
+      <div class="share-card-main">
+        <p class="share-card-kicker">${kicker}</p>
+        <h3 class="share-card-title">${title}</h3>
+        <div class="share-card-stats">
+          <div class="share-card-stat">
+            <span class="share-card-stat-label">النتيجة</span>
+            <strong class="share-card-stat-value" data-share-result>1/1</strong>
+            <small class="share-card-stat-note">${resultNote}</small>
+          </div>
+          <div class="share-card-stat is-streak">
+            <span class="share-card-stat-label"><i data-lucide="flame" aria-hidden="true"></i> Streak</span>
+            <strong class="share-card-stat-value" data-share-streak>${summary.streak}</strong>
+            <small class="share-card-stat-note">${summary.streakWord} متتالية</small>
+          </div>
+        </div>
+      </div>
+      <div class="share-card-actions" role="group" aria-label="خيارات مشاركة الإنجاز">
+        <button class="share-card-copy" type="button" data-share-copy>
+          <i data-lucide="copy" aria-hidden="true"></i>
+          <span>نسخ الملخص</span>
+        </button>
+        <a class="share-card-link" href="${escapeHtml(summary.links.whatsapp)}" target="_blank" rel="noopener noreferrer" data-share-network="whatsapp">
+          <i data-lucide="message-circle" aria-hidden="true"></i>
+          <span>واتساب</span>
+        </a>
+        <a class="share-card-link" href="${escapeHtml(summary.links.x)}" target="_blank" rel="noopener noreferrer" data-share-network="x">
+          <span class="share-card-glyph" aria-hidden="true">X</span>
+          <span>X (تويتر)</span>
+        </a>
+        <a class="share-card-link" href="${escapeHtml(summary.links.telegram)}" target="_blank" rel="noopener noreferrer" data-share-network="telegram">
+          <i data-lucide="send" aria-hidden="true"></i>
+          <span>تيليجرام</span>
+        </a>
+        <a class="share-card-link" href="${escapeHtml(summary.links.facebook)}" target="_blank" rel="noopener noreferrer" data-share-network="facebook">
+          <span class="share-card-glyph" aria-hidden="true">f</span>
+          <span>فيسبوك</span>
+        </a>
+      </div>`;
+  }
+
+  function renderDailyDrillShare(summary = getCurrentDailyDrillShareSummary(), { expanded } = {}) {
+    const shareButton = document.getElementById("dailyDrillShareBtn");
+    const shareCard = document.getElementById("dailyDrillShareCard");
+    if (!shareButton || !shareCard) return;
+    const isOpen = summary.eligible && (expanded ?? shareButton.getAttribute("aria-expanded") === "true");
+    shareButton.hidden = !summary.eligible;
+    shareButton.setAttribute("aria-expanded", String(isOpen));
+    shareCard.hidden = !isOpen;
+    shareCard.innerHTML = isOpen ? dailyDrillShareCardMarkup(summary) : "";
+  }
+
+  async function copyDailyDrillSummary(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (error) {
+        // Fall back to execCommand when clipboard access is blocked.
+      }
+    }
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+    textarea.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
+    textarea.remove();
+    return copied;
+  }
+
   function renderDailyDrill() {
     const questionEl = document.getElementById("dailyDrillQuestion");
     const optionsEl = document.getElementById("dailyDrillOptions");
@@ -2180,6 +2316,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       streakBox.classList.toggle("is-active", visibleStreak > 0);
       streakBox.setAttribute("aria-label", `Streak: ${visibleStreak} ${visibleStreak === 1 ? "يوم" : "أيام"}`);
     }
+    renderDailyDrillShare(getDailyDrillShareSummary({ completedToday, streak: visibleStreak }));
     questionEl.textContent = question.prompt;
     optionsEl.innerHTML = question.choices.map((choice, index) => {
       const classes = ["daily-drill-option"];
@@ -2222,6 +2359,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     feedbackEl.className = "daily-drill-feedback is-error";
     feedbackEl.textContent = "إجابة غير صحيحة، جرّب خيارًا آخر. أضفنا السؤال إلى «مراجعة أخطائي».";
   });
+
+  let dailyDrillShareCopyTimer;
+  const dailyDrillShareButton = document.getElementById("dailyDrillShareBtn");
+  const dailyDrillShareCard = document.getElementById("dailyDrillShareCard");
+  if (dailyDrillShareButton && dailyDrillShareCard) {
+    dailyDrillShareButton.addEventListener("click", () => {
+      const summary = getCurrentDailyDrillShareSummary();
+      const nextExpanded = dailyDrillShareButton.getAttribute("aria-expanded") !== "true";
+      renderDailyDrillShare(summary, { expanded: summary.eligible && nextExpanded });
+      if (window.lucide) window.lucide.createIcons();
+    });
+    dailyDrillShareCard.addEventListener("click", async (event) => {
+      const copyButton = event.target.closest("[data-share-copy]");
+      if (!copyButton) return;
+      const summary = getCurrentDailyDrillShareSummary();
+      if (!summary.eligible) return;
+      const copied = await copyDailyDrillSummary(summary.fullText);
+      if (!copied) {
+        showToast("تعذّر نسخ الملخص؛ جرّب مرة أخرى.");
+        return;
+      }
+      showToast("تم نسخ ملخص الإنجاز.");
+      const label = copyButton.querySelector("span");
+      copyButton.classList.add("is-copied");
+      if (label) label.textContent = "تم النسخ";
+      window.clearTimeout(dailyDrillShareCopyTimer);
+      dailyDrillShareCopyTimer = window.setTimeout(() => {
+        if (!copyButton.isConnected) return;
+        copyButton.classList.remove("is-copied");
+        if (label) label.textContent = "نسخ الملخص";
+      }, 2200);
+    });
+  }
 
   const MISTAKE_REVIEW_STORAGE_KEY = "nabd.mistakeReview.v1";
 
