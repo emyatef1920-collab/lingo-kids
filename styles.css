@@ -5168,6 +5168,91 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   border-radius: 999px;
   background: var(--purple);
 }
+.ramadan-scene-video {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--purple) 28%, var(--line));
+  background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+  color: #f8fafc;
+  box-shadow: 0 16px 32px -22px rgba(30, 27, 75, .8);
+}
+.ramadan-scene-video-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ramadan-scene-video-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--orange) 26%, transparent);
+  color: #fde68a;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.ramadan-scene-video-tag svg {
+  width: 14px;
+  height: 14px;
+}
+.ramadan-scene-video-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ramadan-scene-video-link:hover,
+.ramadan-scene-video-link:focus-visible {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.ramadan-scene-video-link svg {
+  width: 13px;
+  height: 13px;
+}
+.ramadan-scene-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: #000000;
+}
+.ramadan-scene-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.ramadan-scene-video-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.75;
+}
+.ramadan-scene-video-note svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.theme-dark .ramadan-scene-video {
+  border-color: color-mix(in srgb, var(--purple) 48%, #3d3a52);
+  background: linear-gradient(135deg, #1e1b4b 0%, #0b1120 100%);
+}
 .ramadan-visual {
   padding: 16px 18px;
   border-radius: 18px;

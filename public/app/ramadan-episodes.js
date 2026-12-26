@@ -44,23 +44,28 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "شارع قديم تزيّنه فوانيس ملوّنة، وطفلة تُدعى نور تسير مع جدّتها.",
-        dialogue: "نور: جدّتي، لماذا نُضيء الفوانيس في رمضان؟"
+        dialogue: "نور: جدّتي، لماذا نُضيء الفوانيس في رمضان؟",
+        youtubeId: "9ybrl0e-R3Q"
       }),
       Object.freeze({
         visual: "الجدّة تبتسم وتشير إلى فانوس صغير معلّق على شرفة بيت الجيران.",
-        dialogue: "الجدّة: الفانوس يا نور يذكّرنا أن نكون نورًا لغيرنا، ونشارك من حولنا الفرح."
+        dialogue: "الجدّة: الفانوس يا نور يذكّرنا أن نكون نورًا لغيرنا، ونشارك من حولنا الفرح.",
+        youtubeId: "26AEvKeYdUs"
       }),
       Object.freeze({
         visual: "نور تلتقط فانوسًا صغيرًا وتطرق باب الجار العجوز.",
-        dialogue: "نور: مساء الخير يا عمّ سالم، هذا فانوس لك بمناسبة رمضان."
+        dialogue: "نور: مساء الخير يا عمّ سالم، هذا فانوس لك بمناسبة رمضان.",
+        youtubeId: "yA0YcfP0YMA"
       }),
       Object.freeze({
         visual: "عمّ سالم يبتسم ويفتح الباب، وتتوهّج عيناه بالفرح.",
-        dialogue: "عمّ سالم: شكرًا يا نور، لقد أضاء فانوسك بيتي وقلبي."
+        dialogue: "عمّ سالم: شكرًا يا نور، لقد أضاء فانوسك بيتي وقلبي.",
+        youtubeId: "a4XEKFZgoYs"
       }),
       Object.freeze({
         visual: "نور والجدّة تعودان إلى البيت تحت سماء مرصّعة بالنجوم.",
-        dialogue: "نور: فهمت الآن يا جدّتي، أجمل فانوس هو الذي نشاركه مع الآخرين."
+        dialogue: "نور: فهمت الآن يا جدّتي، أجمل فانوس هو الذي نشاركه مع الآخرين.",
+        youtubeId: "26AEvKeYdUs"
       })
     ]),
     quiz: Object.freeze({
@@ -82,19 +87,23 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "مطبخ دافئ قبل الفجر، وأم يوسف تحضّر طبقًا كبيرًا من الفول والخبز.",
-        dialogue: "يوسف: أمي، لماذا تعدّين طعامًا كثيرًا قبل السحور؟"
+        dialogue: "يوسف: أمي، لماذا تعدّين طعامًا كثيرًا قبل السحور؟",
+        youtubeId: "sl0MIjfMG40"
       }),
       Object.freeze({
         visual: "الأم ترتّب الأطباق وتشير إلى النافذة المطلّة على بيت الجار.",
-        dialogue: "الأم: لأن عمّنا أبو خالد مريض ولا يستطيع الخروج، وسنشاركه سحوره."
+        dialogue: "الأم: لأن عمّنا أبو خالد مريض ولا يستطيع الخروج، وسنشاركه سحوره.",
+        youtubeId: "KuKyBQSmf0Q"
       }),
       Object.freeze({
         visual: "يوسف يحمل الصينية بحرص ويمشي خلف أمه في الشارع الهادئ.",
-        dialogue: "يوسف: سأضع الطبق عند الباب بهدوء حتى لا نوقظه."
+        dialogue: "يوسف: سأضع الطبق عند الباب بهدوء حتى لا نوقظه.",
+        youtubeId: "senAf18a03E"
       }),
       Object.freeze({
         visual: "أبو خالد يفتح الباب ويبتسم، ويرفع يده بالدعاء.",
-        dialogue: "أبو خالد: بارك الله فيكم، دعاؤكم يملأ قلبي قبل أن يملأ الطعام معدتي."
+        dialogue: "أبو خالد: بارك الله فيكم، دعاؤكم يملأ قلبي قبل أن يملأ الطعام معدتي.",
+        youtubeId: "yEKy7FpgJqM"
       })
     ]),
     quiz: Object.freeze({
@@ -116,19 +125,23 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "سطح المنزل مزيّن بفقاعات الضوء، وسارة تنظر إلى السماء مع أخيها الصغير.",
-        dialogue: "سارة: هل سيظهر الهلال الليلة يا أخي؟"
+        dialogue: "سارة: هل سيظهر الهلال الليلة يا أخي؟",
+        youtubeId: "sA9y5bby1jI"
       }),
       Object.freeze({
         visual: "الأخ الصغير يقفز فرحًا وهو يشير إلى السماء الصافية.",
-        dialogue: "الأخ: انظر! الهلال يشبه سفينة صغيرة من ذهب."
+        dialogue: "الأخ: انظر! الهلال يشبه سفينة صغيرة من ذهب.",
+        youtubeId: "xRu_D9RLMLI"
       }),
       Object.freeze({
         visual: "الأم تنادي الأولاد من الأسفل وهي تحمل ملابس العيد.",
-        dialogue: "الأم: تعالوا لنحضّر ملابس العيد ونوزّع بطاقات التهنئة على الجيران."
+        dialogue: "الأم: تعالوا لنحضّر ملابس العيد ونوزّع بطاقات التهنئة على الجيران.",
+        youtubeId: "jqVbzms4A2k"
       }),
       Object.freeze({
         visual: "الأسرة تجتمع حول الطاولة تكتب بطاقات ملوّنة بخطوط جميلة.",
-        dialogue: "سارة: كل بطاقة تحمل بسمة، وكل بسمة تجعل العيد أجمل."
+        dialogue: "سارة: كل بطاقة تحمل بسمة، وكل بسمة تجعل العيد أجمل.",
+        youtubeId: "TErrPuQhXss"
       })
     ]),
     quiz: null,
@@ -146,11 +159,13 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "غروب رمضان والفوانيس منوّرة في الشارع، وطفل يجهّز طبق تمر وعصير ليشاركه مع الجيران.",
-        dialogue: "النهاردة أول يوم هشارك فطوري مع الجيران."
+        dialogue: "النهاردة أول يوم هشارك فطوري مع الجيران.",
+        youtubeId: "_KQGaSJHiA8"
       }),
       Object.freeze({
         visual: "الطفل يقدّم طبق تمر وعصير للجيران بابتسامة على باب بيتهم.",
-        dialogue: "الكرم مش بكثرة الحاجة، الكرم بالنية الطيبة."
+        dialogue: "الكرم مش بكثرة الحاجة، الكرم بالنية الطيبة.",
+        youtubeId: "KuKyBQSmf0Q"
       })
     ]),
     quiz: Object.freeze({
@@ -172,11 +187,13 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "ساعة الحائط تقترب من المغرب، وطفلة تجلس بجوار النافذة تنتظر الأذان.",
-        dialogue: "الصبر بيخلّي لحظة الإفطار أحلى وأجمل."
+        dialogue: "الصبر بيخلّي لحظة الإفطار أحلى وأجمل.",
+        youtubeId: "SVOy1xpxYWo"
       }),
       Object.freeze({
         visual: "الأسرة مجتمعة حول مائدة الإفطار، والطفلة ترفع يديها معهم بالدعاء.",
-        dialogue: "الحمد لله الذي أطعمنا وسقانا."
+        dialogue: "الحمد لله الذي أطعمنا وسقانا.",
+        youtubeId: "wGxR_ZpqILE"
       })
     ]),
     quiz: Object.freeze({
@@ -198,11 +215,13 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "سماء صافية ونجوم مضيئة، وأخ وأخته يتأمّلان السماء من الشرفة.",
-        dialogue: "أجمل هدية نطلبها في الدعاء هي الخير والسلام."
+        dialogue: "أجمل هدية نطلبها في الدعاء هي الخير والسلام.",
+        youtubeId: "4jau_aVB0kc"
       }),
       Object.freeze({
         visual: "الأخ والأخت يكتبان أمنية طيبة في دفتر صغير تحت ضوء خفيف.",
-        dialogue: "الدعاء مع العمل الصالح بيصنع فرق."
+        dialogue: "الدعاء مع العمل الصالح بيصنع فرق.",
+        youtubeId: "uRPeu7mVRNI"
       })
     ]),
     quiz: Object.freeze({
@@ -224,11 +243,13 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "أطفال يرتّبون حقيبة صغيرة فيها كتب وقصص وألعاب نظيفة قبل العيد.",
-        dialogue: "فرحة العيد بتكبر لما نشاركها مع غيرنا."
+        dialogue: "فرحة العيد بتكبر لما نشاركها مع غيرنا.",
+        youtubeId: "k-eKa5u9e4g"
       }),
       Object.freeze({
         visual: "الأطفال يسلّمون الحقيبة للصغار بابتسامة وفرح.",
-        dialogue: "كل عام وأنتم بخير."
+        dialogue: "كل عام وأنتم بخير.",
+        youtubeId: "bbRnqJkHVoc"
       })
     ]),
     quiz: Object.freeze({
@@ -250,11 +271,13 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     scenes: Object.freeze([
       Object.freeze({
         visual: "دفتر مفتوح مرسوم على صفحته شمس وفانوس، وطفل يكتب خطوة صغيرة لليوم.",
-        dialogue: "خطوة صغيرة كل يوم أحسن من خطوة كبيرة مرة واحدة."
+        dialogue: "خطوة صغيرة كل يوم أحسن من خطوة كبيرة مرة واحدة.",
+        youtubeId: "VKXTa7EkUac"
       }),
       Object.freeze({
         visual: "الطفل يغلق الدفتر برضا وهو يبتسم بعد أن دوّن حسناته.",
-        dialogue: "بكرا نكمل بنفس الحماس."
+        dialogue: "بكرا نكمل بنفس الحماس.",
+        youtubeId: "z2N5Xu70VDs"
       })
     ]),
     quiz: Object.freeze({
@@ -306,8 +329,16 @@ export function extractYouTubeId(value) {
   return "";
 }
 
-export function buildYouTubeEmbedUrl(id) {
-  return `https://www.youtube-nocookie.com/embed/${id}`;
+export function buildYouTubeEmbedUrl(id, { autoplay = false, mute = false } = {}) {
+  const params = new URLSearchParams({
+    rel: "0",
+    modestbranding: "1",
+    playsinline: "1",
+    hl: "ar"
+  });
+  if (autoplay) params.set("autoplay", "1");
+  if (mute) params.set("mute", "1");
+  return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
 }
 
 export function buildYouTubeWatchUrl(id) {
@@ -316,23 +347,29 @@ export function buildYouTubeWatchUrl(id) {
 
 export function parseRamadanScenes(text) {
   const lines = String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length) throw new Error("أضف مشهدًا واحدًا على الأقل بصيغة «الوصف البصري | نص الحوار».");
+  if (!lines.length) throw new Error("أضف مشهدًا واحدًا على الأقل بصيغة «الوصف البصري | نص الحوار | رابط فيديو المشهد (اختياري)».");
   if (lines.length > MAX_RAMADAN_SCENES) throw new Error(`الحد الأقصى ${MAX_RAMADAN_SCENES} مشهدًا للحلقة الواحدة.`);
   return lines.map((line, index) => {
-    const separator = line.indexOf("|");
-    if (separator < 0) throw new Error(`المشهد ${index + 1}: اكتب «الوصف البصري | نص الحوار».`);
-    const visual = line.slice(0, separator).trim();
-    const dialogue = line.slice(separator + 1).trim();
+    const parts = line.split("|").map((part) => part.trim());
+    if (parts.length < 2) throw new Error(`المشهد ${index + 1}: اكتب «الوصف البصري | نص الحوار» مع رابط فيديو اختياري بعده.`);
+    const visual = parts[0];
+    const dialogue = parts[1];
+    const videoInput = parts.slice(2).join("|").trim();
     if (!visual || !dialogue) throw new Error(`المشهد ${index + 1}: اكتب «الوصف البصري | نص الحوار» مع جزء غير فارغ لكل منهما.`);
     if (visual.length > 1200) throw new Error(`المشهد ${index + 1}: الوصف البصري أطول من 1200 حرف.`);
     if (dialogue.length > 2500) throw new Error(`المشهد ${index + 1}: نص الحوار أطول من 2500 حرف.`);
-    return { visual, dialogue };
+    const youtubeId = videoInput ? extractYouTubeId(videoInput) : "";
+    if (videoInput && !youtubeId) throw new Error(`المشهد ${index + 1}: رابط فيديو المشهد غير صالح. استخدم رابط YouTube أو معرّف فيديو من 11 حرفًا.`);
+    return youtubeId ? { visual, dialogue, youtubeId } : { visual, dialogue };
   });
 }
 
 export function formatRamadanScenes(scenes) {
   return (Array.isArray(scenes) ? scenes : [])
-    .map((scene) => `${scene.visual} | ${scene.dialogue}`)
+    .map((scene) => {
+      const base = `${scene.visual} | ${scene.dialogue}`;
+      return scene.youtubeId ? `${base} | ${buildYouTubeWatchUrl(scene.youtubeId)}` : base;
+    })
     .join("\n");
 }
 
@@ -388,7 +425,8 @@ export function normalizeRamadanEpisode(raw) {
   const scenes = (Array.isArray(raw.scenes) ? raw.scenes : [])
     .map((scene) => ({
       visual: cleanLine(scene?.visual, 1200),
-      dialogue: cleanLine(scene?.dialogue, 2500)
+      dialogue: cleanLine(scene?.dialogue, 2500),
+      youtubeId: extractYouTubeId(scene?.youtubeId || scene?.youtubeUrl || scene?.videoId || scene?.videoUrl || "")
     }))
     .filter((scene) => scene.visual && scene.dialogue)
     .slice(0, MAX_RAMADAN_SCENES);
@@ -410,6 +448,25 @@ export function normalizeRamadanEpisode(raw) {
   };
 }
 
+function applyDefaultSceneVideos(episodes) {
+  const defaultsById = new Map(DEFAULT_RAMADAN_EPISODES.map((episode) => [episode.id, episode]));
+  return episodes.map((episode) => {
+    const fallback = defaultsById.get(episode.id);
+    if (!fallback) return episode;
+    let changed = false;
+    const scenes = episode.scenes.map((scene) => {
+      if (scene.youtubeId) return scene;
+      const defaultScene = fallback.scenes.find((item) => item.youtubeId
+        && cleanLine(item.visual, 1200) === scene.visual
+        && cleanLine(item.dialogue, 2500) === scene.dialogue);
+      if (!defaultScene) return scene;
+      changed = true;
+      return { ...scene, youtubeId: defaultScene.youtubeId };
+    });
+    return changed ? { ...episode, scenes } : episode;
+  });
+}
+
 export function normalizeRamadanEpisodes(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
@@ -421,7 +478,7 @@ export function normalizeRamadanEpisodes(raw) {
     result.push(episode);
     if (result.length >= MAX_RAMADAN_EPISODES) break;
   }
-  return result;
+  return applyDefaultSceneVideos(result);
 }
 
 export function normalizeRamadanSetting(raw) {

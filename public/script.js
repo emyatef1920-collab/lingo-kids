@@ -113,6 +113,7 @@ import {
   buildRamadanEidSongHref,
   buildRamadanEidSongMessage,
   buildYouTubeEmbedUrl,
+  buildYouTubeWatchUrl,
   extractYouTubeId,
   formatRamadanQuizChoices,
   formatRamadanScenes,
@@ -1486,7 +1487,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h3>إدارة كارتونات رمضانية</h3>
           <button class="soft-action" id="adminRamadanNewBtn" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> إضافة حلقة جديدة</button>
         </div>
-        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مباشرةً مع Firestore عند توفره.</p>
+        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ أضف رابط فيديو YouTube لكل مشهد ضمن سطر المشهد، أو رابط فيديو كامل للحلقة كبديل للمشاهد التي بلا فيديو. تُحفظ الحلقات محليًا وتُزامَن مباشرةً مع Firestore عند توفره.</p>
         <form class="admin-form" id="adminRamadanBannerForm">
           <fieldset class="admin-section-fieldset">
             <legend>بانر أغنية العيد</legend>
@@ -1505,11 +1506,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             <label>اسم الطفل (اختياري)<input name="childName" maxlength="80" placeholder="مثال: يوسف"></label>
             <label>الفئة العمرية<input name="age" maxlength="80" placeholder="مثال: 6–9 سنوات" required></label>
             <label>المدة<input name="duration" maxlength="80" placeholder="مثال: 3 دقائق" required></label>
-            <label>رابط YouTube (اختياري)<input name="youtubeUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=..." inputmode="url"></label>
+            <label>رابط YouTube كامل للحلقة (اختياري)<input name="youtubeUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=..." inputmode="url"></label>
             <label class="admin-field-wide">المشاهد
-              <textarea name="scenes" rows="7" maxlength="40000" required placeholder="الوصف البصري | نص الحوار&#10;شارع تزيّنه الفوانيس | نور: لماذا نضيء الفوانيس في رمضان؟"></textarea>
+              <textarea name="scenes" rows="7" maxlength="40000" required placeholder="الوصف البصري | نص الحوار | رابط فيديو المشهد (اختياري)&#10;شارع تزيّنه الفوانيس | نور: لماذا نضيء الفوانيس في رمضان؟ | https://www.youtube.com/watch?v=..."></textarea>
             </label>
-            <small class="admin-hint admin-field-wide">كل مشهد في سطر بالصيغة: <code>الوصف البصري | نص الحوار</code>. يظهر الوصف البصري على الشاشة، ويُقرأ نص الحوار صوتيًا تلقائيًا أثناء التشغيل.</small>
+            <small class="admin-hint admin-field-wide">كل مشهد في سطر بالصيغة: <code>الوصف البصري | نص الحوار | رابط فيديو المشهد (اختياري)</code>. يظهر فيديو المشهد داخل المشغّل مع الوصف البصري، ويُقرأ نص الحوار صوتيًا تلقائيًا أثناء التشغيل. رابط الفيديو الكامل يُستخدم للمشاهد التي لا تحتوي رابطًا خاصًا بها.</small>
             <label class="admin-field-wide">سؤال النهاية (اختياري)<input name="quizQuestion" maxlength="400" placeholder="اتركه فارغًا إن لم ترغب بسؤال ختامي"></label>
             <label class="admin-field-wide">خيارات السؤال (اختياري)
               <textarea name="quizChoices" rows="3" maxlength="2400" placeholder="خيار أول&#10;*الخيار الصحيح&#10;خيار ثالث"></textarea>
@@ -2134,11 +2135,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     listEl.innerHTML = ramadanEpisodes.map((episode) => {
+      const sceneVideosCount = episode.scenes.filter((scene) => scene.youtubeId).length;
       const badges = [
         episode.hidden ? adminBadge("مخفية", "hidden") : adminBadge("ظاهرة", "published"),
         episode.childName ? adminBadge(`اسم الطفل: ${episode.childName}`, "custom") : "",
         episode.quiz ? adminBadge("سؤال ختامي", "edited") : "",
-        episode.youtubeId ? adminBadge("YouTube", "custom") : ""
+        sceneVideosCount
+          ? adminBadge(`فيديو ${sceneVideosCount}/${episode.scenes.length}`, "custom")
+          : (episode.youtubeId ? adminBadge("فيديو كامل", "custom") : adminBadge("بدون فيديو", "hidden"))
       ].filter(Boolean).join("");
       const preview = episode.scenes[0]
         ? `${episode.scenes[0].visual} — ${episode.scenes[0].dialogue}`
@@ -5494,6 +5498,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function syncRamadanSceneVideo() {
+    const frame = ramadanView.querySelector("[data-ramadan-video-frame]");
+    if (!frame) return;
+    const videoId = frame.dataset.ramadanVideoId || "";
+    if (!videoId) return;
+    const nextSrc = buildYouTubeEmbedUrl(videoId, { autoplay: ramadanPlaying, mute: ramadanPlaying });
+    if (frame.getAttribute("src") !== nextSrc) frame.setAttribute("src", nextSrc);
+  }
+
   function syncRamadanPlayButton() {
     const button = ramadanView.querySelector("#ramadanPlayToggle");
     if (button) {
@@ -5507,9 +5520,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const hint = ramadanView.querySelector("#ramadanPlayHint");
     if (hint) {
       hint.textContent = ramadanPlaying
-        ? "جارٍ التشغيل: قراءة صوتية تلقائية للحوار ثم الانتقال تلقائيًا إلى المشهد التالي..."
-        : "اضغط «تشغيل» لبدء القراءة الصوتية التلقائية والانتقال بين المشاهد تلقائيًا.";
+        ? "جارٍ التشغيل: فيديو المشهد والقراءة الصوتية للحوار ثم الانتقال تلقائيًا إلى المشهد التالي..."
+        : "اضغط «تشغيل» لبدء فيديو المشهد والقراءة الصوتية للحوار والانتقال بين المشاهد تلقائيًا.";
     }
+    syncRamadanSceneVideo();
   }
 
   function stopRamadanPlayback({ silent = false } = {}) {
@@ -6216,13 +6230,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     ramadanSceneIndex = index;
     const scene = scenes[index];
     const isLast = index === scenes.length - 1;
+    const sceneVideoId = scene.youtubeId || episode.youtubeId || "";
     const dots = scenes.map((_, dotIndex) => `<span class="ramadan-dot${dotIndex === index ? " is-active" : ""}${dotIndex < index ? " is-past" : ""}"></span>`).join("");
+    const sceneVideoHtml = sceneVideoId
+      ? `<div class="ramadan-scene-video" data-ramadan-scene-video="${escapeHtml(sceneVideoId)}">
+          <div class="ramadan-scene-video-head">
+            <span class="ramadan-scene-video-tag"><i data-lucide="clapperboard" aria-hidden="true"></i> فيديو المشهد ${index + 1}</span>
+            <a class="ramadan-scene-video-link" href="${escapeHtml(buildYouTubeWatchUrl(sceneVideoId))}" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" aria-hidden="true"></i> مشاهدة على YouTube</a>
+          </div>
+          <div class="ramadan-scene-video-frame">
+            <iframe data-ramadan-video-frame data-ramadan-video-id="${escapeHtml(sceneVideoId)}" src="${escapeHtml(buildYouTubeEmbedUrl(sceneVideoId, { autoplay: ramadanPlaying, mute: ramadanPlaying }))}" title="فيديو كرتون رمضاني لمشهد ${index + 1} من حلقة ${escapeHtml(episode.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          </div>
+          <p class="ramadan-scene-video-note"><i data-lucide="volume-x" aria-hidden="true"></i> <span>يعمل الفيديو تلقائيًا مع المشهد، وصوته مكتوم أثناء القراءة الصوتية لنص الحوار؛ يمكنك تشغيل صوته من زر الصوت داخل الفيديو.</span></p>
+        </div>`
+      : "";
     stage.innerHTML = `
       <div class="ramadan-scene" data-ramadan-scene-index="${index}">
         <div class="ramadan-scene-top">
           <span class="ramadan-scene-count">المشهد ${index + 1} من ${scenes.length}</span>
           <div class="ramadan-dots" aria-hidden="true">${dots}</div>
         </div>
+        ${sceneVideoHtml}
         <div class="ramadan-visual">
           <span class="ramadan-visual-label"><i data-lucide="sparkles" aria-hidden="true"></i> الوصف البصري</span>
           <p>${escapeHtml(scene.visual)}</p>
@@ -6235,7 +6263,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button class="soft-action" type="button" id="ramadanPrevScene"${index === 0 ? " disabled" : ""}><i data-lucide="chevron-right" aria-hidden="true"></i> المشهد السابق</button>
           <button class="soft-action" type="button" id="ramadanNextScene">${isLast ? "إنهاء المشاهد" : "المشهد التالي"} <i data-lucide="chevron-left" aria-hidden="true"></i></button>
         </div>
-        <p class="ramadan-player-hint" id="ramadanPlayHint">اضغط «تشغيل» لبدء القراءة الصوتية التلقائية والانتقال بين المشاهد تلقائيًا.</p>
+        <p class="ramadan-player-hint" id="ramadanPlayHint">اضغط «تشغيل» لبدء فيديو المشهد والقراءة الصوتية للحوار والانتقال بين المشاهد تلقائيًا.</p>
       </div>`;
     if (window.lucide) window.lucide.createIcons();
   }
@@ -6252,22 +6280,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       player.innerHTML = `<div class="ramadan-empty-player"><span class="ramadan-empty-icon" aria-hidden="true">🌙</span><h3>اختر حلقة لبدء المشاهدة</h3><p>كل حلقة عبارة عن مشاهد متتابعة مع وصف بصري وقراءة صوتية تلقائية وسؤال اختياري في النهاية.</p></div>`;
       return;
     }
-    const playerKey = `${episode.id}|${episode.youtubeUrl}|${episode.updatedAt}|${episode.scenes.length}|${episode.childName}`;
+    const playerKey = `${episode.id}|${episode.youtubeUrl}|${episode.updatedAt}|${episode.scenes.length}|${episode.childName}|${episode.scenes.map((scene) => scene.youtubeId || "").join(",")}`;
     if (ramadanRenderedPlayerKey !== playerKey) {
       ramadanRenderedPlayerKey = playerKey;
       ramadanRecorderAudio = null;
-      const youtubeHtml = episode.youtubeId
-        ? `<aside class="ramadan-youtube" aria-label="فيديو YouTube اختياري للحلقة">
-            <div class="ramadan-youtube-head">
-              <span class="ramadan-youtube-tag"><i data-lucide="play" aria-hidden="true"></i> YouTube</span>
-              <small>مقطع اختياري مضمّن</small>
-            </div>
-            <div class="ramadan-youtube-frame">
-              <iframe src="${escapeHtml(buildYouTubeEmbedUrl(episode.youtubeId))}" title="فيديو YouTube لحلقة ${escapeHtml(episode.title)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-            </div>
-            <p class="ramadan-hint">يمكنك متابعة المشاهد التفاعلية بالقراءة الصوتية بجانب الفيديو.</p>
-          </aside>`
-        : "";
+      const videoScenesCount = episode.scenes.filter((scene) => scene.youtubeId || episode.youtubeId).length;
       player.innerHTML = `
         <header class="ramadan-player-head">
           <div class="ramadan-player-title">
@@ -6277,14 +6294,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span><i data-lucide="user-round" aria-hidden="true"></i> ${escapeHtml(episode.age)}</span>
               <span><i data-lucide="timer" aria-hidden="true"></i> ${escapeHtml(episode.duration)}</span>
               <span><i data-lucide="moon-star" aria-hidden="true"></i> ${episode.scenes.length} ${episode.scenes.length === 1 ? "مشهد" : "مشاهد"}</span>
+              ${videoScenesCount ? `<span><i data-lucide="clapperboard" aria-hidden="true"></i> ${videoScenesCount === episode.scenes.length ? "فيديو لكل مشهد" : `${videoScenesCount} فيديو`}</span>` : ""}
               ${episode.childName ? `<span class="ramadan-child-chip"><i data-lucide="sparkles" aria-hidden="true"></i> باسم ${escapeHtml(episode.childName)}</span>` : ""}
             </div>
           </div>
           <button class="primary-btn ramadan-play-toggle" id="ramadanPlayToggle" type="button" aria-pressed="false"><i data-lucide="play" aria-hidden="true"></i> <span>تشغيل</span></button>
         </header>
-        <div class="ramadan-player-layout${youtubeHtml ? " has-youtube" : ""}">
+        <div class="ramadan-player-layout">
           <div class="ramadan-player-stage" id="ramadanStage" data-ramadan-phase="scene"></div>
-          ${youtubeHtml}
         </div>
         <section class="ramadan-recorder" id="ramadanRecorder" aria-labelledby="ramadanRecorderTitle" hidden></section>`;
     }
@@ -6313,7 +6330,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         `<span class="ramadan-episode-badge">${episode.scenes.length} ${episode.scenes.length === 1 ? "مشهد" : "مشاهد"}</span>`,
         episode.childName ? `<span class="ramadan-episode-badge is-child"><i data-lucide="user-round" aria-hidden="true"></i> باسم ${escapeHtml(episode.childName)}</span>` : "",
         episode.quiz ? `<span class="ramadan-episode-badge">سؤال ختامي</span>` : "",
-        episode.youtubeId ? `<span class="ramadan-episode-badge">YouTube</span>` : "",
+        (episode.youtubeId || episode.scenes.some((scene) => scene.youtubeId)) ? `<span class="ramadan-episode-badge"><i data-lucide="clapperboard" aria-hidden="true"></i> فيديو</span>` : "",
         completed ? `<span class="ramadan-episode-badge is-done"><i data-lucide="circle-check" aria-hidden="true"></i> مكتملة</span>` : ""
       ].filter(Boolean).join("");
       return `
@@ -6498,6 +6515,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     setRamadanStatus(`جارٍ تشغيل المشهد ${ramadanSceneIndex + 1} من ${episode.scenes.length}...`, "");
+    const sceneStartedAt = Date.now();
+    const minSceneMs = (scene.youtubeId || episode.youtubeId) ? 7000 : 0;
     const finishScene = (delay = 650) => {
       if (token !== ramadanPlayToken || !ramadanPlaying) return;
       if (ramadanAdvanceTimer !== null) return;
@@ -6505,10 +6524,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.clearTimeout(ramadanSceneWatchdogTimer);
         ramadanSceneWatchdogTimer = null;
       }
+      const wait = Math.max(delay, minSceneMs - (Date.now() - sceneStartedAt));
       ramadanAdvanceTimer = window.setTimeout(() => {
         ramadanAdvanceTimer = null;
         advanceRamadanAfterScene();
-      }, delay);
+      }, wait);
     };
     const watchdogMs = Math.max(12000, Math.min(30000, scene.dialogue.length * 130));
     ramadanSceneWatchdogTimer = window.setTimeout(() => {
