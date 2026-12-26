@@ -5,6 +5,7 @@ export const MAX_RAMADAN_SCENES = 50;
 export const MAX_RAMADAN_CHOICES = 8;
 export const MAX_RAMADAN_CHILD_NAME = 80;
 export const RAMADAN_CHILD_OFFER_PRICE = "20 ج";
+export const RAMADAN_EID_SONG_PRICE = "20 ج";
 
 export const RAMADAN_SUPPORT_CONTACTS = Object.freeze([
   Object.freeze({ display: "01141754681", international: "201141754681" }),
@@ -20,6 +21,16 @@ export function buildRamadanChildOfferMessage({ childName = "", episodeTitle = "
 export function buildRamadanChildOfferHref(international, details = {}) {
   const digits = String(international ?? "").replace(/\D/g, "");
   return `https://wa.me/${digits}?text=${encodeURIComponent(buildRamadanChildOfferMessage(details))}`;
+}
+
+export function buildRamadanEidSongMessage({ childName = "" } = {}) {
+  const child = cleanLine(childName, MAX_RAMADAN_CHILD_NAME) || "طفلي";
+  return `مرحبًا فريق نبض، أرغب في حجز اسم طفلي في أغنية العيد مقابل سعر رمزي ${RAMADAN_EID_SONG_PRICE} فقط. اسم الطفل: ${child}.`;
+}
+
+export function buildRamadanEidSongHref(international, details = {}) {
+  const digits = String(international ?? "").replace(/\D/g, "");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(buildRamadanEidSongMessage(details))}`;
 }
 
 export const DEFAULT_RAMADAN_EPISODES = Object.freeze([

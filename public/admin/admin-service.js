@@ -274,7 +274,8 @@ export function defaultSectionsConfig() {
   return {
     hiddenSections: [],
     adEnabled: false,
-    adAllowedViews: [...AD_ELIGIBLE_VIEWS]
+    adAllowedViews: [...AD_ELIGIBLE_VIEWS],
+    eidSongBannerEnabled: true
   };
 }
 
@@ -291,7 +292,8 @@ export function normalizeSectionsConfig(raw) {
   return {
     hiddenSections,
     adEnabled: raw.adEnabled === true,
-    adAllowedViews
+    adAllowedViews,
+    eidSongBannerEnabled: raw.eidSongBannerEnabled !== false
   };
 }
 

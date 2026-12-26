@@ -105,10 +105,13 @@ import {
 } from "./data/prophets.js";
 import { createSectionController } from "./app/section-controller.js";
 import {
+  RAMADAN_EID_SONG_PRICE,
   RAMADAN_PROGRESS_STORAGE_KEY,
   RAMADAN_SUPPORT_CONTACTS,
   buildRamadanChildOfferHref,
   buildRamadanChildOfferMessage,
+  buildRamadanEidSongHref,
+  buildRamadanEidSongMessage,
   buildYouTubeEmbedUrl,
   extractYouTubeId,
   formatRamadanQuizChoices,
@@ -1160,6 +1163,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       </a>`;
   }).join("");
   const ramadanChildOfferDefaultMessage = buildRamadanChildOfferMessage();
+  const ramadanEidOfferActions = RAMADAN_SUPPORT_CONTACTS.map(({ display, international }) => {
+    const waHref = buildRamadanEidSongHref(international);
+    return `
+      <a class="plan-wa-btn" href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer"
+        data-ramadan-eid-offer="${international}" data-ramadan-eid-offer-display="${display}"
+        aria-label="حجز أغنية العيد (${RAMADAN_EID_SONG_PRICE}) عبر واتساب على الرقم ${display} — يفتح في نافذة جديدة">
+        <span class="plan-wa-icon" aria-hidden="true"><i data-lucide="message-circle"></i></span>
+        <span class="plan-wa-copy">
+          <small>اضغط للحجز عبر واتساب</small>
+          <strong class="plan-wa-number" dir="ltr">${display}</strong>
+        </span>
+        <i data-lucide="chevron-left" class="plan-wa-chevron" aria-hidden="true"></i>
+      </a>`;
+  }).join("");
+  const ramadanEidOfferDefaultMessage = buildRamadanEidSongMessage();
   const ramadanView = addView(RAMADAN_VIEW, "learning-view dynamic-view ramadan-view", `
     <div class="learning-heading">
       <div>
@@ -1181,6 +1199,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       <span class="ramadan-progress-chip" id="ramadanProgressChip">0 من 0 حلقات مكتملة</span>
     </div>
     <p class="form-status ramadan-status" id="ramadanStatus" role="status" aria-live="polite"></p>
+    <section class="ramadan-eid-banner" id="ramadanEidBanner" aria-labelledby="ramadanEidTitle"${adminSectionsConfig.eidSongBannerEnabled === false ? " hidden" : ""}>
+      <div class="ramadan-eid-copy">
+        <span class="ramadan-eid-kicker"><i data-lucide="sparkles" aria-hidden="true"></i> باقة العيد الموسمية</span>
+        <h3 id="ramadanEidTitle">بادر بالحجز: أضف اسم طفلك في أغنية العيد مقابل سعر رمزي 20 ج فقط</h3>
+        <p>أغنية عيد خاصة تحمل اسم طفلك وتزرع البهجة في قلبه. اكتب اسم الطفل ثم أرسل الرسالة الجاهزة عبر واتساب، وسيتواصل معك فريق نبض لتأكيد الحجز والتفعيل يدويًا.</p>
+        <ul class="ramadan-eid-points">
+          <li><i data-lucide="check" aria-hidden="true"></i><span>اسم طفلك يظهر داخل أغنية العيد.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>سعر رمزي ${RAMADAN_EID_SONG_PRICE} فقط دون أي رسوم إضافية.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>حجز وتنسيق مباشر عبر واتساب دون بوابة دفع.</span></li>
+        </ul>
+      </div>
+      <div class="ramadan-eid-booking">
+        <div class="ramadan-child-fields">
+          <label for="ramadanEidChildNameInput">اسم الطفل في الأغنية</label>
+          <input id="ramadanEidChildNameInput" type="text" maxlength="80" placeholder="مثال: يوسف" autocomplete="off">
+        </div>
+        <div class="ramadan-child-message">
+          <span><i data-lucide="message-square-text" aria-hidden="true"></i> الرسالة الجاهزة</span>
+          <p id="ramadanEidOfferPreview">${escapeHtml(ramadanEidOfferDefaultMessage)}</p>
+        </div>
+        <div class="plan-activate">
+          <p class="plan-activate-label"><i data-lucide="message-circle" aria-hidden="true"></i> احجز أغنية العيد عبر واتساب</p>
+          <div class="plan-wa-actions" role="group" aria-label="أرقام حجز أغنية العيد عبر واتساب">
+            ${ramadanEidOfferActions}
+          </div>
+          <p class="plan-activate-note">اضغط على الرقم المناسب لفتح واتساب بالرسالة الجاهزة متضمنة اسم الطفل والسعر ${RAMADAN_EID_SONG_PRICE}. الحجز والتنسيق يتمان يدويًا عبر فريق نبض.</p>
+        </div>
+      </div>
+    </section>
     <div class="ramadan-panel" data-ramadan-panel="episodes">
       <div class="ramadan-layout">
         <aside class="ramadan-episode-panel" aria-label="قائمة الحلقات">
@@ -1197,6 +1244,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
     <div class="ramadan-panel" data-ramadan-panel="plans" hidden>
       <section class="ramadan-seasonal" aria-labelledby="ramadanSeasonalTitle">
+        <p class="ramadan-seasonal-motto">
+          <i data-lucide="moon-star" aria-hidden="true"></i>
+          <span>تابع دائماً موقع نبض لإسعاد وتعلّم طفلك المبادئ السليمة وإدخال السرور في قلوبهم.</span>
+        </p>
         <div class="ramadan-seasonal-head">
           <div>
             <span class="view-kicker">موسم رمضان</span>
@@ -1436,6 +1487,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button class="soft-action" id="adminRamadanNewBtn" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> إضافة حلقة جديدة</button>
         </div>
         <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مع الخادم عند توفره.</p>
+        <form class="admin-form" id="adminRamadanBannerForm">
+          <fieldset class="admin-section-fieldset">
+            <legend>بانر أغنية العيد</legend>
+            <label class="admin-switch"><input type="checkbox" id="adminEidSongBannerEnabled" name="eidSongBannerEnabled"> إظهار بانر «بادر بالحجز: أضف اسم طفلك في أغنية العيد»</label>
+            <p class="admin-hint">يظهر البانر داخل قسم «كارتونات رمضانية» في تبويبي «الحلقات التفاعلية» و«الاشتراكات الموسمية»، ويتضمن أزرار واتساب برسالة جاهزة تشمل السعر 20 ج واسم الطفل. أزل التحديد ثم اضغط حفظ لإخفائه.</p>
+            <div class="admin-form-actions"><button class="primary-btn" type="submit">حفظ حالة بانر أغنية العيد</button></div>
+            <p class="form-status" id="adminRamadanBannerStatus" role="status" aria-live="polite"></p>
+          </fieldset>
+        </form>
         <p class="form-status" id="adminRamadanStatus" role="status" aria-live="polite"></p>
         <div class="catalog-list" id="adminRamadanList"></div>
         <details class="admin-add-box" id="adminRamadanFormBox">
@@ -2038,6 +2098,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderAdminRamadanPanel() {
     if (!isCurrentAdmin()) return;
+    const bannerToggle = adminView.querySelector("#adminEidSongBannerEnabled");
+    if (bannerToggle) bannerToggle.checked = adminSectionsConfig.eidSongBannerEnabled !== false;
     const listEl = adminView.querySelector("#adminRamadanList");
     if (!listEl) return;
     ramadanEpisodes = normalizeRamadanEpisodes(ramadanEpisodes);
@@ -2512,6 +2574,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    if (formId === "adminRamadanBannerForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminRamadanBannerStatus");
+      const toggle = target.querySelector("#adminEidSongBannerEnabled");
+      const enabled = toggle ? toggle.checked : adminSectionsConfig.eidSongBannerEnabled !== false;
+      const nextConfig = await applyAdminSectionsConfig({ ...adminSectionsConfig, eidSongBannerEnabled: enabled });
+      renderAdminRamadanPanel();
+      renderAdminSectionsPanel();
+      let note = "تم الحفظ محليًا.";
+      try {
+        await pushRemoteAdminSections(profile, nextConfig);
+        note = "تم الحفظ والمزامنة مع الخادم.";
+      } catch (error) {
+        const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
+        note = unauthorized
+          ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
+          : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+      }
+      if (status) status.textContent = `تم ${enabled ? "إظهار" : "إخفاء"} بانر أغنية العيد — ${note}`;
+      return;
+    }
+
     if (formId === "adminSubscriptionForm") {
       event.preventDefault();
       const profile = requireAdminAction();
@@ -2559,7 +2645,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (input.checked) adAllowedViews.push(input.dataset.adminAdView);
       });
       const adEnabled = Boolean(target.querySelector("#adminAdEnabled")?.checked);
-      const nextConfig = await applyAdminSectionsConfig({ hiddenSections, adEnabled, adAllowedViews });
+      const eidSongBannerEnabled = adminSectionsConfig.eidSongBannerEnabled !== false;
+      const nextConfig = await applyAdminSectionsConfig({ hiddenSections, adEnabled, adAllowedViews, eidSongBannerEnabled });
       renderAdminSectionsPanel();
       let note = "تم الحفظ محليًا.";
       try {
@@ -2959,6 +3046,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     adminSectionsConfig = persist ? writeAdminSections(normalized) : normalized;
     applySectionVisibility();
     updateAdSlot();
+    syncRamadanEidBannerVisibility();
     const activeView = appStore.getState().activeView;
     if (isSectionHidden(activeView)) {
       showToast("تم إخفاء القسم الحالي؛ تم الرجوع إلى الرئيسية.");
@@ -6250,6 +6338,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function syncRamadanEidBannerVisibility() {
+    const banner = ramadanView.querySelector("#ramadanEidBanner");
+    if (!banner) return;
+    banner.hidden = adminSectionsConfig.eidSongBannerEnabled === false;
+  }
+
+  function syncRamadanEidBanner({ prefillFromEpisode = false } = {}) {
+    syncRamadanEidBannerVisibility();
+    const childInput = ramadanView.querySelector("#ramadanEidChildNameInput");
+    if (!childInput) return;
+    if (prefillFromEpisode && !childInput.value.trim()) {
+      const activeEpisode = getActiveRamadanEpisode();
+      if (activeEpisode?.childName) childInput.value = activeEpisode.childName;
+    }
+    const details = { childName: childInput.value };
+    const message = buildRamadanEidSongMessage(details);
+    const preview = ramadanView.querySelector("#ramadanEidOfferPreview");
+    if (preview) preview.textContent = message;
+    ramadanView.querySelectorAll("[data-ramadan-eid-offer]").forEach((link) => {
+      const international = link.dataset.ramadanEidOffer || "";
+      const display = link.dataset.ramadanEidOfferDisplay || international;
+      link.href = buildRamadanEidSongHref(international, details);
+      link.setAttribute("aria-label", `حجز أغنية العيد (${RAMADAN_EID_SONG_PRICE}) عبر واتساب على الرقم ${display} — يفتح في نافذة جديدة`);
+    });
+  }
+
   function renderRamadan() {
     ramadanEpisodes = normalizeRamadanEpisodes(ramadanEpisodes);
     const visible = getVisibleRamadanEpisodes(ramadanEpisodes);
@@ -6282,6 +6396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRamadanEpisodeList();
     renderRamadanPlayer();
     syncRamadanChildOffer();
+    syncRamadanEidBanner();
   }
 
   function selectRamadanEpisode(episodeId, { autoStart = false } = {}) {
@@ -6303,6 +6418,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRamadanScreens();
     renderRamadanEpisodeList();
     renderRamadanPlayer();
+    syncRamadanEidBanner({ prefillFromEpisode: true });
     if (autoStart) startRamadanPlayback();
     else setRamadanStatus("", "");
   }
@@ -6463,7 +6579,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         ramadanScreen = nextScreen;
         renderRamadanScreens();
-        if (nextScreen === "plans") syncRamadanChildOffer({ prefillFromEpisode: true });
+        if (nextScreen === "plans") {
+          syncRamadanChildOffer({ prefillFromEpisode: true });
+          syncRamadanEidBanner({ prefillFromEpisode: true });
+        }
         if (nextScreen === "episodes") renderRamadanPlayer();
       }
       return;
@@ -6535,6 +6654,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ramadanScreen = "plans";
       renderRamadanScreens();
       syncRamadanChildOffer({ prefillFromEpisode: true });
+      syncRamadanEidBanner({ prefillFromEpisode: true });
       return;
     }
 
@@ -6559,6 +6679,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const childOfferLink = target.closest("[data-ramadan-child-offer]");
     if (childOfferLink) {
       syncRamadanChildOffer();
+      return;
+    }
+
+    const eidOfferLink = target.closest("[data-ramadan-eid-offer]");
+    if (eidOfferLink) {
+      syncRamadanEidBanner();
       return;
     }
 
@@ -6589,6 +6715,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!target) return;
     if (target.id === "ramadanChildNameInput" || target.id === "ramadanChildEpisodeInput") {
       syncRamadanChildOffer();
+      return;
+    }
+    if (target.id === "ramadanEidChildNameInput") {
+      syncRamadanEidBanner();
     }
   });
 
