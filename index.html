@@ -87,6 +87,7 @@
       <button class="nav-item" data-view="دوراتي"><i data-lucide="book-open"></i><span>دوراتي</span><b class="nav-badge" id="coursesBadge" hidden>0</b></button>
       <button class="nav-item" data-view="المكتبة"><i data-lucide="library"></i><span>المكتبة</span></button>
       <button class="nav-item" data-view="الاختبارات"><i data-lucide="clipboard-check"></i><span>الاختبارات</span></button>
+      <button class="nav-item" data-view="مراجعة أخطائي"><i data-lucide="rotate-ccw"></i><span>مراجعة أخطائي</span><b class="nav-badge" id="mistakesBadge" hidden>0</b></button>
       <button class="nav-item" data-view="الجدول"><i data-lucide="calendar-days"></i><span>الجدول</span></button>
       <button class="nav-item" data-view="الرسائل"><i data-lucide="messages-square"></i><span>الرسائل</span></button>
 
@@ -206,7 +207,14 @@
             <button class="daily-drill-option" type="button" data-drill-choice="1"><span class="daily-drill-option-letter">ب</span><span>Thank you</span></button>
             <button class="daily-drill-option" type="button" data-drill-choice="2"><span class="daily-drill-option-letter">ج</span><span>Sorry</span></button>
           </div>
-          <p class="daily-drill-feedback" id="dailyDrillFeedback" role="status" aria-live="polite"></p>
+          <div class="daily-drill-foot">
+            <p class="daily-drill-feedback" id="dailyDrillFeedback" role="status" aria-live="polite"></p>
+            <button class="text-btn daily-drill-review-link" type="button" data-go-view="مراجعة أخطائي">
+              <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+              <span>مراجعة أخطائي</span>
+              <b class="daily-drill-review-count" id="dailyDrillReviewCount" hidden>0</b>
+            </button>
+          </div>
         </div>
       </section>
 

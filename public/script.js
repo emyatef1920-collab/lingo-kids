@@ -744,6 +744,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="catalog-list" id="testsList"></div>
     <h3 class="subheading">آخر النتائج</h3><div class="catalog-list" id="quizResultsList"></div>
   `);
+  const mistakesView = addView("مراجعة أخطائي", "learning-view dynamic-view mistake-review-view", `
+    <div class="learning-heading"><div><span class="view-kicker">تعلّم من أخطائك</span><h2>مراجعة أخطائي</h2>
+    <p>نجمع هنا الأسئلة والكلمات التي أخطأت فيها في «تمرين اليوم» أو الاختبارات. اضغط «إعادة المحاولة» وأجب بشكل صحيح ليُحذف العنصر بعد إتقانه.</p></div><div class="adult-mascot" aria-hidden="true">🎯</div></div>
+    <div class="mistake-review-summary"><span class="mistake-review-count" id="mistakeReviewCount" role="status" aria-live="polite"></span></div>
+    <div class="mistake-review-list" id="mistakeReviewList"></div>
+  `);
   const scheduleView = addView("الجدول", "learning-view dynamic-view", `
     <div class="learning-heading"><div><span class="view-kicker">خطتك القادمة</span><h2>جدولي</h2>
     <p>أضف موعدًا للدراسة أو الاختبارات، ثم راجعه أو احذفه من قائمتك.</p></div><div class="adult-mascot" aria-hidden="true">🗓️</div></div>
@@ -1016,8 +1022,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         testView.querySelector("#quizResult").textContent = "أجيبي عن جميع الأسئلة أولًا.";
         return;
       }
-      const score = answers.reduce((total, answer, index) =>
-        total + (Number(answer.value) === test.questions[index].answerIndex ? 1 : 0), 0);
+      const score = test.questions.reduce((total, question, index) => {
+        const isCorrect = Number(answers[index].value) === question.answerIndex;
+        const mistakeId = `quiz:${audience}:${languageId}:${levelId}:${test.id}:${index}`;
+        if (isCorrect) {
+          removeMistake(mistakeId);
+          return total + 1;
+        }
+        recordMistake({
+          id: mistakeId,
+          kind: "quiz",
+          prompt: question.prompt,
+          choices: question.choices,
+          answer: question.answerIndex,
+          source: test.title,
+          context: `${course.language} · ${level.label}`
+        });
+        return total;
+      }, 0);
       testView.querySelector("#quizResult").textContent = `نتيجتك: ${score} من ${test.questions.length}`;
       appStore.addQuizResult({
         id: `${test.id}-${Date.now()}`,
@@ -2153,9 +2175,201 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     button.classList.add("is-wrong");
     button.disabled = true;
+    recordMistake({
+      id: `drill:${dailyDrillQuestions.indexOf(question)}`,
+      kind: "drill",
+      prompt: question.prompt,
+      choices: question.choices,
+      answer: question.answer,
+      source: "تمرين اليوم"
+    });
     const feedbackEl = document.getElementById("dailyDrillFeedback");
     feedbackEl.className = "daily-drill-feedback is-error";
-    feedbackEl.textContent = "إجابة غير صحيحة، جرّب خيارًا آخر.";
+    feedbackEl.textContent = "إجابة غير صحيحة، جرّب خيارًا آخر. أضفنا السؤال إلى «مراجعة أخطائي».";
+  });
+
+  const MISTAKE_REVIEW_STORAGE_KEY = "nabd.mistakeReview.v1";
+
+  function readMistakes() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MISTAKE_REVIEW_STORAGE_KEY) || "[]");
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item) =>
+        item && typeof item.id === "string" && typeof item.prompt === "string" &&
+        Array.isArray(item.choices) && item.choices.length > 0 &&
+        Number.isInteger(item.answer) && item.answer >= 0 && item.answer < item.choices.length
+      );
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function writeMistakes(items) {
+    try {
+      localStorage.setItem(MISTAKE_REVIEW_STORAGE_KEY, JSON.stringify(items));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function updateMistakesBadge(count = readMistakes().length) {
+    const badge = document.getElementById("mistakesBadge");
+    if (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    }
+    const inlineCount = document.getElementById("dailyDrillReviewCount");
+    if (inlineCount) {
+      inlineCount.textContent = String(count);
+      inlineCount.hidden = count === 0;
+    }
+  }
+
+  function recordMistake(mistake) {
+    const items = readMistakes();
+    const now = new Date().toISOString();
+    const index = items.findIndex((item) => item.id === mistake.id);
+    if (index >= 0) {
+      const existing = items[index];
+      items[index] = {
+        ...existing,
+        ...mistake,
+        missedAt: existing.missedAt || now,
+        lastMissedAt: now,
+        attempts: (Number(existing.attempts) || 1) + 1
+      };
+    } else {
+      items.push({ ...mistake, missedAt: now, lastMissedAt: now, attempts: 1 });
+    }
+    if (!writeMistakes(items)) return false;
+    renderMistakeReview();
+    return true;
+  }
+
+  function removeMistake(id) {
+    const items = readMistakes();
+    const next = items.filter((item) => item.id !== id);
+    if (next.length === items.length) return false;
+    if (!writeMistakes(next)) return false;
+    renderMistakeReview();
+    return true;
+  }
+
+  function refreshMistakeReviewUI() {
+    renderMistakeReview();
+  }
+
+  function renderMistakeReview() {
+    const listEl = mistakesView.querySelector("#mistakeReviewList");
+    const countEl = mistakesView.querySelector("#mistakeReviewCount");
+    if (!listEl || !countEl) return;
+    const items = readMistakes().sort((first, second) =>
+      new Date(second.lastMissedAt || second.missedAt || 0) - new Date(first.lastMissedAt || first.missedAt || 0));
+    updateMistakesBadge(items.length);
+    countEl.textContent = items.length
+      ? `لديك ${formatArabicCount(items.length, "عنصر واحد", "عنصران", "عناصر", "عنصرًا")} للمراجعة حتى تتقنه.`
+      : "";
+    if (!items.length) {
+      listEl.innerHTML = `
+        <div class="empty-state mistake-review-empty">
+          <span class="mistake-review-empty-icon" aria-hidden="true"><i data-lucide="circle-check"></i></span>
+          <p>لا توجد أخطاء للمراجعة حتى الآن. عندما تخطئ في سؤال في «تمرين اليوم» أو في أحد الاختبارات سيظهر هنا تلقائيًا لتعيد المحاولة وتتقنه.</p>
+          <div class="mistake-review-empty-actions">
+            <button class="catalog-open-btn" type="button" data-go-view="الرئيسية">اذهب إلى تمرين اليوم</button>
+            <button class="catalog-open-btn" type="button" data-go-view="الاختبارات">تصفّح الاختبارات</button>
+          </div>
+        </div>`;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+    listEl.innerHTML = items.map((item) => {
+      const isDrill = item.kind === "drill";
+      const meta = isDrill
+        ? "سؤال من تمرين اليوم"
+        : [item.source, item.context].filter(Boolean).join(" · ");
+      return `
+        <article class="mistake-card" data-mistake-id="${escapeHtml(item.id)}">
+          <div class="mistake-card-head">
+            <span class="mistake-source ${isDrill ? "is-drill" : "is-quiz"}">
+              <i data-lucide="${isDrill ? "timer" : "clipboard-check"}" aria-hidden="true"></i>
+              ${isDrill ? "تمرين اليوم" : "اختبار"}
+            </span>
+            <span class="mistake-context">${escapeHtml(meta)}</span>
+          </div>
+          <h3 class="mistake-prompt">${escapeHtml(item.prompt)}</h3>
+          <div class="mistake-choices" role="group" aria-label="خيارات الإجابة" hidden>
+            ${item.choices.map((choice, index) => `
+              <button class="mistake-choice" type="button" data-mistake-choice="${index}">
+                <span class="mistake-choice-letter">${DAILY_DRILL_OPTION_LETTERS[index] || index + 1}</span>
+                <span>${escapeHtml(choice)}</span>
+              </button>
+            `).join("")}
+          </div>
+          <p class="mistake-feedback" role="status" aria-live="polite"></p>
+          <div class="mistake-card-foot">
+            <button class="primary-btn mistake-retry-btn" type="button" data-retry-mistake="${escapeHtml(item.id)}" aria-expanded="false">
+              <i data-lucide="rotate-ccw" aria-hidden="true"></i> إعادة المحاولة
+            </button>
+          </div>
+        </article>
+      `;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  mistakesView.addEventListener("click", (event) => {
+    const retryButton = event.target.closest("[data-retry-mistake]");
+    if (retryButton) {
+      const card = retryButton.closest(".mistake-card");
+      const choicesEl = card?.querySelector(".mistake-choices");
+      if (!choicesEl) return;
+      const willShow = choicesEl.hidden;
+      choicesEl.hidden = !willShow;
+      retryButton.setAttribute("aria-expanded", String(willShow));
+      if (willShow) {
+        const feedbackEl = card.querySelector(".mistake-feedback");
+        if (feedbackEl) {
+          feedbackEl.className = "mistake-feedback";
+          feedbackEl.textContent = "";
+        }
+        choicesEl.querySelector(".mistake-choice:not(:disabled)")?.focus();
+      }
+      return;
+    }
+    const choiceButton = event.target.closest("[data-mistake-choice]");
+    if (!choiceButton || choiceButton.disabled) return;
+    const card = choiceButton.closest(".mistake-card");
+    const item = readMistakes().find((entry) => entry.id === card?.dataset.mistakeId);
+    if (!card || !item) return;
+    const choicesEl = card.querySelector(".mistake-choices");
+    const feedbackEl = card.querySelector(".mistake-feedback");
+    const cardRetryButton = card.querySelector("[data-retry-mistake]");
+    if (Number(choiceButton.dataset.mistakeChoice) === item.answer) {
+      choiceButton.classList.add("is-correct");
+      choicesEl.querySelectorAll(".mistake-choice").forEach((button) => { button.disabled = true; });
+      if (feedbackEl) {
+        feedbackEl.className = "mistake-feedback is-success";
+        feedbackEl.textContent = "أحسنت! إجابة صحيحة، تم إتقان هذا العنصر وحذفه من قائمة المراجعة.";
+      }
+      if (cardRetryButton) {
+        cardRetryButton.disabled = true;
+        cardRetryButton.setAttribute("aria-expanded", "false");
+      }
+      showToast("أحسنت! أتقنت العنصر وحُذف من «مراجعة أخطائي».");
+      window.setTimeout(() => {
+        if (removeMistake(item.id)) return;
+        showToast("تعذّر حفظ التقدم. حاول مرة أخرى.");
+        refreshMistakeReviewUI();
+      }, 650);
+      return;
+    }
+    choiceButton.classList.add("is-wrong");
+    choiceButton.disabled = true;
+    if (feedbackEl) {
+      feedbackEl.className = "mistake-feedback is-error";
+      feedbackEl.textContent = "إجابة غير صحيحة، حاول مرة أخرى.";
+    }
   });
 
   renderKidsLessons();
@@ -2167,6 +2381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderTales();
   renderNovelManager();
   renderTests();
+  renderMistakeReview();
   renderSchedule();
   renderMessages();
   renderHome();
@@ -3858,6 +4073,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "المكتبة": renderLibrary,
     "مكتبة الحكايات": renderTales,
     "الاختبارات": renderTests,
+    "مراجعة أخطائي": renderMistakeReview,
     "الجدول": renderSchedule,
     "الرسائل": renderMessages,
     "تعلم الأطفال": () => {
