@@ -1,5 +1,8 @@
 import { getFirebaseModule } from "./firebase-app.js";
+import { firebaseConfig } from "./firebase-config.js";
 import { withAdminStatus } from "../admin/admin-config.js";
+
+const DEFAULT_PROFILE_PHOTO_URL = "avatar.svg";
 
 let firebaseAuthPromise;
 let phoneRecaptchaVerifier;
@@ -172,16 +175,40 @@ export async function uploadProfilePhoto(file) {
     throw new Error("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
   }
 
-  const { app, sdk: storageSdk } = await getFirebaseModule("firebase-storage");
-  const storage = storageSdk.getStorage(app);
-  const extension = file.type.split("/")[1];
-  const photoRef = storageSdk.ref(storage, `profile-photos/${user.uid}/${Date.now()}.${extension}`);
-  await storageSdk.uploadBytes(photoRef, file, {
-    contentType: file.type,
-    cacheControl: "public,max-age=3600"
-  });
-  const photoUrl = await storageSdk.getDownloadURL(photoRef);
-  const { sdk: authSdk } = await getFirebaseModule("firebase-auth");
-  await authSdk.updateProfile(user, { photoURL: photoUrl });
-  return toProfile(user);
+  const profileBeforeUpload = await toProfile(user);
+  let app;
+  let storage;
+  let bucket = firebaseConfig.storageBucket || "";
+  try {
+    const storageModule = await getFirebaseModule("firebase-storage");
+    app = storageModule.app;
+    const storageSdk = storageModule.sdk;
+    storage = storageSdk.getStorage(app);
+    bucket = storage?.app?.options?.storageBucket || app?.options?.storageBucket || bucket;
+    const extension = file.type.split("/")[1];
+    const photoRef = storageSdk.ref(storage, `profile-photos/${user.uid}/${Date.now()}.${extension}`);
+    await storageSdk.uploadBytes(photoRef, file, {
+      contentType: file.type,
+      cacheControl: "public,max-age=3600"
+    });
+    const photoUrl = await storageSdk.getDownloadURL(photoRef);
+    const { sdk: authSdk } = await getFirebaseModule("firebase-auth");
+    await authSdk.updateProfile(user, { photoURL: photoUrl });
+    return toProfile(user);
+  } catch (error) {
+    const errorCode = error?.code ?? "غير متاح";
+    const serverResponse = error?.serverResponse ?? "غير متاح";
+    const usedBucket = bucket || "غير متاح";
+    console.error(
+      `[نبض] فشل رفع/تحديث صورة الملف الشخصي في Firebase Storage — error.code: ${errorCode} — error.serverResponse: ${serverResponse} — bucket: ${usedBucket}`,
+      { code: errorCode, serverResponse, bucket: usedBucket },
+      error
+    );
+    return withAdminStatus(Object.freeze({
+      ...profileBeforeUpload,
+      photoUrl: DEFAULT_PROFILE_PHOTO_URL,
+      photoUploadFallback: true,
+      photoUploadErrorCode: error?.code || ""
+    }));
+  }
 }

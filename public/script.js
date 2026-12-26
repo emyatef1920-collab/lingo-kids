@@ -7186,9 +7186,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     status.textContent = "جارٍ رفع الصورة...";
     try {
       const profile = await uploadProfilePhoto(file);
-      chatProfileReadyUid = null;
+      chatProfileReadyUid = profile.photoUploadFallback ? profile.uid : null;
       appStore.setProfile(profile);
       renderMessages();
+      if (profile.photoUploadFallback) {
+        const message = "تعذّر رفع الصورة إلى Firebase Storage؛ تم استخدام الصورة الافتراضية مؤقتًا على هذا الجهاز. يمكنك إعادة المحاولة لاحقًا.";
+        status.textContent = message;
+        showToast(message);
+        return;
+      }
       await syncChatProfile(profile);
       chatProfileReadyUid = profile.uid;
       renderMessages();
