@@ -1396,7 +1396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="admin-shell" id="adminShell" hidden>
       <div class="learning-heading">
         <div><span class="view-kicker">صلاحيات الإدارة</span><h2>لوحة الإدارة</h2>
-        <p>إدارة المستخدمين والدروس والاختبارات والقراءات والاشتراكات والأقسام وحاوية الإعلانات. العمليات الحساسة تُتحقق من صلاحية الأدمن على الخادم عبر Cloud Functions.</p></div>
+        <p>إدارة المستخدمين والدروس والاختبارات والقراءات والاشتراكات والأقسام وحاوية الإعلانات. العمليات الحساسة تُتحقق من صلاحية الأدمن عبر قواعد Firestore المباشرة (وتُستخدم Cloud Functions عند توفرها).</p></div>
         <div class="adult-mascot" aria-hidden="true">🛡️</div>
       </div>
       <div class="admin-session-bar" id="adminSessionBar"></div>
@@ -1486,7 +1486,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h3>إدارة كارتونات رمضانية</h3>
           <button class="soft-action" id="adminRamadanNewBtn" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> إضافة حلقة جديدة</button>
         </div>
-        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مع الخادم عند توفره.</p>
+        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مباشرةً مع Firestore عند توفره.</p>
         <form class="admin-form" id="adminRamadanBannerForm">
           <fieldset class="admin-section-fieldset">
             <legend>بانر أغنية العيد</legend>
@@ -1561,7 +1561,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </section>
 
       <section class="admin-panel" data-admin-panel="settings" role="tabpanel" hidden>
-        <div class="admin-panel-head"><h3>إعدادات الأدمن</h3><button class="soft-action" id="reloadAdminSettings" type="button">مزامنة من الخادم</button></div>
+        <div class="admin-panel-head"><h3>إعدادات الأدمن</h3><button class="soft-action" id="reloadAdminSettings" type="button">مزامنة من Firestore</button></div>
         <div class="admin-status-card" id="adminIdentityCard"></div>
         <form class="admin-form admin-form-grid" id="adminAllowlistForm" novalidate>
           <label>إضافة بريد أدمن<input name="email" type="email" maxlength="254" placeholder="admin@example.com"></label>
@@ -1570,7 +1570,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </form>
         <p class="form-status" id="adminAllowlistStatus" role="status" aria-live="polite"></p>
         <div class="admin-allowlist" id="adminAllowlistList"></div>
-        <p class="admin-hint">تُحفظ القائمة في إعدادات الأدمن وتُزامَن إلى <code>adminConfig/allowlist</code>. المتغيرات البيئية للخادم <code>ADMIN_EMAILS</code> و<code>ADMIN_UIDS</code> تُقرأ أيضًا في Cloud Functions. بريد الأدمن يجب أن يكون موثّقًا (Google أو بريد مُتحقق منه).</p>
+        <p class="admin-hint">تُحفظ القائمة محليًا وتُكتب مباشرةً في <code>adminConfig/allowlist</code> عبر Firestore Client SDK، ويقرأ التحقق من الصلاحيات القائمة مباشرةً من Firestore أو من إعدادات الصفحة الثابتة دون استدعاء Cloud Functions. بريد الأدمن يجب أن يكون موثّقًا (Google أو بريد مُتحقق منه).</p>
         <p class="admin-hint">رمز قفل الإعدادات ولوحة الإدارة (طبقة الحماية الإضافية للأدمن) يُدار من <button class="text-action" type="button" data-go-view="الإعدادات">الإعدادات</button>.</p>
         <div class="admin-danger-zone">
           <button class="text-action" id="adminResetLocalContent" type="button">مسح تخصيصات المحتوى المحلية</button>
@@ -1623,7 +1623,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       updateAdSlot();
       const status = adminView?.querySelector("#adminSectionsStatus");
       void pushRemoteAdminSections(profile, adminSectionsConfig)
-        .then(() => { if (status) status.textContent = "تم تحديث حالة الإعلانات ومزامنتها مع الخادم."; })
+        .then(() => { if (status) status.textContent = "تم تحديث حالة الإعلانات ومزامنتها مع Firestore."; })
         .catch((error) => { if (status) status.textContent = `تم تحديث حالة الإعلانات محليًا (لم تتوفر المزامنة: ${error.message}).`; });
       return Boolean(adminSectionsConfig.adEnabled);
     }
@@ -1719,7 +1719,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bar.innerHTML = `
       <span class="admin-session-chip"><i data-lucide="shield-check" aria-hidden="true"></i> أدمن موثّق</span>
       <span class="admin-session-meta">${escapeHtml(profile.name || profile.email || profile.uid)} · المصدر: ${escapeHtml(formatAdminSourceLabel(status.adminSource))}</span>
-      <span class="admin-session-meta">تعديلات المحتوى والأقسام تُطبَّق فورًا وتُزامَن مع الخادم عند توفره.</span>
+      <span class="admin-session-meta">تعديلات المحتوى والأقسام تُطبَّق فورًا وتُزامَن مباشرةً مع Firestore عند توفره.</span>
     `;
     if (window.lucide) window.lucide.createIcons();
   }
@@ -1768,7 +1768,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!profile || profile.isAnonymous || !hasFirebaseConfig()) return;
     const requestId = ++adminSessionRequestId;
     try {
-      const session = await fetchAdminSession();
+      const session = await fetchAdminSession(profile);
       const latest = appStore.getState().profile;
       if (requestId !== adminSessionRequestId || !latest || latest.uid !== profile.uid) return;
       if (!session.isAdmin) return;
@@ -1778,7 +1778,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         appStore.setProfile(nextProfile);
       }
     } catch (error) {
-      // الخادم غير متاح: يبقى الفحص المحلي الصارم (claim أو قائمة الأدمن) هو المرجع.
+      // تعذّرت قراءة Firestore: يبقى الفحص المحلي الصارم (claim أو قائمة الأدمن من الإعدادات) هو المرجع.
     }
   }
 
@@ -1904,12 +1904,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const remote = await pushRemoteAllowlist(profile, local);
       cacheRemoteAllowlist(remote);
-      note = "تم الحفظ والمزامنة مع الخادم.";
+      note = "تم الحفظ والمزامنة مع Firestore.";
     } catch (error) {
       const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
       note = unauthorized
-        ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
-        : `تم الحفظ محليًا فقط (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+        ? "تم الحفظ محليًا؛ Firestore رفض المزامنة (غير مصرح)."
+        : `تم الحفظ محليًا فقط (تعذّرت المزامنة مع Firestore: ${error.message}).`;
     }
     if (statusEl) statusEl.textContent = `${successMessage} — ${note}`;
     syncAdminAccess();
@@ -2059,19 +2059,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     const profile = appStore.getState().profile;
     const status = adminStatusElement("adminAllowlistStatus");
     if (!profile || profile.isAnonymous || !hasFirebaseConfig()) return;
-    if (status) status.textContent = "جارٍ مزامنة إعدادات الأدمن من الخادم...";
+    if (status) status.textContent = "جارٍ مزامنة إعدادات الأدمن من Firestore...";
     try {
-      const session = await fetchAdminSession();
+      const session = await fetchAdminSession(profile);
       if (session.isAdmin) {
         if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
         const latest = appStore.getState().profile;
         if (latest && latest.uid === profile.uid) appStore.setProfile(markServerAdmin(latest, true));
-        if (status) status.textContent = "تمت المزامنة مع الخادم.";
+        if (status) status.textContent = "تمت المزامنة مع Firestore.";
       } else if (status) {
-        status.textContent = "الخادم لا يعتبر هذا الحساب أدمن حاليًا؛ تُعتمد القائمة المحلية والإعدادات المتاحة.";
+        status.textContent = "قائمة أدمن Firestore لا تعتبر هذا الحساب أدمن حاليًا؛ تُعتمد القائمة المحلية والإعدادات الثابتة المتاحة.";
       }
     } catch (error) {
-      if (status) status.textContent = `تعذّرت المزامنة مع الخادم: ${error.message}`;
+      if (status) status.textContent = `تعذّرت قراءة قائمة الأدمن من Firestore: ${error.message}`;
     }
     renderAdminIdentityCard();
     renderAdminAllowlist();
@@ -2176,16 +2176,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!profile) return false;
     ramadanEpisodes = writeRamadanEpisodes(nextList);
     refreshContentAfterAdminChange();
-    if (statusEl) statusEl.textContent = `${successMessage} — تم الحفظ محليًا، جارٍ المزامنة مع الخادم...`;
+    if (statusEl) statusEl.textContent = `${successMessage} — تم الحفظ محليًا، جارٍ المزامنة مع Firestore...`;
     let note = "تم الحفظ محليًا.";
     try {
       await pushRemoteRamadanEpisodes(profile, ramadanEpisodes);
-      note = "تم الحفظ والمزامنة مع الخادم.";
+      note = "تم الحفظ والمزامنة مع Firestore.";
     } catch (error) {
       const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
       note = unauthorized
-        ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
-        : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+        ? "تم الحفظ محليًا؛ Firestore رفض المزامنة (غير مصرح)."
+        : `تم الحفظ محليًا (تعذّرت المزامنة مع Firestore: ${error.message}).`;
     }
     if (statusEl) statusEl.textContent = `${successMessage} — ${note}`;
     return true;
@@ -2587,12 +2587,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       let note = "تم الحفظ محليًا.";
       try {
         await pushRemoteAdminSections(profile, nextConfig);
-        note = "تم الحفظ والمزامنة مع الخادم.";
+        note = "تم الحفظ والمزامنة مع Firestore.";
       } catch (error) {
         const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
         note = unauthorized
-          ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
-          : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+          ? "تم الحفظ محليًا؛ Firestore رفض المزامنة (غير مصرح)."
+          : `تم الحفظ محليًا (تعذّرت المزامنة مع Firestore: ${error.message}).`;
       }
       if (status) status.textContent = `تم ${enabled ? "إظهار" : "إخفاء"} بانر أغنية العيد — ${note}`;
       return;
@@ -2651,12 +2651,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       let note = "تم الحفظ محليًا.";
       try {
         await pushRemoteAdminSections(profile, nextConfig);
-        note = "تم الحفظ والمزامنة مع الخادم.";
+        note = "تم الحفظ والمزامنة مع Firestore.";
       } catch (error) {
         const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
         note = unauthorized
-          ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
-          : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+          ? "تم الحفظ محليًا؛ Firestore رفض المزامنة (غير مصرح)."
+          : `تم الحفظ محليًا (تعذّرت المزامنة مع Firestore: ${error.message}).`;
       }
       if (status) status.textContent = `تم حفظ إعدادات الأقسام والإعلانات — ${note}`;
       return;
@@ -2817,9 +2817,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       let note = "تم المسح محليًا.";
       try {
         await pushRemoteAdminContent(profile, adminContentOverlay);
-        note = "تم المسح ومزامنة الحالة الفارغة مع الخادم.";
+        note = "تم المسح ومزامنة الحالة الفارغة مع Firestore.";
       } catch (error) {
-        note = `تم المسح محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+        note = `تم المسح محليًا (تعذّرت المزامنة مع Firestore: ${error.message}).`;
       }
       if (status) status.textContent = `تم مسح تخصيصات المحتوى المحلية — ${note}`;
       return;
@@ -3063,12 +3063,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     let note = "تم الحفظ محليًا.";
     try {
       await pushRemoteAdminContent(profile, adminContentOverlay);
-      note = "تم الحفظ والمزامنة مع الخادم.";
+      note = "تم الحفظ والمزامنة مع Firestore.";
     } catch (error) {
       const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
       note = unauthorized
-        ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
-        : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+        ? "تم الحفظ محليًا؛ Firestore رفض المزامنة (غير مصرح)."
+        : `تم الحفظ محليًا (تعذّرت المزامنة مع Firestore: ${error.message}).`;
     }
     if (statusEl) statusEl.textContent = `${successMessage} — ${note}`;
     return true;

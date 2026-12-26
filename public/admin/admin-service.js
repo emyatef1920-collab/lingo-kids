@@ -3,6 +3,7 @@ import { normalizeRamadanEpisodes, normalizeRamadanSetting } from "../app/ramada
 import {
   ADMIN_EMAIL_PATTERN,
   ADMIN_UID_PATTERN,
+  getAdminAllowlistDetails,
   isAdminProfile,
   normalizeAdminEmail,
   normalizeAdminUid,
@@ -401,7 +402,7 @@ export function assertAdmin(profile) {
   }
 }
 
-/* ---------- المزامنة مع الخادم (best-effort) ---------- */
+/* ---------- المزامنة المباشرة مع Firestore (Client SDK) ---------- */
 
 async function callAdminFunction(name, data) {
   const { app, sdk } = await getFirebaseModule("firebase-functions");
@@ -416,16 +417,100 @@ async function getAdminFirestore() {
   return { db: sdk.getFirestore(app), sdk };
 }
 
-export async function fetchAdminSession() {
-  const result = await callAdminFunction("getAdminSession", {});
-  const session = {
-    isAdmin: result?.isAdmin === true,
-    source: typeof result?.source === "string" ? result.source : "none"
+function normalizeRemoteAllowlist(raw) {
+  return {
+    emails: [...new Set(splitAdminList(raw?.emails)
+      .map(normalizeAdminEmail)
+      .filter((email) => email.length <= 254 && ADMIN_EMAIL_PATTERN.test(email)))],
+    uids: [...new Set(splitAdminList(raw?.uids)
+      .map(normalizeAdminUid)
+      .filter((uid) => ADMIN_UID_PATTERN.test(uid)))]
   };
-  if (session.isAdmin && result?.allowlist && typeof result.allowlist === "object") {
-    session.allowlist = cacheRemoteAllowlist(result.allowlist);
+}
+
+function remoteTimestampToIso(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value?.toDate === "function") {
+    try {
+      return value.toDate().toISOString();
+    } catch (error) {
+      return "";
+    }
   }
+  if (typeof value?.seconds === "number") return new Date(value.seconds * 1000).toISOString();
+  return "";
+}
+
+function resolveDirectAdminSource(profile, allowlist) {
+  if (!profile || profile.isAnonymous) return "none";
+  if (profile.claimAdmin === true) return "claim";
+  const uid = normalizeAdminUid(profile.uid);
+  if (uid && allowlist.uids.includes(uid)) return "uid";
+  const email = normalizeAdminEmail(profile.email);
+  if (email && profile.emailVerified === true && allowlist.emails.includes(email)) return "email";
+  return "none";
+}
+
+async function getFirebaseAuthProfile() {
+  try {
+    const { app, sdk } = await getFirebaseModule("firebase-auth");
+    const user = sdk.getAuth(app).currentUser;
+    if (!user) return null;
+    return {
+      uid: user.uid,
+      email: user.email || "",
+      emailVerified: user.emailVerified === true,
+      isAnonymous: user.isAnonymous === true
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+export async function fetchAdminSession(profile = null) {
+  const activeProfile = profile && typeof profile === "object" ? profile : await getFirebaseAuthProfile();
+  if (!activeProfile || activeProfile.isAnonymous) {
+    return { isAdmin: false, source: "none" };
+  }
+
+  let remoteAllowlist = null;
+  try {
+    const { db, sdk } = await getAdminFirestore();
+    const snapshot = await sdk.getDoc(sdk.doc(db, "adminConfig", "allowlist"));
+    const snapshotExists = typeof snapshot?.exists === "function" ? snapshot.exists() : snapshot?.exists === true;
+    if (snapshotExists) {
+      const raw = snapshot.data() || {};
+      remoteAllowlist = {
+        ...normalizeRemoteAllowlist(raw),
+        updatedAt: remoteTimestampToIso(raw.updatedAt),
+        updatedBy: cleanString(raw.updatedBy, 200)
+      };
+      cacheRemoteAllowlist(remoteAllowlist);
+    }
+  } catch (error) {
+    // تعذّرت قراءة Firestore: يكمل الفحص بالقائمة الثابتة من الإعدادات والقائمة المحلية المخزّنة.
+  }
+
+  const allowlist = getAdminAllowlistDetails();
+  const source = resolveDirectAdminSource(activeProfile, allowlist);
+  const session = {
+    isAdmin: source !== "none",
+    source
+  };
+  if (session.isAdmin && remoteAllowlist) session.allowlist = remoteAllowlist;
   return session;
+}
+
+async function saveRemoteSiteSetting(profile, kind, payload) {
+  const { db, sdk } = await getAdminFirestore();
+  const updatedAt = typeof sdk.serverTimestamp === "function" ? sdk.serverTimestamp() : new Date().toISOString();
+  await sdk.setDoc(sdk.doc(db, "siteSettings", kind), {
+    ...payload,
+    updatedAt,
+    updatedBy: profile.uid || profile.email || ""
+  });
 }
 
 export async function fetchOwnSubscription(profile) {
@@ -454,21 +539,21 @@ export async function loadRemoteAdminSettings() {
 export async function pushRemoteRamadanEpisodes(profile, episodes) {
   assertAdmin(profile);
   const normalized = normalizeRamadanEpisodes(episodes);
-  await callAdminFunction("adminSaveSiteSetting", { kind: "ramadan", data: { episodes: normalized } });
+  await saveRemoteSiteSetting(profile, "ramadan", { episodes: normalized });
   return normalized;
 }
 
 export async function pushRemoteAdminContent(profile, overlay) {
   assertAdmin(profile);
   const normalized = normalizeContentOverlay(overlay);
-  await callAdminFunction("adminSaveSiteSetting", { kind: "content", data: normalized });
+  await saveRemoteSiteSetting(profile, "content", normalized);
   return normalized;
 }
 
 export async function pushRemoteAdminSections(profile, config) {
   assertAdmin(profile);
   const normalized = normalizeSectionsConfig(config);
-  await callAdminFunction("adminSaveSiteSetting", { kind: "sections", data: normalized });
+  await saveRemoteSiteSetting(profile, "sections", normalized);
   return normalized;
 }
 
@@ -476,18 +561,23 @@ export async function pushRemoteAllowlist(profile, allowlist) {
   assertAdmin(profile);
   const emails = [...new Set(splitAdminList(allowlist?.emails).filter((email) => ADMIN_EMAIL_PATTERN.test(normalizeAdminEmail(email))).map(normalizeAdminEmail))];
   const uids = [...new Set(splitAdminList(allowlist?.uids).filter((uid) => ADMIN_UID_PATTERN.test(normalizeAdminUid(uid))).map(normalizeAdminUid))];
-  const result = await callAdminFunction("adminUpdateAllowlist", {
+  const updatedAtIso = new Date().toISOString();
+  const updatedBy = profile.email || profile.uid || "";
+  const { db, sdk } = await getAdminFirestore();
+  const updatedAt = typeof sdk.serverTimestamp === "function" ? sdk.serverTimestamp() : updatedAtIso;
+  await sdk.setDoc(sdk.doc(db, "adminConfig", "allowlist"), {
     emails,
     uids,
-    updatedBy: profile.email || profile.uid
+    updatedAt,
+    updatedBy,
+    updatedByUid: profile.uid || ""
   });
-  const record = writeStoredAdminAllowlist({
-    emails: result?.emails ?? emails,
-    uids: result?.uids ?? uids,
-    updatedAt: result?.updatedAt || new Date().toISOString(),
-    updatedBy: result?.updatedBy || profile.email || profile.uid
+  return writeStoredAdminAllowlist({
+    emails,
+    uids,
+    updatedAt: updatedAtIso,
+    updatedBy
   });
-  return record;
 }
 
 export function cacheRemoteAllowlist(allowlist) {
