@@ -848,8 +848,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p class="appearance-hint">غيّر بين الوضع النهاري والليلي من هنا، واختر الخلفية من قسم الخلفيات.</p>
       <button class="soft-action" id="settingsThemeBtn" type="button">التبديل بين النهاري والليلي</button>
     </div>
+    <section class="pin-settings" id="pinSettings" aria-labelledby="pinSettingsTitle">
+      <div class="pin-settings-head">
+        <div><span class="view-kicker">قفل محلي اختياري</span><h3 id="pinSettingsTitle">قفل الإعدادات ولوحة الإدارة</h3></div>
+        <span class="pin-settings-status" id="pinSettingsStatus" role="status" aria-live="polite">القفل غير مفعّل</span>
+      </div>
+      <p class="pin-settings-hint">رمز من 4 إلى 8 أرقام يُحفظ مشفّرًا (SHA-256 مع ملح) في هذا المتصفح فقط، ويُطلب عند فتح الإعدادات أو لوحة الإدارة. القفل لا يغيّر طريقة تسجيل الدخول.</p>
+      <form class="pin-settings-form" id="pinSettingsForm" novalidate>
+        <label>رمز القفل الجديد<input name="newPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="4 إلى 8 أرقام" required></label>
+        <label>تأكيد الرمز<input name="confirmPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="أعد كتابة الرمز" required></label>
+        <div class="pin-settings-actions">
+          <button class="primary-btn" type="submit"><i data-lucide="lock" aria-hidden="true"></i> <span id="pinSaveLabel">تفعيل القفل</span></button>
+          <button class="soft-action" id="pinRemoveBtn" type="button" hidden>إزالة القفل</button>
+        </div>
+        <p class="form-status" id="pinFormStatus" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <div class="settings-actions">
     <button class="soft-action" id="settingsLogoutBtn" type="button">تسجيل الخروج</button></div>
+    ${pinGateMarkup("الإعدادات", "settings", "lock")}
   `);
   const backgroundsView = addView("الخلفيات", "learning-view dynamic-view backgrounds-view", `
     <div class="learning-heading">
@@ -870,6 +887,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <p class="chat-status" id="adminUsersStatus" role="status" aria-live="polite"></p>
     <div class="catalog-list" id="adminUsersList"></div>
     <button class="soft-action" id="loadMoreAdminUsers" type="button" hidden>تحميل المزيد</button>
+    ${pinGateMarkup("لوحة الإدارة", "admin", "shield")}
   `);
 
   sectionController = createSectionController(appStore, closeMobileMenu);
@@ -2060,6 +2078,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function loadAdminUsers(reset = false) {
+    if (isProtectedViewLocked("لوحة الإدارة")) return;
     const profile = appStore.getState().profile;
     const status = adminView.querySelector("#adminUsersStatus");
     if (!profile?.isAdmin) {
@@ -3217,6 +3236,364 @@ document.addEventListener("DOMContentLoaded", async () => {
       status.textContent = `تعذّر تنفيذ الإجراء الإداري: ${error.message}`;
     }
   });
+
+  // ---------- مبدّل الملف السريع + قفل الإعدادات ولوحة الإدارة ----------
+  const PROFILE_MODE_STORAGE_KEY = "nabd.profileMode.v1";
+  const PIN_LOCK_STORAGE_KEY = "nabd.pinLock.v1";
+  const PIN_PATTERN = /^[0-9]{4,8}$/;
+  const PROFILE_MODES = Object.freeze({
+    child: Object.freeze({ label: "ملف طفل", description: "تأسيس وقصص", defaultView: "التأسيس", storyAudience: "children", talesAudience: "children" }),
+    adult: Object.freeze({ label: "ملف بالغ", description: "A1–C2 وقراءات", defaultView: "تعلم الكبار", storyAudience: "adults", talesAudience: "adults" })
+  });
+  const PROFILE_HIDDEN_VIEWS = Object.freeze({
+    child: Object.freeze(["تعلم الكبار", "مواقف وحياة يومية"]),
+    adult: Object.freeze(["التأسيس", "تعلم الأطفال"])
+  });
+  const PIN_PROTECTED_VIEWS = Object.freeze(["الإعدادات", "لوحة الإدارة"]);
+  const protectedViewElements = {
+    "الإعدادات": settingsView,
+    "لوحة الإدارة": adminView
+  };
+  const lockedPinViews = new Set();
+  let activeProfileMode = readProfileMode();
+  let pinLockConfig = readPinLockConfig();
+
+  function pinGateMarkup(viewName, idPrefix, icon) {
+    const safeName = escapeHtml(viewName);
+    return `
+    <div class="pin-gate" data-pin-gate role="region" aria-labelledby="${idPrefix}PinGateTitle" hidden>
+      <div class="pin-gate-card">
+        <span class="pin-gate-icon" aria-hidden="true"><i data-lucide="${icon}"></i></span>
+        <span class="view-kicker">قفل محلي اختياري</span>
+        <h2 id="${idPrefix}PinGateTitle">${safeName} محمية برمز القفل</h2>
+        <p>أدخل رمز القفل للمتابعة إلى ${safeName}. القفل يُخزَّن على هذا الجهاز فقط ولا يغيّر طريقة تسجيل الدخول.</p>
+        <form class="pin-gate-form" data-pin-gate-form novalidate>
+          <label for="${idPrefix}PinInput">رمز القفل</label>
+          <input id="${idPrefix}PinInput" name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••" aria-describedby="${idPrefix}PinGateError" required>
+          <div class="pin-gate-actions">
+            <button class="primary-btn" type="submit"><i data-lucide="lock" aria-hidden="true"></i> فتح</button>
+            <button class="soft-action" type="button" data-pin-gate-cancel><i data-lucide="arrow-right" aria-hidden="true"></i> العودة للرئيسية</button>
+          </div>
+          <p class="pin-gate-error" id="${idPrefix}PinGateError" data-pin-gate-error role="alert" aria-live="assertive"></p>
+        </form>
+      </div>
+    </div>`;
+  }
+
+  function readProfileMode() {
+    try {
+      const saved = localStorage.getItem(PROFILE_MODE_STORAGE_KEY);
+      return saved === "child" || saved === "adult" ? saved : "adult";
+    } catch (error) {
+      return "adult";
+    }
+  }
+
+  function saveProfileMode(mode) {
+    try {
+      localStorage.setItem(PROFILE_MODE_STORAGE_KEY, mode);
+    } catch (error) {
+      // يبقى التبديل فعّالًا في الجلسة الحالية إذا تعذّر الحفظ المحلي.
+    }
+  }
+
+  function isViewHiddenByProfile(viewName) {
+    return (PROFILE_HIDDEN_VIEWS[activeProfileMode] || []).includes(viewName);
+  }
+
+  function openProfileDefaultView() {
+    const defaultView = PROFILE_MODES[activeProfileMode].defaultView;
+    const navItem = [...document.querySelectorAll(".nav-item[data-view]")]
+      .find((item) => item.dataset.view === defaultView);
+    if (navItem) navItem.click();
+  }
+
+  function applyProfileMode(mode, { persist = false, announce = false } = {}) {
+    activeProfileMode = mode === "child" ? "child" : "adult";
+    const config = PROFILE_MODES[activeProfileMode];
+    if (persist) saveProfileMode(activeProfileMode);
+    document.body.dataset.profile = activeProfileMode;
+    document.querySelectorAll("[data-profile-choice]").forEach((button) => {
+      const isActive = button.dataset.profileChoice === activeProfileMode;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+    document.querySelectorAll("#sidebar [data-profile]").forEach((element) => {
+      element.hidden = element.dataset.profile !== activeProfileMode;
+    });
+    const roleLabel = document.getElementById("profileRole");
+    if (roleLabel) roleLabel.textContent = config.label;
+    talesAudience = config.talesAudience;
+    talesGenre = "all";
+    if (appStore.getState().storyAudience !== config.storyAudience) {
+      appStore.setStoryAudience(config.storyAudience);
+    }
+    renderStories();
+    renderTales();
+    if (isViewHiddenByProfile(appStore.getState().activeView)) {
+      openProfileDefaultView();
+    }
+    if (window.lucide) window.lucide.createIcons();
+    if (announce) showToast(`تم التبديل إلى ${config.label} (${config.description}).`);
+  }
+
+  function normalizePinDigits(value) {
+    return String(value ?? "")
+      .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+      .replace(/[\s-]/g, "");
+  }
+
+  function createPinSalt() {
+    try {
+      if (window.crypto?.getRandomValues) {
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+    } catch (error) {
+      // يقع على البديل المحلي أدناه.
+    }
+    return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+
+  function fallbackPinHash(text) {
+    let hash = 2166136261;
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `fallback-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  }
+
+  async function hashPin(pin, salt, algorithm = "sha256") {
+    const payload = `${salt}:${pin}`;
+    if (algorithm === "sha256" && window.crypto?.subtle) {
+      const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+    return fallbackPinHash(payload);
+  }
+
+  function readPinLockConfig() {
+    try {
+      const raw = localStorage.getItem(PIN_LOCK_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.salt !== "string" || typeof parsed.hash !== "string") return null;
+      return {
+        v: 1,
+        salt: parsed.salt,
+        hash: parsed.hash,
+        algo: parsed.algo === "fallback" ? "fallback" : "sha256"
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function savePinLock(pin) {
+    const algo = window.crypto?.subtle ? "sha256" : "fallback";
+    const salt = createPinSalt();
+    const config = { v: 1, salt, hash: await hashPin(pin, salt, algo), algo };
+    try {
+      localStorage.setItem(PIN_LOCK_STORAGE_KEY, JSON.stringify(config));
+    } catch (error) {
+      throw new Error("تعذّر حفظ رمز القفل على هذا الجهاز.");
+    }
+    pinLockConfig = config;
+  }
+
+  function clearPinLock() {
+    try {
+      localStorage.removeItem(PIN_LOCK_STORAGE_KEY);
+    } catch (error) {
+      // يُعطّل القفل في الجلسة الحالية حتى لو تعذّر الحذف المحلي.
+    }
+    pinLockConfig = null;
+    PIN_PROTECTED_VIEWS.forEach((viewName) => unlockProtectedView(viewName, { render: false }));
+  }
+
+  async function verifyPin(pin) {
+    if (!pinLockConfig) return true;
+    const hash = await hashPin(pin, pinLockConfig.salt, pinLockConfig.algo);
+    return hash === pinLockConfig.hash;
+  }
+
+  function isProtectedViewLocked(viewName) {
+    return lockedPinViews.has(viewName);
+  }
+
+  function lockProtectedView(viewName) {
+    const view = protectedViewElements[viewName];
+    if (!view || !pinLockConfig) return;
+    lockedPinViews.add(viewName);
+    view.classList.add("pin-locked");
+    const gate = view.querySelector("[data-pin-gate]");
+    if (!gate) return;
+    gate.hidden = false;
+    gate.querySelector("[data-pin-gate-form]")?.reset();
+    const error = gate.querySelector("[data-pin-gate-error]");
+    if (error) error.textContent = "";
+    const submit = gate.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = false;
+  }
+
+  function unlockProtectedView(viewName, { render = true } = {}) {
+    const view = protectedViewElements[viewName];
+    if (!view) return;
+    lockedPinViews.delete(viewName);
+    view.classList.remove("pin-locked");
+    const gate = view.querySelector("[data-pin-gate]");
+    if (gate) {
+      gate.hidden = true;
+      gate.querySelector("[data-pin-gate-form]")?.reset();
+      const error = gate.querySelector("[data-pin-gate-error]");
+      if (error) error.textContent = "";
+    }
+    if (!render || appStore.getState().activeView !== viewName) return;
+    if (viewName === "لوحة الإدارة") void loadAdminUsers(true);
+    else if (viewName === "الإعدادات") populateSettingsProfile();
+  }
+
+  appStore.subscribe((() => {
+    let previousView = null;
+    return (state) => {
+      if (state.activeView === previousView) return;
+      const leftView = previousView;
+      previousView = state.activeView;
+      if (leftView && PIN_PROTECTED_VIEWS.includes(leftView)) {
+        lockProtectedView(leftView);
+      }
+      if (PIN_PROTECTED_VIEWS.includes(state.activeView)) {
+        if (pinLockConfig) lockProtectedView(state.activeView);
+        else unlockProtectedView(state.activeView, { render: false });
+      }
+    };
+  })());
+
+  PIN_PROTECTED_VIEWS.forEach((viewName) => {
+    const view = protectedViewElements[viewName];
+    const gate = view?.querySelector("[data-pin-gate]");
+    if (!gate) return;
+    const form = gate.querySelector("[data-pin-gate-form]");
+    const input = form?.querySelector('input[name="pin"]');
+    const error = gate.querySelector("[data-pin-gate-error]");
+    const submit = form?.querySelector('button[type="submit"]');
+    gate.querySelector("[data-pin-gate-cancel]")?.addEventListener("click", () => {
+      closeMobileMenu();
+      showView("الرئيسية", "الرئيسية");
+    });
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!input || !error) return;
+      const pin = normalizePinDigits(input.value);
+      if (!PIN_PATTERN.test(pin)) {
+        error.textContent = "أدخل رمزًا من 4 إلى 8 أرقام.";
+        input.focus();
+        return;
+      }
+      if (submit) submit.disabled = true;
+      error.textContent = "";
+      try {
+        const isValid = await verifyPin(pin);
+        if (isValid) {
+          unlockProtectedView(viewName);
+          if (appStore.getState().activeView === viewName) {
+            showToast(viewName === "لوحة الإدارة" ? "تم فتح لوحة الإدارة." : "تم فتح الإعدادات.");
+          }
+        } else {
+          error.textContent = "الرمز غير صحيح. حاول مرة أخرى.";
+          input.value = "";
+          input.focus();
+        }
+      } catch (verifyError) {
+        error.textContent = "تعذّر التحقق من الرمز على هذا الجهاز.";
+      } finally {
+        if (submit) submit.disabled = false;
+      }
+    });
+  });
+
+  const pinSettingsForm = settingsView.querySelector("#pinSettingsForm");
+  const pinRemoveButton = settingsView.querySelector("#pinRemoveBtn");
+
+  function setPinFormStatus(message, isError = false) {
+    const status = settingsView.querySelector("#pinFormStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function renderPinSettingsState(message = "") {
+    const enabled = Boolean(pinLockConfig);
+    const status = settingsView.querySelector("#pinSettingsStatus");
+    if (status) {
+      status.textContent = enabled ? "القفل مفعّل" : "القفل غير مفعّل";
+      status.classList.toggle("is-on", enabled);
+    }
+    const saveLabel = settingsView.querySelector("#pinSaveLabel");
+    if (saveLabel) saveLabel.textContent = enabled ? "تغيير الرمز" : "تفعيل القفل";
+    if (pinRemoveButton) pinRemoveButton.hidden = !enabled;
+    setPinFormStatus(message);
+  }
+
+  function populateSettingsProfile() {
+    const state = appStore.getState();
+    profileForm.elements.displayName.value = state.profile?.name || "";
+    profileForm.elements.email.value = state.profile?.email || "";
+    settingsView.querySelector("#profilePhotoPreview").src =
+      state.profile?.photoUrl || document.getElementById("profilePhoto").src;
+    pinSettingsForm?.reset();
+    renderPinSettingsState();
+  }
+
+  pinSettingsForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const formData = new FormData(pinSettingsForm);
+    const newPin = normalizePinDigits(formData.get("newPin"));
+    const confirmPin = normalizePinDigits(formData.get("confirmPin"));
+    if (!PIN_PATTERN.test(newPin)) {
+      setPinFormStatus("أدخل رمزًا من 4 إلى 8 أرقام.", true);
+      pinSettingsForm.elements.newPin.focus();
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinFormStatus("الرمزان غير متطابقين. أعد إدخال التأكيد.", true);
+      pinSettingsForm.elements.confirmPin.focus();
+      return;
+    }
+    const saveButton = pinSettingsForm.querySelector('button[type="submit"]');
+    if (saveButton) saveButton.disabled = true;
+    const wasEnabled = Boolean(pinLockConfig);
+    try {
+      await savePinLock(newPin);
+      pinSettingsForm.reset();
+      renderPinSettingsState(wasEnabled ? "تم تغيير رمز القفل." : "تم تفعيل القفل. سيُطلب الرمز عند فتح الإعدادات أو لوحة الإدارة.");
+      showToast(wasEnabled ? "تم تغيير رمز القفل." : "تم تفعيل قفل الإعدادات ولوحة الإدارة.");
+    } catch (error) {
+      setPinFormStatus(error.message || "تعذّر حفظ رمز القفل.", true);
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+  });
+
+  pinRemoveButton?.addEventListener("click", () => {
+    clearPinLock();
+    pinSettingsForm?.reset();
+    renderPinSettingsState("تمت إزالة القفل من هذا الجهاز.");
+    showToast("تمت إزالة قفل الإعدادات ولوحة الإدارة.");
+  });
+
+  document.querySelectorAll("[data-profile-choice]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextMode = button.dataset.profileChoice === "child" ? "child" : "adult";
+      if (nextMode === activeProfileMode) return;
+      applyProfileMode(nextMode, { persist: true, announce: true });
+    });
+  });
+
+  applyProfileMode(activeProfileMode);
 
   const quranApiBase = "https://api.alquran.cloud/v1";
   const quranCache = new Map();
@@ -4406,24 +4783,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     "مكتبة الحكايات": renderTales,
     "الاختبارات": renderTests,
     "مراجعة أخطائي": renderMistakeReview,
-    "مواقف وحياة يومية": renderDailyLife,
+    "مواقف وحياة يومية": () => {
+      if (isViewHiddenByProfile("مواقف وحياة يومية")) return openProfileDefaultView();
+      renderDailyLife();
+    },
     "الجدول": renderSchedule,
     "الرسائل": renderMessages,
     "تعلم الأطفال": () => {
+      if (isViewHiddenByProfile("تعلم الأطفال")) return openProfileDefaultView();
       renderKidsLessons();
       renderKidsNovels();
     },
-    "تعلم الكبار": renderAdultCourses,
-    "التأسيس": () => void renderFoundation(),
+    "تعلم الكبار": () => {
+      if (isViewHiddenByProfile("تعلم الكبار")) return openProfileDefaultView();
+      renderAdultCourses();
+    },
+    "التأسيس": () => {
+      if (isViewHiddenByProfile("التأسيس")) return openProfileDefaultView();
+      void renderFoundation();
+    },
     "القرآن والأذكار": () => void loadQuranSurahs(),
     "قصص الأنبياء والرسل": renderProphets,
-    "لوحة الإدارة": () => void loadAdminUsers(true),
+    "لوحة الإدارة": () => {
+      if (isProtectedViewLocked("لوحة الإدارة")) return;
+      void loadAdminUsers(true);
+    },
     "الإعدادات": () => {
-      const profile = appStore.getState().profile;
-      profileForm.elements.displayName.value = profile?.name || "";
-      profileForm.elements.email.value = profile?.email || "";
-      settingsView.querySelector("#profilePhotoPreview").src =
-        profile?.photoUrl || document.getElementById("profilePhoto").src;
+      if (isProtectedViewLocked("الإعدادات")) return;
+      populateSettingsProfile();
     }
   };
   document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
@@ -4586,7 +4973,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (goViewButton) {
       const targetView = [...document.querySelectorAll(".nav-item[data-view]")]
         .find((item) => item.dataset.view === goViewButton.dataset.goView);
-      if (targetView) targetView.click();
+      if (targetView?.hidden && isViewHiddenByProfile(targetView.dataset.view)) openProfileDefaultView();
+      else if (targetView) targetView.click();
       else showToast(`القسم غير موجود: ${goViewButton.dataset.goView}`);
       return;
     }

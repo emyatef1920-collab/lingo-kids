@@ -88,7 +88,7 @@
       <button class="nav-item" data-view="المكتبة"><i data-lucide="library"></i><span>المكتبة</span></button>
       <button class="nav-item" data-view="الاختبارات"><i data-lucide="clipboard-check"></i><span>الاختبارات</span></button>
       <button class="nav-item" data-view="مراجعة أخطائي"><i data-lucide="rotate-ccw"></i><span>مراجعة أخطائي</span><b class="nav-badge" id="mistakesBadge" hidden>0</b></button>
-      <button class="nav-item" data-view="مواقف وحياة يومية"><i data-lucide="briefcase"></i><span>مواقف وحياة يومية</span></button>
+      <button class="nav-item" data-view="مواقف وحياة يومية" data-profile="adult"><i data-lucide="briefcase"></i><span>مواقف وحياة يومية</span></button>
       <button class="nav-item" data-view="الجدول"><i data-lucide="calendar-days"></i><span>الجدول</span></button>
       <button class="nav-item" data-view="الرسائل"><i data-lucide="messages-square"></i><span>الرسائل</span></button>
 
@@ -97,18 +97,18 @@
           <span class="nav-group-icon"><i data-lucide="graduation-cap"></i></span><span class="nav-group-label">التعلّم</span><i data-lucide="chevron-down" class="nav-group-chevron"></i>
         </button>
         <div class="nav-group-items" id="navGroupLearning">
-          <button class="nav-item" data-view="التأسيس"><i data-lucide="languages"></i><span>التأسيس</span></button>
-          <div class="nav-subitems" aria-label="خيارات التأسيس">
+          <button class="nav-item" data-view="التأسيس" data-profile="child"><i data-lucide="languages"></i><span>التأسيس</span></button>
+          <div class="nav-subitems" aria-label="خيارات التأسيس" data-profile="child">
             <button class="nav-subitem" type="button" data-sub-view="التأسيس" data-sub-action="foundation-letters">الحروف والكلمات والجمل</button>
             <button class="nav-subitem" type="button" data-sub-view="التأسيس" data-sub-action="foundation-numbers">الأعداد والجمل</button>
           </div>
-          <button class="nav-item" data-view="تعلم الأطفال"><i data-lucide="toy-brick"></i><span>تعلم الأطفال</span></button>
-          <div class="nav-subitems" aria-label="خيارات تعلم الأطفال">
+          <button class="nav-item" data-view="تعلم الأطفال" data-profile="child"><i data-lucide="toy-brick"></i><span>تعلم الأطفال</span></button>
+          <div class="nav-subitems" aria-label="خيارات تعلم الأطفال" data-profile="child">
             <button class="nav-subitem" type="button" data-sub-view="تعلم الأطفال" data-sub-action="kids-lessons">الدروس والأنشطة</button>
             <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="children">روايات الأطفال</button>
           </div>
-          <button class="nav-item" data-view="تعلم الكبار"><i data-lucide="graduation-cap"></i><span>تعلم الكبار</span></button>
-          <div class="nav-subitems" aria-label="خيارات تعلم الكبار">
+          <button class="nav-item" data-view="تعلم الكبار" data-profile="adult"><i data-lucide="graduation-cap"></i><span>تعلم الكبار</span></button>
+          <div class="nav-subitems" aria-label="خيارات تعلم الكبار" data-profile="adult">
             <button class="nav-subitem" type="button" data-sub-view="تعلم الكبار" data-sub-action="adult-levels">المستويات التعليمية</button>
             <button class="nav-subitem" type="button" data-sub-view="تعلم الكبار" data-sub-action="adult-cefr">خارطة المستويات A1–C2</button>
             <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="adults">روايات الكبار</button>
@@ -176,9 +176,17 @@
       <div class="top-actions">
         <button class="icon-btn" id="themeToggle" aria-label="تبديل المظهر"><i data-lucide="moon"></i></button>
         <button class="icon-btn notification-btn" type="button" aria-label="الإشعارات"><i data-lucide="bell"></i></button>
+        <div class="profile-switch" role="group" aria-label="مبدّل الملف السريع">
+          <button class="profile-switch-btn" type="button" data-profile-choice="child" aria-pressed="false" aria-label="ملف طفل: تأسيس وقصص" title="ملف طفل: تأسيس وقصص">
+            <i data-lucide="toy-brick" aria-hidden="true"></i><span class="profile-switch-label">ملف طفل</span>
+          </button>
+          <button class="profile-switch-btn active" type="button" data-profile-choice="adult" aria-pressed="true" aria-label="ملف بالغ: A1–C2 وقراءات" title="ملف بالغ: A1–C2 وقراءات">
+            <i data-lucide="graduation-cap" aria-hidden="true"></i><span class="profile-switch-label">ملف بالغ</span>
+          </button>
+        </div>
         <button class="profile-btn" id="profileBtn" aria-label="قائمة الحساب">
           <img id="profilePhoto" src="avatar.svg" alt="صورة الحساب" decoding="async">
-          <span class="profile-copy"><strong id="profileName">حسابي</strong><small>متعلّم</small></span>
+          <span class="profile-copy"><strong id="profileName">حسابي</strong><small id="profileRole">ملف بالغ</small></span>
           <i data-lucide="chevron-down"></i>
         </button>
       </div>

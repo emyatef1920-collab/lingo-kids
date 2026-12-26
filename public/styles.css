@@ -3935,3 +3935,174 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
   .situation-links { grid-template-columns: 1fr; }
   .situation-phrase-actions .soft-action { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ---------- مبدّل الملف السريع + قفل الإعدادات ولوحة الإدارة ---------- */
+.search-wrap input { min-width: 0; }
+.profile-switch {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--bg) 62%, var(--surface));
+  direction: rtl;
+}
+.profile-switch-btn {
+  height: 34px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 11px;
+  border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  white-space: nowrap; cursor: pointer;
+  transition: color .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.profile-switch-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.profile-switch-btn:hover { color: var(--purple); background: color-mix(in srgb, var(--purple) 8%, transparent); }
+.profile-switch-btn.active {
+  color: var(--purple);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--purple) 35%, var(--line));
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--purple) 35%, transparent);
+}
+.profile-switch-btn:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+.theme-dark .profile-switch { background: #1f1e2e; border-color: #3d3a52; }
+.theme-dark .profile-switch-btn.active {
+  background: #302d47;
+  border-color: color-mix(in srgb, var(--purple) 60%, #3d3a52);
+  color: var(--text);
+}
+.theme-dark .profile-switch-btn:hover { background: color-mix(in srgb, var(--purple) 20%, transparent); }
+
+.pin-locked > :not(.pin-gate) { display: none !important; }
+.pin-gate {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 420px;
+  padding: 12px 0;
+}
+.pin-gate-card {
+  width: min(100%, 440px);
+  display: grid; justify-items: center; gap: 10px;
+  padding: 28px 24px;
+  border: 1px solid var(--line); border-radius: 20px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  text-align: center;
+}
+.pin-gate-icon {
+  width: 58px; height: 58px;
+  display: grid; place-items: center;
+  border-radius: 18px;
+  background: var(--purple-soft); color: var(--purple);
+}
+.pin-gate-icon svg { width: 26px; height: 26px; }
+.pin-gate-card h2 { margin: 0; color: var(--text); font-size: 21px; line-height: 1.4; }
+.pin-gate-card > p { margin: 0; max-width: 340px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.pin-gate-form { width: 100%; display: grid; gap: 9px; margin-top: 6px; text-align: right; }
+.pin-gate-form label { color: var(--muted); font-size: 12px; font-weight: 700; }
+.pin-gate-form input {
+  width: 100%; height: 46px;
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 0 14px;
+  background: var(--surface); color: var(--text);
+  font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 6px;
+  text-align: center; direction: ltr;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.pin-gate-form input::placeholder { color: var(--muted); letter-spacing: 3px; }
+.pin-gate-form input:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 16%, transparent); }
+.pin-gate-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
+.pin-gate-actions .primary-btn {
+  width: auto; flex: 1 1 130px; height: 42px;
+  justify-content: center; padding: 0 18px;
+  border-radius: 12px; font-size: 13.5px; box-shadow: none;
+}
+.pin-gate-actions .primary-btn svg { width: 16px; height: 16px; }
+.pin-gate-actions .soft-action {
+  flex: 1 1 150px; justify-content: center;
+  min-height: 42px; padding: 0 14px;
+  border-radius: 12px; font-size: 12.5px;
+}
+.pin-gate-error { min-height: 20px; margin: 0; color: #c46b78; font-size: 12px; font-weight: 700; text-align: center; }
+
+.pin-settings {
+  display: grid; gap: 12px;
+  max-width: 680px;
+  margin: 0 0 25px;
+  padding: 18px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface);
+}
+.pin-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pin-settings-head h3 { margin: 4px 0 0; color: var(--text); font-size: 16px; }
+.pin-settings-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--bg); color: var(--muted);
+  font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+.pin-settings-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .7; }
+.pin-settings-status.is-on {
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+  background: color-mix(in srgb, var(--green) 12%, var(--surface));
+  color: #15803d;
+}
+.pin-settings-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.pin-settings-form { display: grid; gap: 13px; }
+.pin-settings-form label { display: grid; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pin-settings-form input {
+  min-height: 42px;
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 12px;
+  background: var(--surface); color: var(--text);
+  font: inherit; direction: ltr; text-align: right; letter-spacing: 3px;
+}
+.pin-settings-form input::placeholder { color: var(--muted); letter-spacing: 0; font-size: 12px; opacity: .8; }
+.pin-settings-form input:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 16%, transparent); }
+.pin-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pin-settings-actions .primary-btn {
+  width: auto; height: 40px; padding: 0 16px;
+  font-size: 13px; border-radius: 11px; box-shadow: none;
+}
+.pin-settings-actions .primary-btn svg { width: 16px; height: 16px; }
+.pin-settings-actions .soft-action { min-height: 40px; border-radius: 11px; padding: 0 14px; font-size: 12px; }
+.pin-settings-actions #pinRemoveBtn { color: #c46b78; }
+.form-status.is-error { color: #c46b78; font-weight: 700; }
+.theme-dark .form-status.is-error { color: #f3a1ab; }
+
+.theme-dark .pin-gate-card, .theme-dark .pin-settings { background: #28273a; border-color: #3d3a52; }
+.theme-dark .pin-settings-status { background: #1f1e2e; border-color: #3d3a52; }
+.theme-dark .pin-settings-status.is-on {
+  background: color-mix(in srgb, var(--green) 20%, #28273a);
+  border-color: color-mix(in srgb, var(--green) 45%, #3d3a52);
+  color: #86efac;
+}
+.theme-dark .pin-gate-form input, .theme-dark .pin-settings-form input { background: #1f1e2e; border-color: #3d3a52; }
+.theme-dark .pin-gate-icon { background: color-mix(in srgb, var(--purple) 24%, #28273a); }
+.theme-dark .pin-settings-actions #pinRemoveBtn { color: #f3a1ab; }
+
+@media (max-width: 900px) {
+  .profile-switch-label { display: none; }
+  .profile-switch-btn { width: 34px; padding: 0; }
+}
+@media (min-width: 621px) and (max-width: 760px) {
+  .profile-switch { padding: 3px; }
+  .profile-switch-btn { width: 32px; height: 32px; }
+  .profile-btn { padding: 4px 4px; }
+  .profile-btn > svg { display: none; }
+}
+@media (max-width: 620px) {
+  .pin-settings { padding: 14px; border-radius: 16px; }
+  .pin-gate { min-height: 0; padding: 6px 0; }
+  .pin-gate-card { padding: 22px 16px; border-radius: 18px; }
+  .pin-gate-actions .primary-btn, .pin-gate-actions .soft-action { flex: 1 1 100%; }
+  .pin-settings-actions .primary-btn, .pin-settings-actions .soft-action { flex: 1 1 auto; justify-content: center; }
+}
+@media (max-width: 420px) {
+  .topbar { gap: 7px; }
+  .top-actions { gap: 4px; }
+  .top-actions #themeToggle { display: none; }
+  .profile-switch { padding: 2px; gap: 1px; border-radius: 11px; }
+  .profile-switch-btn { width: 29px; height: 30px; border-radius: 9px; }
+  .profile-switch-btn svg { width: 15px; height: 15px; }
+  .profile-btn img { width: 36px; height: 36px; }
+}
