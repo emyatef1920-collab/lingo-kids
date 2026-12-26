@@ -4,8 +4,7 @@ const firebaseVersion = "10.14.1";
 const supportedModules = new Set([
   "firebase-auth",
   "firebase-firestore",
-  "firebase-storage",
-  "firebase-functions"
+  "firebase-storage"
 ]);
 let firebaseAppPromise;
 const modulePromises = new Map();

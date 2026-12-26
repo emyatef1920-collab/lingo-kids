@@ -121,20 +121,28 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get: if activeUser();
-      allow list: if false;
+      allow list: if isAdmin();
       allow create, update: if activeUser()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'photoUrl', 'updatedAt', 'email'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 100
         && request.resource.data.photoUrl is string
         && request.resource.data.photoUrl.size() <= 2048
-        && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
+        && request.resource.data.updatedAt == request.time
+        && (
+          !request.resource.data.keys().hasAny(['email'])
+          || (
+            adminEmailLower() != ''
+            && request.resource.data.email is string
+            && request.resource.data.email == adminEmailLower()
+          )
+        );
+      allow delete: if isAdmin() && uid != request.auth.uid;
 
       match /blocked/{blockedUid} {
-        allow get, list: if activeUser() && request.auth.uid == uid;
+        allow get, list: if (activeUser() && request.auth.uid == uid) || isAdmin();
         allow create: if activeUser()
           && request.auth.uid == uid
           && blockedUid != uid
@@ -142,14 +150,31 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time;
         allow update: if false;
-        allow delete: if activeUser() && request.auth.uid == uid;
+        allow delete: if (activeUser() && request.auth.uid == uid) || isAdmin();
       }
+    }
+
+    match /userDirectory/{emailKey} {
+      allow get: if activeUser();
+      allow list: if isAdmin();
+      allow create, update: if activeUser()
+        && adminEmailLower() != ''
+        && emailKey == adminEmailLower()
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
     }
 
     match /publicMessages/{messageId} {
       allow read: if activeUser();
       allow create: if activeUser() && validMessage();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     match /friendships/{friendshipId} {
@@ -189,8 +214,9 @@ service cloud.firestore {
     }
 
     match /bannedUsers/{uid} {
-      allow get, list: if isAdmin();
-      allow write: if false;
+      allow get: if isAdmin() || activeUser();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /adminConfig/{docId} {
@@ -238,8 +264,39 @@ service cloud.firestore {
     }
 
     match /subscriptions/{subscriptionId} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if false;
+      allow get: if isAdmin()
+        || (
+          activeUser()
+          && (
+            subscriptionId == request.auth.uid
+            || (adminEmailLower() != '' && subscriptionId == 'email:' + adminEmailLower())
+          )
+        );
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'identifier', 'email', 'uid', 'plan', 'status', 'expiresAt', 'note', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'identifier', 'email', 'uid', 'plan', 'status', 'expiresAt', 'note', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.identifier is string
+        && request.resource.data.identifier.size() > 0
+        && request.resource.data.identifier.size() <= 254
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.uid is string
+        && request.resource.data.uid.size() <= 128
+        && request.resource.data.plan in ['free', 'premium']
+        && request.resource.data.status in ['active', 'inactive']
+        && request.resource.data.expiresAt is string
+        && request.resource.data.expiresAt.size() <= 10
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 500
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy is string
+        && request.resource.data.updatedBy.size() <= 200;
+      allow delete: if isAdmin();
     }
 
     match /curriculumPathways/{languageId} {
@@ -274,11 +331,13 @@ service cloud.firestore {
 
     match /tutorTranscripts/{uid}/sessions/{sessionId} {
       allow read: if tutorOwner(uid);
-      allow write: if false;
+      allow create, update: if false;
+      allow delete: if tutorOwner(uid);
 
       match /turns/{turnId} {
         allow read: if tutorOwner(uid);
-        allow write: if false;
+        allow create, update: if false;
+        allow delete: if tutorOwner(uid);
       }
     }
   }

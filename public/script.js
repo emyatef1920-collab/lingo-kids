@@ -1396,7 +1396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="admin-shell" id="adminShell" hidden>
       <div class="learning-heading">
         <div><span class="view-kicker">صلاحيات الإدارة</span><h2>لوحة الإدارة</h2>
-        <p>إدارة المستخدمين والدروس والاختبارات والقراءات والاشتراكات والأقسام وحاوية الإعلانات. العمليات الحساسة تُتحقق من صلاحية الأدمن عبر قواعد Firestore المباشرة (وتُستخدم Cloud Functions عند توفرها).</p></div>
+        <p>إدارة المستخدمين والدروس والاختبارات والقراءات والاشتراكات والأقسام وحاوية الإعلانات. جميع العمليات تُنفَّذ مباشرةً عبر Firestore وقواعده دون أي استدعاء للدوال السحابية.</p></div>
         <div class="adult-mascot" aria-hidden="true">🛡️</div>
       </div>
       <div class="admin-session-bar" id="adminSessionBar"></div>
@@ -1525,7 +1525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <section class="admin-panel" data-admin-panel="subscriptions" role="tabpanel" hidden>
         <div class="admin-panel-head"><h3>إدارة الاشتراكات يدويًا</h3><button class="soft-action" id="reloadAdminSubscriptions" type="button">تحديث القائمة</button></div>
-        <p class="admin-hint">فعّل الباقة المميزة أو عطّلها يدويًا بعد التنسيق عبر واتساب. تُحفظ محليًا وتُزامَن مع الخادم عند توفره.</p>
+        <p class="admin-hint">فعّل الباقة المميزة أو عطّلها يدويًا بعد التنسيق عبر واتساب. تُحفظ محليًا وتُزامَن مباشرةً مع Firestore عبر Client SDK.</p>
         <form class="admin-form admin-form-grid" id="adminSubscriptionForm">
           <label>بريد المستخدم أو معرّف UID<input name="identifier" required maxlength="254" placeholder="name@example.com أو UID"></label>
           <label>الباقة<select name="plan"><option value="premium">مميزة</option><option value="free">مجانية</option></select></label>
@@ -2026,7 +2026,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const record = await pushRemoteSubscription(profile, input);
       if (editingId && editingId !== record.id) removeLocalSubscription(editingId);
-      if (statusEl) statusEl.textContent = `تم حفظ الاشتراك (${record.email || record.uid || record.identifier}) ومزامنته مع الخادم.`;
+      if (statusEl) statusEl.textContent = `تم حفظ الاشتراك (${record.email || record.uid || record.identifier}) ومزامنته مع Firestore.`;
       return record;
     } catch (error) {
       const localId = subscriptionDocIdFromIdentifier(input.identifier);
@@ -2039,7 +2039,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (editingId && editingId !== record.id) removeLocalSubscription(editingId);
       if (statusEl) {
         const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
-        const reason = unauthorized ? "الخادم رفض المزامنة (غير مصرح)" : error.message;
+        const reason = unauthorized ? "Firestore رفض المزامنة (غير مصرح)" : error.message;
         statusEl.textContent = `تم حفظ الاشتراك محليًا (${record.email || record.uid || record.identifier}) — ${reason}.`;
       }
       return record;
@@ -2050,15 +2050,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const profile = requireAdminAction();
     if (!profile) return;
     const status = adminStatusElement("adminSubscriptionStatus");
-    if (!silent && status) status.textContent = "جارٍ تحميل الاشتراكات من الخادم...";
+    if (!silent && status) status.textContent = "جارٍ تحميل الاشتراكات من Firestore...";
     try {
       const remote = await fetchRemoteSubscriptions(profile);
       writeAdminSubscriptions(remote);
       renderAdminSubscriptionsPanel();
-      if (status) status.textContent = `${remote.length} اشتراكًا محمّلًا من الخادم.`;
+      if (status) status.textContent = `${remote.length} اشتراكًا محمّلًا من Firestore.`;
     } catch (error) {
       renderAdminSubscriptionsPanel();
-      if (status) status.textContent = `${readAdminSubscriptions().length} اشتراكًا محفوظًا محليًا (لم تتوفر المزامنة مع الخادم: ${error.message}).`;
+      if (status) status.textContent = `${readAdminSubscriptions().length} اشتراكًا محفوظًا محليًا (لم تتوفر المزامنة مع Firestore: ${error.message}).`;
     }
   }
 
@@ -7283,8 +7283,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         await loadAdminUsers(true);
       } else if (deleteButton) {
         const uid = deleteButton.dataset.adminDelete;
-        if (!window.confirm("سيؤدي ذلك إلى حذف حساب Firebase وبيانات محادثاته نهائيًا. هل تريد المتابعة؟")) return;
-        status.textContent = "جارٍ حذف الحساب وبياناته...";
+        if (!window.confirm("سيؤدي ذلك إلى حظر الحساب وحذف ملفه ورسائله العامة من Firestore. حذف حساب الدخول نفسه يتطلب صلاحيات خادم. هل تريد المتابعة؟")) return;
+        status.textContent = "جارٍ حظر الحساب وحذف بياناته من Firestore...";
         await deleteAdminUser(appStore.getState().profile, uid);
         await loadAdminUsers(true);
       }

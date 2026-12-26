@@ -343,7 +343,7 @@ export function normalizeSubscriptionRecord(raw) {
     status: raw?.status === "inactive" ? "inactive" : "active",
     expiresAt: normalizeDateString(raw?.expiresAt),
     note: cleanString(raw?.note, 500),
-    updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
+    updatedAt: remoteTimestampToIso(raw?.updatedAt) || new Date().toISOString(),
     updatedBy: cleanString(raw?.updatedBy, 200)
   };
 }
@@ -403,14 +403,6 @@ export function assertAdmin(profile) {
 }
 
 /* ---------- المزامنة المباشرة مع Firestore (Client SDK) ---------- */
-
-async function callAdminFunction(name, data) {
-  const { app, sdk } = await getFirebaseModule("firebase-functions");
-  const functions = sdk.getFunctions(app, "us-central1");
-  const callable = sdk.httpsCallable(functions, name);
-  const result = await callable(data);
-  return result.data;
-}
 
 async function getAdminFirestore() {
   const { app, sdk } = await getFirebaseModule("firebase-firestore");
@@ -615,9 +607,19 @@ async function saveRemoteSiteSetting(profile, kind, payload) {
 }
 
 export async function fetchOwnSubscription(profile) {
+  if (!profile || profile.isAnonymous) return findSubscriptionForProfile(profile);
   try {
-    const result = await callAdminFunction("getMySubscription", {});
-    return normalizeSubscriptionRecord(result?.subscription || null);
+    const { db, sdk } = await getAdminFirestore();
+    const uid = cleanString(profile.uid, 128);
+    const email = normalizeAdminEmail(profile.email || "");
+    const candidates = [];
+    if (uid) candidates.push(["subscriptions", uid]);
+    if (email) candidates.push(["subscriptions", `email:${email}`]);
+    for (const path of candidates) {
+      const snapshot = await sdk.getDoc(sdk.doc(db, ...path));
+      if (snapshot.exists()) return normalizeSubscriptionRecord({ id: snapshot.id, ...snapshot.data() });
+    }
+    return null;
   } catch (error) {
     return findSubscriptionForProfile(profile);
   }
@@ -693,31 +695,96 @@ export function cacheRemoteAllowlist(allowlist) {
 
 export async function fetchRemoteSubscriptions(profile) {
   assertAdmin(profile);
-  const result = await callAdminFunction("adminListSubscriptions", {});
-  return (Array.isArray(result?.subscriptions) ? result.subscriptions : [])
-    .map(normalizeSubscriptionRecord).filter(Boolean);
+  const { db, sdk } = await getAdminFirestore();
+  const snapshot = await sdk.getDocs(sdk.collection(db, "subscriptions"));
+  return snapshot.docs
+    .map((docItem) => normalizeSubscriptionRecord({ id: docItem.id, ...docItem.data() }))
+    .filter(Boolean)
+    .sort((first, second) => String(second.updatedAt).localeCompare(String(first.updatedAt)));
+}
+
+async function resolveSubscriptionOwner(db, sdk, identifier) {
+  if (identifier.includes("@")) {
+    try {
+      const directory = await sdk.getDoc(sdk.doc(db, "userDirectory", identifier));
+      if (directory.exists()) {
+        const uid = cleanString(directory.data()?.uid, 128);
+        if (uid) return { uid, email: identifier };
+      }
+    } catch (error) {
+      // نكمل بالبحث في ملفات المستخدمين.
+    }
+    try {
+      const usersQuery = sdk.query(
+        sdk.collection(db, "users"),
+        sdk.where("email", "==", identifier),
+        sdk.limit(1)
+      );
+      const matches = await sdk.getDocs(usersQuery);
+      const match = matches.docs[0];
+      if (match) return { uid: match.id, email: identifier };
+    } catch (error) {
+      // يبقى المعرّف بريديًا في مستند email:...
+    }
+    return { uid: "", email: identifier };
+  }
+  try {
+    const userDoc = await sdk.getDoc(sdk.doc(db, "users", identifier));
+    if (userDoc.exists()) return { uid: identifier, email: normalizeAdminEmail(userDoc.data()?.email || "") };
+  } catch (error) {
+    // يبقى المعرّف UID فقط.
+  }
+  return { uid: identifier, email: "" };
 }
 
 export async function pushRemoteSubscription(profile, input) {
   assertAdmin(profile);
-  const identifier = normalizeSubscriptionIdentifier(input?.identifier);
-  if (!identifier) throw new Error("أدخل بريدًا إلكترونيًا أو معرّف مستخدم صالحًا.");
-  const payload = {
-    identifier,
+  const rawIdentifier = cleanString(input?.identifier, 254);
+  const identifier = normalizeSubscriptionIdentifier(rawIdentifier);
+  const validIdentifier = identifier.includes("@")
+    ? identifier.length <= 254 && ADMIN_EMAIL_PATTERN.test(identifier)
+    : ADMIN_UID_PATTERN.test(identifier);
+  if (!identifier || !validIdentifier) throw new Error("أدخل بريدًا إلكترونيًا أو معرّف مستخدم صالحًا.");
+  const expiresAt = normalizeDateString(input?.expiresAt);
+  if (String(input?.expiresAt ?? "").trim() && !expiresAt) throw new Error("تاريخ الانتهاء غير صالح.");
+  const { db, sdk } = await getAdminFirestore();
+  const { uid, email } = await resolveSubscriptionOwner(db, sdk, identifier);
+  const docId = uid || `email:${email}`;
+  const updatedAtIso = new Date().toISOString();
+  const updatedBy = cleanString(profile.email || profile.uid || "", 200);
+  const record = normalizeSubscriptionRecord({
+    id: docId,
+    identifier: rawIdentifier || identifier,
+    email,
+    uid,
     plan: input?.plan === "free" ? "free" : "premium",
     status: input?.status === "inactive" ? "inactive" : "active",
-    expiresAt: normalizeDateString(input?.expiresAt),
-    note: cleanString(input?.note, 500),
-    updatedBy: profile.email || profile.uid
-  };
-  const result = await callAdminFunction("adminSetSubscription", payload);
-  const record = normalizeSubscriptionRecord(result?.subscription || { ...payload, id: subscriptionDocIdFromIdentifier(identifier), email: identifier.includes("@") ? identifier : "" });
-  if (record) upsertLocalSubscription(record);
+    expiresAt,
+    note: input?.note,
+    updatedAt: updatedAtIso,
+    updatedBy
+  });
+  const updatedAt = typeof sdk.serverTimestamp === "function" ? sdk.serverTimestamp() : updatedAtIso;
+  await sdk.setDoc(sdk.doc(db, "subscriptions", docId), {
+    identifier: record.identifier,
+    email: record.email,
+    uid: record.uid,
+    plan: record.plan,
+    status: record.status,
+    expiresAt: record.expiresAt,
+    note: record.note,
+    updatedAt,
+    updatedBy: record.updatedBy
+  });
+  upsertLocalSubscription(record);
   return record;
 }
 
 export async function removeRemoteSubscription(profile, id) {
   assertAdmin(profile);
-  await callAdminFunction("adminDeleteSubscription", { id });
-  removeLocalSubscription(id);
+  const docId = cleanString(id, 160);
+  if (!docId || docId.includes("/")) throw new Error("معرّف الاشتراك غير صالح.");
+  const { db, sdk } = await getAdminFirestore();
+  await sdk.deleteDoc(sdk.doc(db, "subscriptions", docId));
+  removeLocalSubscription(docId);
 }
