@@ -1,5 +1,6 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UID_PATTERN = /^[A-Za-z0-9_-]{6,128}$/;
+const STATIC_ADMIN_EMAILS = ["emyatef208523@gmail.com"];
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -16,6 +17,7 @@ function splitList(value) {
 
 function parseAllowlistEnv(env = process.env) {
   const emails = [...new Set([
+    ...STATIC_ADMIN_EMAILS,
     ...splitList(env.ADMIN_EMAILS),
     ...splitList(env.NABD_ADMIN_EMAILS)
   ].map(normalizeEmail).filter((email) => EMAIL_PATTERN.test(email) && email.length <= 254))];
