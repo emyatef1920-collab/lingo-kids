@@ -1,5 +1,5 @@
 import { getFirebaseModule } from "../auth/firebase-app.js";
-import { normalizeRamadanEpisodes, normalizeRamadanSetting } from "../app/ramadan-episodes.js";
+import { normalizeRamadanEpisodes, normalizeRamadanSeasonStart, normalizeRamadanSetting, RAMADAN_SEASON_START } from "../app/ramadan-episodes.js";
 import {
   ADMIN_EMAIL_PATTERN,
   ADMIN_UID_PATTERN,
@@ -32,7 +32,7 @@ export const SECTION_VISIBILITY_OPTIONS = Object.freeze([
   Object.freeze({ view: "تعلم الكبار", label: "تعلم الكبار", profile: "adult" }),
   Object.freeze({ view: "القصص", label: "القصص" }),
   Object.freeze({ view: "مكتبة الحكايات", label: "مكتبة الحكايات" }),
-  Object.freeze({ view: "كارتونات رمضانية", label: "كارتونات رمضانية" }),
+  Object.freeze({ view: "كارتونات رمضانية", label: "حكايات رمضانية" }),
   Object.freeze({ view: "القرآن والأذكار", label: "القرآن والأذكار" }),
   Object.freeze({ view: "قصص الأنبياء والرسل", label: "قصص الأنبياء والرسل" }),
   Object.freeze({ view: "الخلفيات", label: "الخلفيات" })
@@ -276,7 +276,8 @@ export function defaultSectionsConfig() {
     hiddenSections: [],
     adEnabled: false,
     adAllowedViews: [...AD_ELIGIBLE_VIEWS],
-    eidSongBannerEnabled: true
+    eidSongBannerEnabled: true,
+    ramadanSeasonStart: RAMADAN_SEASON_START
   };
 }
 
@@ -294,7 +295,8 @@ export function normalizeSectionsConfig(raw) {
     hiddenSections,
     adEnabled: raw.adEnabled === true,
     adAllowedViews,
-    eidSongBannerEnabled: raw.eidSongBannerEnabled !== false
+    eidSongBannerEnabled: raw.eidSongBannerEnabled !== false,
+    ramadanSeasonStart: normalizeRamadanSeasonStart(raw.ramadanSeasonStart) || RAMADAN_SEASON_START
   };
 }
 

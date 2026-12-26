@@ -4830,7 +4830,7 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   .admin-user-actions, .admin-sub-item .admin-user-actions { width: 100%; margin-right: 0; }
 }
 
-/* ---------- كارتونات رمضانية: مشغّل الحلقات والاشتراكات الموسمية ---------- */
+/* ---------- حكايات رمضانية قبل النوم: المشغّل الصوتي والاشتراكات الموسمية ---------- */
 .ramadan-view {
   min-height: 560px;
   background: linear-gradient(165deg, var(--surface) 0%, color-mix(in srgb, var(--purple) 5%, var(--surface)) 100%);
@@ -4915,6 +4915,26 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
 }
 .ramadan-panel[hidden] {
   display: none;
+}
+.ramadan-season-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--orange) 34%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--orange) 10%, var(--surface)) 0%, color-mix(in srgb, var(--purple) 8%, var(--surface)) 100%);
+  color: var(--purple-dark);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.8;
+}
+.ramadan-season-strip svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  color: var(--orange);
 }
 .ramadan-layout {
   display: grid;
@@ -5052,7 +5072,40 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   font-weight: 800;
   white-space: nowrap;
 }
+.ramadan-episode-card.is-locked,
+.ramadan-episode-card.is-locked:hover {
+  border-color: var(--line);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--bg) 32%, var(--surface));
+  transform: none;
+  box-shadow: none;
+  cursor: default;
+}
+.ramadan-episode-card.is-locked .ramadan-episode-icon {
+  background: color-mix(in srgb, var(--muted) 14%, var(--surface));
+  color: var(--muted);
+}
+.ramadan-episode-card.is-locked .ramadan-episode-copy strong {
+  color: var(--muted);
+}
+.ramadan-episode-badge.is-locked {
+  border-color: color-mix(in srgb, var(--orange) 36%, var(--line));
+  background: color-mix(in srgb, var(--orange) 11%, var(--surface));
+  color: #b45309;
+}
+.ramadan-episode-badge.is-night {
+  border-color: color-mix(in srgb, var(--purple) 32%, var(--line));
+  background: color-mix(in srgb, var(--purple) 9%, var(--surface));
+  color: var(--purple-dark);
+}
+.ramadan-episode-badge.is-fresh {
+  border-color: #b9e4cb;
+  background: #e8f7ef;
+  color: #15803d;
+}
 .ramadan-player {
+  overflow: hidden;
+}.ramadan-player {
   overflow: hidden;
 }
 .ramadan-player-head {
@@ -5119,27 +5172,25 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   grid-template-columns: 1fr;
   gap: 0;
 }
-.ramadan-player-layout.has-youtube {
-  grid-template-columns: minmax(0, 1.45fr) minmax(240px, .85fr);
-}
 .ramadan-player-stage {
   min-width: 0;
   padding: 18px;
 }
-.ramadan-scene {
+.ramadan-story {
   display: grid;
   gap: 13px;
 }
-.ramadan-scene-top {
+.ramadan-story-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
-.ramadan-scene-count {
+.ramadan-story-count {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 28px;
   padding: 0 10px;
   border-radius: 999px;
@@ -5148,8 +5199,41 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   font-size: 11.5px;
   font-weight: 800;
 }
-.ramadan-dots {
+.ramadan-story-count svg {
+  width: 14px;
+  height: 14px;
+}
+.ramadan-story-clock {
   display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .3px;
+}
+.ramadan-story-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--purple) 12%, var(--line));
+  overflow: hidden;
+}
+.ramadan-story-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent-gradient);
+  transition: width .45s ease;
+}
+.ramadan-dots {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
@@ -5168,145 +5252,54 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   border-radius: 999px;
   background: var(--purple);
 }
-.ramadan-scene-video {
+.ramadan-story-card {
   display: grid;
-  gap: 9px;
-  padding: 12px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--purple) 28%, var(--line));
-  background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
-  color: #f8fafc;
-  box-shadow: 0 16px 32px -22px rgba(30, 27, 75, .8);
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--purple) 24%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--purple) 5%, var(--surface)) 0%, color-mix(in srgb, var(--orange) 6%, var(--surface)) 100%);
 }
-.ramadan-scene-video-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.ramadan-scene-video-tag {
+.ramadan-story-sheet {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-self: start;
+  gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--orange) 26%, transparent);
-  color: #fde68a;
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.ramadan-scene-video-tag svg {
-  width: 14px;
-  height: 14px;
-}
-.ramadan-scene-video-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #fde68a;
-  font-size: 11px;
-  font-weight: 700;
-  text-decoration: none;
-}
-.ramadan-scene-video-link:hover,
-.ramadan-scene-video-link:focus-visible {
-  color: #ffffff;
-  text-decoration: underline;
-}
-.ramadan-scene-video-link svg {
-  width: 13px;
-  height: 13px;
-}
-.ramadan-scene-video-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, .14);
-  background: #000000;
-}
-.ramadan-scene-video-frame iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-.ramadan-scene-video-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 0;
-  color: #cbd5e1;
-  font-size: 11px;
-  line-height: 1.75;
-}
-.ramadan-scene-video-note svg {
-  flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  margin-top: 2px;
-}
-.theme-dark .ramadan-scene-video {
-  border-color: color-mix(in srgb, var(--purple) 48%, #3d3a52);
-  background: linear-gradient(135deg, #1e1b4b 0%, #0b1120 100%);
-}
-.ramadan-visual {
-  padding: 16px 18px;
-  border-radius: 18px;
-  border: 1px dashed color-mix(in srgb, var(--orange) 42%, var(--line));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--orange) 11%, var(--surface)) 0%, color-mix(in srgb, var(--purple) 6%, var(--surface)) 100%);
-}
-.ramadan-visual-label,
-.ramadan-dialogue-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 7px;
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.ramadan-visual-label {
+  border: 1px solid color-mix(in srgb, var(--orange) 34%, var(--line));
+  background: color-mix(in srgb, var(--orange) 13%, var(--surface));
   color: #b45309;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.7;
 }
-.ramadan-dialogue-label {
-  color: var(--purple-dark);
+.ramadan-story-sheet svg {
+  width: 14px;
+  height: 14px;
 }
-.ramadan-visual-label svg,
-.ramadan-dialogue-label svg {
-  width: 15px;
-  height: 15px;
-}
-.ramadan-visual p {
+.ramadan-story-summary {
   margin: 0;
-  color: var(--text);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.95;
-}
-.ramadan-dialogue {
-  padding: 16px 18px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--purple) 24%, var(--line));
-  background: color-mix(in srgb, var(--purple) 6%, var(--surface));
-}
-.ramadan-dialogue p {
-  margin: 0;
-  color: var(--text);
-  font-size: 16px;
+  color: var(--muted);
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 2;
+  line-height: 1.85;
 }
-.ramadan-scene-controls {
+.ramadan-story-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 2.15;
+}
+.ramadan-segment-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
 }
-.ramadan-scene-controls .soft-action {
+.ramadan-segment-controls .soft-action {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -5314,7 +5307,7 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   border-radius: 12px;
   font-weight: 800;
 }
-.ramadan-scene-controls svg {
+.ramadan-segment-controls svg {
   width: 15px;
   height: 15px;
 }
@@ -5324,57 +5317,11 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   font-size: 11.5px;
   line-height: 1.75;
 }
-.ramadan-youtube {
-  display: grid;
-  align-content: start;
-  gap: 9px;
-  min-width: 0;
-  padding: 16px 16px 18px;
-  border-right: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+.ramadan-empty-player.is-locked-hero {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--purple) 5%, transparent) 0%, color-mix(in srgb, var(--orange) 7%, transparent) 100%);
 }
-.ramadan-youtube-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.ramadan-youtube-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #fee2e2;
-  color: #b91c1c;
-  font-size: 11px;
-  font-weight: 800;
-}
-.ramadan-youtube-tag svg {
-  width: 13px;
-  height: 13px;
-}
-.ramadan-youtube-head small {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-.ramadan-youtube-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: #0f172a;
-}
-.ramadan-youtube-frame iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
+.ramadan-empty-player.is-locked-hero strong {
+  color: var(--purple-dark);
 }
 .ramadan-empty-player {
   display: grid;
@@ -5859,6 +5806,10 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   width: 15px;
   height: 15px;
 }
+.admin-hint.is-warning {
+  color: #b45309;
+  font-weight: 700;
+}
 .ramadan-admin-preview {
   margin: 4px 0 0 !important;
   color: var(--muted);
@@ -6333,33 +6284,75 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
 .theme-dark .ramadan-player-meta svg {
   color: color-mix(in srgb, var(--purple) 45%, #ffffff);
 }
-.theme-dark .ramadan-scene-count,
+.theme-dark .ramadan-story-count,
 .theme-dark .ramadan-quiz-letter {
   background: color-mix(in srgb, var(--purple) 26%, #28273a);
   color: color-mix(in srgb, var(--purple) 45%, #ffffff);
 }
-.theme-dark .ramadan-visual {
+.theme-dark .ramadan-season-strip {
   border-color: color-mix(in srgb, var(--orange) 42%, #3d3a52);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--orange) 14%, #28273a) 0%, color-mix(in srgb, var(--purple) 12%, #28273a) 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--orange) 13%, #28273a) 0%, color-mix(in srgb, var(--purple) 12%, #28273a) 100%);
+  color: color-mix(in srgb, var(--purple) 45%, #ffffff);
 }
-.theme-dark .ramadan-visual-label {
+.theme-dark .ramadan-story-clock {
+  border-color: #3d3a52;
+  background: #28273a;
+  color: #e2e8f0;
+}
+.theme-dark .ramadan-story-progress {
+  background: #1f1e2e;
+}
+.theme-dark .ramadan-story-card {
+  border-color: color-mix(in srgb, var(--purple) 38%, #3d3a52);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--purple) 12%, #28273a) 0%, color-mix(in srgb, var(--orange) 8%, #28273a) 100%);
+}
+.theme-dark .ramadan-story-sheet {
+  border-color: color-mix(in srgb, var(--orange) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--orange) 16%, #28273a);
   color: #fcd34d;
 }
-.theme-dark .ramadan-dialogue {
-  border-color: color-mix(in srgb, var(--purple) 38%, #3d3a52);
-  background: color-mix(in srgb, var(--purple) 12%, #28273a);
+.theme-dark .ramadan-story-summary {
+  color: #cbd5e1;
 }
-.theme-dark .ramadan-dialogue-label,
+.theme-dark .ramadan-story-text {
+  color: #f1f0f7;
+}
+.theme-dark .ramadan-story-count,
 .theme-dark .ramadan-quiz-kicker {
   color: color-mix(in srgb, var(--purple) 45%, #ffffff);
 }
-.theme-dark .ramadan-youtube {
+.theme-dark .ramadan-episode-card.is-locked,
+.theme-dark .ramadan-episode-card.is-locked:hover {
   border-color: #3d3a52;
   background: #222133;
 }
-.theme-dark .ramadan-youtube-tag {
-  background: #3b242c;
-  color: #f3a1ab;
+.theme-dark .ramadan-episode-card.is-locked .ramadan-episode-icon {
+  background: #2f2e42;
+  color: #9d9bb5;
+}
+.theme-dark .ramadan-episode-card.is-locked .ramadan-episode-copy strong {
+  color: #b4b2c8;
+}
+.theme-dark .ramadan-episode-badge.is-locked {
+  border-color: color-mix(in srgb, var(--orange) 44%, #3d3a52);
+  background: color-mix(in srgb, var(--orange) 16%, #28273a);
+  color: #fcd34d;
+}
+.theme-dark .ramadan-episode-badge.is-night {
+  border-color: color-mix(in srgb, var(--purple) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--purple) 18%, #28273a);
+  color: color-mix(in srgb, var(--purple) 45%, #ffffff);
+}
+.theme-dark .ramadan-episode-badge.is-fresh {
+  border-color: #2f5741;
+  background: #1f3a2b;
+  color: #86efac;
+}
+.theme-dark .ramadan-empty-player.is-locked-hero strong {
+  color: #fcd34d;
+}
+.theme-dark .admin-hint.is-warning {
+  color: #fcd34d;
 }
 .theme-dark .ramadan-quiz-option {
   border-color: #3d3a52;
@@ -6574,13 +6567,6 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   .ramadan-layout {
     grid-template-columns: 1fr;
   }
-  .ramadan-player-layout.has-youtube {
-    grid-template-columns: 1fr;
-  }
-  .ramadan-youtube {
-    border-top: 1px solid var(--line);
-    border-right: 0;
-  }
   .ramadan-seasonal-grid {
     grid-template-columns: 1fr;
   }
@@ -6620,19 +6606,19 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   .ramadan-player-stage {
     padding: 14px;
   }
-  .ramadan-visual,
-  .ramadan-dialogue {
-    padding: 13px 14px;
+  .ramadan-story-card {
+    padding: 15px 14px;
     border-radius: 16px;
   }
-  .ramadan-dialogue p {
-    font-size: 15px;
+  .ramadan-story-text {
+    font-size: 15.5px;
+    line-height: 2.05;
   }
-  .ramadan-scene-controls {
+  .ramadan-segment-controls {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  .ramadan-scene-controls .soft-action {
+  .ramadan-segment-controls .soft-action {
     justify-content: center;
     width: 100%;
     padding: 0 8px;

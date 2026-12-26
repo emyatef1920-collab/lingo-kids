@@ -3,6 +3,13 @@ const fallbackChunkCharacters = 220;
 const nativeStartTimeout = 1800;
 let activeRequest = 0;
 let fallbackAudio = null;
+let nativeKeepAliveTimer = null;
+
+function clearNativeKeepAlive() {
+  if (nativeKeepAliveTimer === null) return;
+  clearInterval(nativeKeepAliveTimer);
+  nativeKeepAliveTimer = null;
+}
 
 export function findSpeechVoice(voices, language) {
   const normalizedLanguage = String(language || "").toLocaleLowerCase();
@@ -76,7 +83,7 @@ function stopFallbackAudio() {
   try { audio.removeAttribute("src"); audio.load(); } catch {}
 }
 
-function playFallbackSpeech(chunks, language, request, { createAudio, onEnd, onError }) {
+function playFallbackSpeech(chunks, language, request, { createAudio, onEnd, onError, rate = 1 }) {
   let chunkIndex = 0;
   let sourceIndex = 0;
   let failed = false;
@@ -114,6 +121,7 @@ function playFallbackSpeech(chunks, language, request, { createAudio, onEnd, onE
     }
     fallbackAudio = audio;
     audio.preload = "auto";
+    try { audio.playbackRate = rate; } catch {}
     audio.onended = () => {
       chunkIndex += 1;
       sourceIndex = 0;
@@ -157,6 +165,7 @@ export async function speakText(text, language, {
   onError = () => {},
   onEnd = () => {},
   allowFallback = true,
+  rate = 1,
   chunkCharacters = maxUtteranceCharacters,
   fallbackChunkCharacters: fallbackChunkSize = fallbackChunkCharacters,
   startTimeout = nativeStartTimeout
@@ -165,7 +174,9 @@ export async function speakText(text, language, {
   if (!normalized) throw new Error("لا يوجد نص لتشغيله.");
 
   const request = ++activeRequest;
+  clearNativeKeepAlive();
   stopFallbackAudio();
+  const playbackRate = Math.min(2, Math.max(0.5, Number(rate) || 1));
   const hasNativeSynthesis = Boolean(synthesis && typeof synthesis.speak === "function");
   if (hasNativeSynthesis) {
     try {
@@ -191,6 +202,7 @@ export async function speakText(text, language, {
     };
     const handOffToFallback = () => {
       clearStartTimer();
+      clearNativeKeepAlive();
       if (handedOff || request !== activeRequest) return;
       handedOff = true;
       try { synthesis.cancel(); } catch {}
@@ -203,15 +215,23 @@ export async function speakText(text, language, {
         onError("لا يوجد نص لتشغيله.");
         return;
       }
-      playFallbackSpeech(audioChunks, language, request, { createAudio, onEnd, onError });
+      playFallbackSpeech(audioChunks, language, request, { createAudio, onEnd, onError, rate: playbackRate });
     };
     chunks.forEach((chunk, index) => {
       const utterance = createUtterance(chunk);
       utterance.lang = language;
       utterance.voice = voice;
+      utterance.rate = playbackRate;
       utterance.onstart = () => {
         started = true;
         clearStartTimer();
+        if (nativeKeepAliveTimer === null) {
+          nativeKeepAliveTimer = setInterval(() => {
+            try {
+              if (synthesis.speaking) synthesis.resume();
+            } catch {}
+          }, 5000);
+        }
       };
       utterance.onerror = (event) => {
         if (request !== activeRequest || errorReported || handedOff) return;
@@ -223,6 +243,7 @@ export async function speakText(text, language, {
           return;
         }
         clearStartTimer();
+        clearNativeKeepAlive();
         onError(error === "language-unavailable"
           ? `لا يتوفر صوت ${language} على هذا الجهاز. ثبّت صوتًا لهذه اللغة من إعدادات النظام.`
           : `تعذّر تشغيل الصوت${error ? `: ${error}` : ""}.`);
@@ -232,6 +253,7 @@ export async function speakText(text, language, {
           if (ended || handedOff || request !== activeRequest) return;
           ended = true;
           clearStartTimer();
+          clearNativeKeepAlive();
           onEnd();
         };
       }
@@ -253,12 +275,13 @@ export async function speakText(text, language, {
 
   const audioChunks = splitSpeechText(normalized, fallbackChunkSize);
   if (!audioChunks.length) throw new Error("لا يوجد نص لتشغيله.");
-  playFallbackSpeech(audioChunks, language, request, { createAudio, onEnd, onError });
+  playFallbackSpeech(audioChunks, language, request, { createAudio, onEnd, onError, rate: playbackRate });
   return audioChunks.length;
 }
 
 export function stopSpeaking(synthesis = globalThis.speechSynthesis) {
   activeRequest += 1;
+  clearNativeKeepAlive();
   stopFallbackAudio();
   try { synthesis?.cancel(); } catch {}
 }
