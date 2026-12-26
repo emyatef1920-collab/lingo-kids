@@ -989,6 +989,44 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   sectionController = createSectionController(appStore, closeMobileMenu);
 
+  const ADS_CONFIG = {
+    enabled: false, // فعّل القيمة (true) أو استخدم window.NabdAds.setEnabled(true) لتشغيل حاوية الإعلانات الاختيارية
+    allowedViews: Object.freeze(["التأسيس", "تعلم الأطفال", "تعلم الكبار", "القصص", "مكتبة الحكايات"]),
+    excludedViews: Object.freeze(["القرآن والأذكار", "قصص الأنبياء والرسل"])
+  };
+  const adSlot = document.getElementById("optionalAdSlot");
+  const adAllowedViews = new Set(ADS_CONFIG.allowedViews);
+  const adExcludedViews = new Set(ADS_CONFIG.excludedViews);
+
+  function isAdEligibleView(viewName) {
+    if (!viewName || adExcludedViews.has(viewName)) return false;
+    const section = [...content.querySelectorAll("[data-view-section]")].find((item) => item.dataset.viewSection === viewName);
+    if (section?.classList.contains("islamic-view") || section?.dataset.adExcluded === "true") return false;
+    return adAllowedViews.has(viewName);
+  }
+
+  function updateAdSlot(viewName = appStore.getState().activeView) {
+    if (!adSlot) return;
+    const shouldShow = Boolean(ADS_CONFIG.enabled) && isAdEligibleView(viewName);
+    adSlot.hidden = !shouldShow;
+    adSlot.dataset.adActive = shouldShow ? "true" : "false";
+    adSlot.dataset.adView = shouldShow ? viewName : "";
+  }
+
+  if (adSlot) content.appendChild(adSlot);
+  appStore.subscribe((state) => updateAdSlot(state.activeView));
+  window.NabdAds = Object.freeze({
+    allowedViews: ADS_CONFIG.allowedViews,
+    excludedViews: ADS_CONFIG.excludedViews,
+    isEnabled: () => Boolean(ADS_CONFIG.enabled),
+    isViewAllowed: isAdEligibleView,
+    setEnabled(enabled) {
+      ADS_CONFIG.enabled = Boolean(enabled);
+      updateAdSlot();
+      return ADS_CONFIG.enabled;
+    }
+  });
+
   function renderLevelDetails(audience, languageId, levelId) {
     const { course, level } = getCourseLevel(audience, languageId, levelId);
     const rootView = audience === "children" ? "تعلم الأطفال" : "تعلم الكبار";
