@@ -7,8 +7,26 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/bannedUsers/$(request.auth.uid));
     }
 
+    function adminAllowlist() {
+      let path = /databases/$(database)/documents/adminConfig/allowlist;
+      return exists(path) ? get(path).data : null;
+    }
+
     function isAdmin() {
-      return activeUser() && request.auth.token.admin == true;
+      return activeUser() && (
+        request.auth.token.admin == true
+        || (
+          exists(/databases/$(database)/documents/adminConfig/allowlist)
+          && (
+            request.auth.uid in adminAllowlist().get('uids', [])
+            || (
+              request.auth.token.keys().hasAny(['email'])
+              && request.auth.token.email_verified == true
+              && request.auth.token.email.lower() in adminAllowlist().get('emails', [])
+            )
+          )
+        )
+      );
     }
 
     function tutorOwner(uid) {
@@ -126,6 +144,21 @@ service cloud.firestore {
     match /bannedUsers/{uid} {
       allow get, list: if isAdmin();
       allow write: if false;
+    }
+
+    match /adminConfig/{docId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /siteSettings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /curriculumPathways/{languageId} {

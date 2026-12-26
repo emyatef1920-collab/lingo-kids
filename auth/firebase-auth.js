@@ -1,4 +1,5 @@
 import { getFirebaseModule } from "./firebase-app.js";
+import { withAdminStatus } from "../admin/admin-config.js";
 
 let firebaseAuthPromise;
 let phoneRecaptchaVerifier;
@@ -12,21 +13,40 @@ async function getFirebaseAuth() {
   return firebaseAuthPromise;
 }
 
-async function toProfile(user) {
+async function toProfile(user, { forceRefresh = false } = {}) {
   if (!user) return null;
-  const token = await user.getIdTokenResult();
-  return Object.freeze({
+  const token = await user.getIdTokenResult(forceRefresh);
+  const claimAdmin = token.claims.admin === true;
+  const emailVerified = token.claims.email_verified === true || Boolean(user.emailVerified);
+  return withAdminStatus(Object.freeze({
     uid: user.uid,
     name: user.displayName || user.email || "متعلّم",
     email: user.email || "",
+    emailVerified,
     photoUrl: user.photoURL || "",
     phoneNumber: user.phoneNumber || "",
     providerId: user.isAnonymous ? "anonymous" : user.providerData[0]?.providerId || "",
     isAnonymous: Boolean(user.isAnonymous),
-    isAdmin: token.claims.admin === true,
+    claimAdmin,
+    serverAdmin: false,
+    isAdmin: claimAdmin,
     createdAt: user.metadata.creationTime || null,
     lastSignInAt: user.metadata.lastSignInTime || null
-  });
+  }));
+}
+
+export async function refreshCurrentProfile(forceRefresh = true) {
+  const { auth } = await getFirebaseAuth();
+  const user = auth.currentUser;
+  if (!user) return null;
+  if (forceRefresh) {
+    try {
+      await user.reload();
+    } catch (error) {
+      // نكمل بالتوكن الحالي إذا تعذّر تحديث بيانات المستخدم.
+    }
+  }
+  return toProfile(user, { forceRefresh });
 }
 
 export async function observeAuthState(onProfileChange, onError) {

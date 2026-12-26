@@ -4,6 +4,7 @@ import {
   confirmPhoneVerification,
   createEmailAccount,
   observeAuthState,
+  refreshCurrentProfile,
   sendPhoneVerification,
   signInAnonymously,
   signInWithEmailPassword,
@@ -13,6 +14,53 @@ import {
   uploadProfilePhoto,
   updateUserProfile
 } from "./auth/firebase-auth.js";
+import {
+  formatAdminSourceLabel,
+  getAdminAllowlistDetails,
+  isAdminProfile,
+  markServerAdmin,
+  normalizeAdminEmail,
+  normalizeAdminUid,
+  readStoredAdminAllowlist,
+  resolveAdminStatus,
+  writeStoredAdminAllowlist
+} from "./admin/admin-config.js";
+import {
+  ADMIN_UNAUTHORIZED_MESSAGE,
+  AD_ELIGIBLE_VIEWS,
+  AD_EXCLUDED_VIEWS,
+  SECTION_VISIBILITY_OPTIONS,
+  assertAdmin,
+  buildManagedLevel,
+  cacheRemoteAllowlist,
+  clearAdminContent,
+  emptyContentOverlay,
+  fetchAdminSession,
+  fetchOwnSubscription,
+  fetchRemoteSubscriptions,
+  findSubscriptionForProfile,
+  isSubscriptionActive,
+  lessonOverrideKey,
+  loadRemoteAdminSettings,
+  normalizeContentOverlay,
+  normalizeSectionsConfig,
+  normalizeSubscriptionIdentifier,
+  pushRemoteAdminContent,
+  pushRemoteAdminSections,
+  pushRemoteAllowlist,
+  pushRemoteSubscription,
+  readAdminContent,
+  readAdminSections,
+  readAdminSubscriptions,
+  removeLocalSubscription,
+  removeRemoteSubscription,
+  subscriptionDocIdFromIdentifier,
+  testOverrideKey,
+  upsertLocalSubscription,
+  writeAdminContent,
+  writeAdminSections,
+  writeAdminSubscriptions
+} from "./admin/admin-service.js";
 import {
   adultCourses,
   childrenCourses,
@@ -116,6 +164,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const curriculumItemParts = new Map();
   let novelStorageError = "";
   let novelManagerMessage = "";
+  let adminContentOverlay = readAdminContent();
+  let adminSectionsConfig = readAdminSections();
+  let adminActiveTab = "users";
+  let adminSubscriptionEditingId = "";
+  let adminSessionRequestId = 0;
   try {
     managedNovels = readManagedNovels();
   } catch (error) {
@@ -235,14 +288,86 @@ document.addEventListener("DOMContentLoaded", async () => {
     return section;
   }
 
+  function isReadingHidden(readingId) {
+    const hidden = adminContentOverlay.hiddenReadings || [];
+    return hidden.includes(readingId) || hidden.includes(`story:${readingId}`) || hidden.includes(`novel:${readingId}`);
+  }
+
+  function applyAdminReadingOverride(item) {
+    const override = adminContentOverlay.readingOverrides?.[item.id];
+    if (!override) return item;
+    const next = { ...item };
+    if (override.title) next.title = override.title;
+    if (override.summary) next.summary = override.summary;
+    if (override.author) next.author = override.author;
+    if (override.level) next.level = override.level;
+    if (override.cover) next.cover = override.cover;
+    return next;
+  }
+
+  function buildCustomStoryItem(raw) {
+    const language = languages.find((item) => item.id === raw.languageId);
+    return {
+      id: raw.id,
+      contentType: "story",
+      title: raw.title,
+      languageId: raw.languageId,
+      language: language?.label || raw.languageId,
+      audience: raw.audience,
+      ageRange: raw.ageRange,
+      ageLabel: raw.ageRange,
+      author: raw.author,
+      summary: raw.summary,
+      level: raw.level,
+      cover: raw.cover,
+      text: raw.text,
+      is_published: true,
+      origin: "nabd_admin",
+      license_proof: "إدارة نبض: محتوى داخلي أُنشئ ورُوجع من فريق المنصة",
+      source_name: "إدارة نبض",
+      source_url: "",
+      reviewed_at: new Date().toISOString().slice(0, 10),
+      translator: ""
+    };
+  }
+
+  function buildCustomNovelItem(raw) {
+    const language = languages.find((item) => item.id === raw.languageId);
+    return {
+      id: raw.id,
+      contentType: "novel",
+      title: raw.title,
+      languageId: raw.languageId,
+      language: language?.label || raw.languageId,
+      audience: raw.audience,
+      ageRange: raw.ageRange,
+      author: raw.author,
+      summary: raw.summary,
+      level: raw.level,
+      cover: raw.cover,
+      is_published: true,
+      origin: "nabd_admin",
+      license_proof: "إدارة نبض: محتوى داخلي أُنشئ ورُوجع من فريق المنصة",
+      source_name: "إدارة نبض",
+      source_url: "",
+      reviewed_at: new Date().toISOString().slice(0, 10),
+      translator: "",
+      parts: [{ title: raw.title, chapters: [{ title: raw.title, text: raw.text }] }]
+    };
+  }
+
   function getNovelCollection() {
+    const customNovels = (adminContentOverlay.customReadings || [])
+      .filter((item) => item.contentType === "novel" && !isReadingHidden(item.id))
+      .map(buildCustomNovelItem);
     return [
       ...novels,
       ...publishedCurriculumItems
         .filter((item) => item.contentType === "novel")
         .map((item) => ({ ...item, parts: [] })),
-      ...managedNovels.filter((item) => item.contentType === "novel")
-    ];
+      ...managedNovels.filter((item) => item.contentType === "novel"),
+      ...customNovels
+    ].filter((item) => !isReadingHidden(item.id)).map(applyAdminReadingOverride);
   }
 
   function getStoryCollection() {
@@ -274,7 +399,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             : ""
         };
       });
-    return [...stories, ...managedStories, ...remoteStories];
+    const customStories = (adminContentOverlay.customReadings || [])
+      .filter((item) => item.contentType === "story" && !isReadingHidden(item.id))
+      .map(buildCustomStoryItem);
+    return [...stories, ...managedStories, ...remoteStories, ...customStories]
+      .filter((story) => !isReadingHidden(story.id))
+      .map(applyAdminReadingOverride);
   }
 
   function mergeCurriculumItems(localItems, remoteItems) {
@@ -479,7 +609,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function showView(viewName, navView = appStore.getState().activeNavView) {
     if (activeSpeakButton) stopActiveSpeech();
+    if (isSectionHidden(viewName)) {
+      showToast("هذا القسم مخفي حاليًا من إعدادات المنصة.");
+      viewName = "الرئيسية";
+      navView = "الرئيسية";
+    }
     sectionController.show(viewName, navView);
+  }
+
+  function isSectionHidden(viewName) {
+    if (!viewName) return false;
+    return (adminSectionsConfig.hiddenSections || []).includes(viewName);
   }
 
   const homeSections = content.querySelectorAll(":scope > section");
@@ -715,7 +855,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const libraryView = addView("المكتبة", "learning-view dynamic-view", `
     <div class="learning-heading"><div><span class="view-kicker">قراءات تناسب مستواك</span><h2>المكتبة</h2>
     <p>استعرض القصص والروايات المنشورة بعد تأكيد الترخيص فقط.</p></div>
-    <button class="soft-action" id="manageNovelLibraryBtn" type="button">إدارة / استيراد قصة أو رواية</button></div>
+    <button class="soft-action" id="manageNovelLibraryBtn" type="button" data-admin-only hidden>إدارة / استيراد قصة أو رواية</button></div>
     <div class="learning-filters"><label>اللغة<select id="libraryLanguage"><option value="all">كل اللغات</option>${languageOptions()}</select></label>
     <label>الفئة<select id="libraryAudience"><option value="all">كل الأعمار</option><option value="children">الأطفال</option><option value="adults">الكبار</option></select></label>
     <label>نوع القراءة<select id="libraryType"><option value="all">الكل</option><option value="story">قصص</option><option value="novel">روايات</option></select></label></div>
@@ -723,6 +863,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="recommendation-grid" id="libraryList"></div>
   `);
   const novelManagerView = addView("إدارة المكتبة", "learning-view dynamic-view novel-manager-view", `
+    <div class="admin-unauthorized" data-unauthorized-panel role="alert">
+      <span class="admin-unauthorized-icon" aria-hidden="true"><i data-lucide="shield-off"></i></span>
+      <span class="view-kicker">صلاحيات محدودة</span>
+      <h2>غير مصرح</h2>
+      <p>صفحة إدارة المكتبة مخصّصة للأدمن فقط. حسابك الحالي لا يملك صلاحية استيراد القصص أو تعديلها أو حذفها.</p>
+      <button class="primary-btn" type="button" data-back-view="المكتبة" data-nav-view="المكتبة"><i data-lucide="arrow-right" aria-hidden="true"></i> العودة للمكتبة</button>
+    </div>
+    <div id="novelManagerContent" hidden>
     <button class="back-btn" data-back-view="المكتبة" data-nav-view="المكتبة"><i data-lucide="arrow-right"></i> العودة للمكتبة</button>
     <div class="learning-heading"><div><span class="view-kicker">إدارة محلية</span><h2>إدارة القصص والروايات</h2>
     <p>المحتوى غير المنشور مخفي. لا يظهر للجمهور إلا بعد توثيق إثبات الترخيص وتاريخ المراجعة.</p></div><div class="adult-mascot" aria-hidden="true">📚</div></div>
@@ -738,6 +886,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     <p class="form-status" id="novelManagerStatus" role="status" aria-live="polite"></p>
     <button class="text-action" id="resetNovelStorage" type="button" hidden>مسح بيانات الروايات المحلية التالفة</button>
     <div class="catalog-list" id="novelManagerList"></div>
+    </div>
   `);
   const testsView = addView("الاختبارات", "learning-view dynamic-view", `
     <div class="learning-heading"><div><span class="view-kicker">اختبر تقدمك</span><h2>الاختبارات</h2>
@@ -853,6 +1002,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <i data-lucide="shield" aria-hidden="true"></i>
       <span><strong>تنبيه:</strong> لا تتم أي عملية دفع داخل نبض حاليًا؛ أزرار واتساب تفتح محادثة برسالة جاهزة، ثم ينسّق فريق نبض معك التفعيل يدويًا.</span>
     </p>
+    <div class="packages-user-status" id="packagesUserStatus" role="status" aria-live="polite" hidden></div>
     <div class="packages-grid">
       <article class="plan-card plan-card-free" data-plan="free" aria-labelledby="planFreeTitle">
         <header class="plan-card-head">
@@ -945,12 +1095,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p class="appearance-hint">غيّر بين الوضع النهاري والليلي من هنا، واختر الخلفية من قسم الخلفيات.</p>
       <button class="soft-action" id="settingsThemeBtn" type="button">التبديل بين النهاري والليلي</button>
     </div>
-    <section class="pin-settings" id="pinSettings" aria-labelledby="pinSettingsTitle">
+    <section class="pin-settings" id="pinSettings" data-admin-only aria-labelledby="pinSettingsTitle" hidden>
       <div class="pin-settings-head">
-        <div><span class="view-kicker">قفل محلي اختياري</span><h3 id="pinSettingsTitle">قفل الإعدادات ولوحة الإدارة</h3></div>
+        <div><span class="view-kicker">طبقة حماية إضافية للأدمن</span><h3 id="pinSettingsTitle">قفل إضافي للإعدادات ولوحة الإدارة</h3></div>
         <span class="pin-settings-status" id="pinSettingsStatus" role="status" aria-live="polite">القفل غير مفعّل</span>
       </div>
-      <p class="pin-settings-hint">رمز من 4 إلى 8 أرقام يُحفظ مشفّرًا (SHA-256 مع ملح) في هذا المتصفح فقط، ويُطلب عند فتح الإعدادات أو لوحة الإدارة. القفل لا يغيّر طريقة تسجيل الدخول.</p>
+      <p class="pin-settings-hint">رمز من 4 إلى 8 أرقام يُحفظ مشفّرًا (SHA-256 مع ملح) في هذا المتصفح فقط، ويُطلب كطبقة حماية إضافية للأدمن بعد التحقق من الحساب عند فتح الإعدادات أو لوحة الإدارة. القفل وحده لا يمنح صلاحية إدارة ولا يغيّر طريقة تسجيل الدخول.</p>
       <form class="pin-settings-form" id="pinSettingsForm" novalidate>
         <label>رمز القفل الجديد<input name="newPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="4 إلى 8 أرقام" required></label>
         <label>تأكيد الرمز<input name="confirmPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="أعد كتابة الرمز" required></label>
@@ -978,36 +1128,177 @@ document.addEventListener("DOMContentLoaded", async () => {
     <p class="background-selection-status" id="backgroundSelectionStatus" role="status" aria-live="polite"></p>
   `);
   const adminView = addView("لوحة الإدارة", "learning-view dynamic-view admin-view", `
-    <div class="learning-heading"><div><span class="view-kicker">صلاحيات الإدارة</span><h2>إدارة المستخدمين</h2>
-    <p>الإجراءات الإدارية تُنفّذ عبر Cloud Functions وتتحقق من custom claim على الخادم.</p></div><div class="adult-mascot" aria-hidden="true">🛡️</div></div>
-    <button class="soft-action" id="reloadAdminUsers" type="button">تحديث القائمة</button>
-    <p class="chat-status" id="adminUsersStatus" role="status" aria-live="polite"></p>
-    <div class="catalog-list" id="adminUsersList"></div>
-    <button class="soft-action" id="loadMoreAdminUsers" type="button" hidden>تحميل المزيد</button>
+    <div class="admin-unauthorized" id="adminUnauthorized" data-unauthorized-panel role="alert">
+      <span class="admin-unauthorized-icon" aria-hidden="true"><i data-lucide="shield-off"></i></span>
+      <span class="view-kicker">صلاحيات الإدارة</span>
+      <h2>غير مصرح</h2>
+      <p>لوحة الإدارة مخصّصة للأدمن فقط. حسابك الحالي لا يملك صلاحية الوصول إلى الإدارة أو التعديل أو الحذف. إذا كنت تعتقد أن هذا خطأ فتواصل مع مسؤول المنصة لإضافة بريدك الموثّق أو معرّف حسابك إلى قائمة الأدمن.</p>
+      <button class="primary-btn" type="button" data-go-view="الرئيسية"><i data-lucide="arrow-right" aria-hidden="true"></i> العودة للرئيسية</button>
+    </div>
+    <div class="admin-shell" id="adminShell" hidden>
+      <div class="learning-heading">
+        <div><span class="view-kicker">صلاحيات الإدارة</span><h2>لوحة الإدارة</h2>
+        <p>إدارة المستخدمين والدروس والاختبارات والقراءات والاشتراكات والأقسام وحاوية الإعلانات. العمليات الحساسة تُتحقق من صلاحية الأدمن على الخادم عبر Cloud Functions.</p></div>
+        <div class="adult-mascot" aria-hidden="true">🛡️</div>
+      </div>
+      <div class="admin-session-bar" id="adminSessionBar"></div>
+      <div class="admin-tabs" role="tablist" aria-label="أقسام لوحة الإدارة">
+        <button class="admin-tab active" type="button" role="tab" aria-selected="true" data-admin-tab="users">المستخدمون</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="lessons">الدروس والاختبارات</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="readings">القراءات</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="subscriptions">الاشتراكات</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="sections">الأقسام والإعلانات</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="settings">إعدادات الأدمن</button>
+      </div>
+      <p class="form-status admin-sync-status" id="adminPanelStatus" role="status" aria-live="polite"></p>
+
+      <section class="admin-panel" data-admin-panel="users" role="tabpanel">
+        <div class="admin-panel-head"><h3>إدارة المستخدمين</h3><button class="soft-action" id="reloadAdminUsers" type="button">تحديث القائمة</button></div>
+        <p class="chat-status" id="adminUsersStatus" role="status" aria-live="polite"></p>
+        <div class="catalog-list" id="adminUsersList"></div>
+        <button class="soft-action" id="loadMoreAdminUsers" type="button" hidden>تحميل المزيد</button>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="lessons" role="tabpanel" hidden>
+        <div class="admin-panel-head"><h3>إدارة الدروس والاختبارات</h3><span class="admin-hint">التعديلات تُطبَّق فورًا على صفحات المنصة.</span></div>
+        <div class="learning-filters admin-filters">
+          <label>الفئة<select id="adminLessonAudience"><option value="adults">الكبار</option><option value="children">الأطفال</option></select></label>
+          <label>اللغة<select id="adminLessonLanguage"></select></label>
+          <label>المستوى<select id="adminLessonLevel"></select></label>
+        </div>
+        <p class="form-status" id="adminLessonStatus" role="status" aria-live="polite"></p>
+        <div class="admin-subsection">
+          <h4>الدروس</h4>
+          <div class="catalog-list" id="adminLessonList"></div>
+          <details class="admin-add-box" id="adminLessonAddBox">
+            <summary>إضافة درس جديد</summary>
+            <form class="admin-form" id="adminLessonAddForm">
+              <label>عنوان الدرس<input name="title" maxlength="300" required></label>
+              <label>معرّف الدرس (اختياري)<input name="id" maxlength="120" placeholder="إن تُرك فارغًا يُنشأ معرّف تلقائي"></label>
+              <label>نص الدرس<textarea name="content" rows="4" maxlength="20000" required></textarea></label>
+              <button class="primary-btn" type="submit">إضافة الدرس</button>
+            </form>
+          </details>
+        </div>
+        <div class="admin-subsection">
+          <h4>الاختبارات</h4>
+          <div class="catalog-list" id="adminTestList"></div>
+          <details class="admin-add-box" id="adminTestAddBox">
+            <summary>إضافة اختبار جديد</summary>
+            <form class="admin-form" id="adminTestAddForm">
+              <label>عنوان الاختبار<input name="title" maxlength="300" required></label>
+              <label>معرّف الاختبار (اختياري)<input name="id" maxlength="120" placeholder="إن تُرك فارغًا يُنشأ معرّف تلقائي"></label>
+              <label>الأسئلة<textarea name="questions" rows="4" maxlength="12000" required placeholder="كل سؤال في سطر: نص السؤال | خيار | *خيار صحيح | خيار آخر"></textarea></label>
+              <small class="admin-hint">ضع نجمة (*) قبل الخيار الصحيح. مثال: ما معنى شكرًا؟ | Please | *Thank you | Sorry</small>
+              <button class="primary-btn" type="submit">إضافة الاختبار</button>
+            </form>
+          </details>
+        </div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="readings" role="tabpanel" hidden>
+        <div class="admin-panel-head">
+          <h3>إدارة القراءات</h3>
+          <button class="soft-action" id="adminOpenNovelManager" type="button"><i data-lucide="library" aria-hidden="true"></i> مدير المكتبة للنشر والاستيراد</button>
+        </div>
+        <p class="admin-hint">إخفاء أو تعديل بيانات القصص والروايات المنشورة، أو إضافة قراءة داخلية جديدة تظهر فورًا في المكتبة والقصص و«مواقف وحياة يومية».</p>
+        <p class="form-status" id="adminReadingsStatus" role="status" aria-live="polite"></p>
+        <div class="catalog-list" id="adminReadingsList"></div>
+        <details class="admin-add-box" id="adminReadingAddBox">
+          <summary>إضافة قراءة جديدة (قصة / رواية قصيرة)</summary>
+          <form class="admin-form admin-form-grid" id="adminReadingAddForm">
+            <label>العنوان<input name="title" maxlength="300" required></label>
+            <label>النوع<select name="contentType"><option value="story">قصة</option><option value="novel">رواية قصيرة</option></select></label>
+            <label>اللغة<select name="languageId">${languageOptions()}</select></label>
+            <label>الفئة<select name="audience"><option value="children">الأطفال</option><option value="adults" selected>الكبار</option></select></label>
+            <label>المستوى / التصنيف<input name="level" maxlength="120" placeholder="مثال: A2 · قراءة إضافية"></label>
+            <label>الفئة العمرية<input name="ageRange" maxlength="80" placeholder="مثال: 8–12"></label>
+            <label>المؤلف<input name="author" maxlength="200" placeholder="إدارة نبض"></label>
+            <label>الرمز التعبيري<input name="cover" maxlength="12" placeholder="📖"></label>
+            <label class="admin-field-wide">الملخص<textarea name="summary" rows="2" maxlength="3000"></textarea></label>
+            <label class="admin-field-wide">نص القراءة الكامل<textarea name="text" rows="5" maxlength="60000" required></textarea></label>
+            <div class="admin-form-actions"><button class="primary-btn" type="submit">إضافة القراءة</button></div>
+          </form>
+        </details>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="subscriptions" role="tabpanel" hidden>
+        <div class="admin-panel-head"><h3>إدارة الاشتراكات يدويًا</h3><button class="soft-action" id="reloadAdminSubscriptions" type="button">تحديث القائمة</button></div>
+        <p class="admin-hint">فعّل الباقة المميزة أو عطّلها يدويًا بعد التنسيق عبر واتساب. تُحفظ محليًا وتُزامَن مع الخادم عند توفره.</p>
+        <form class="admin-form admin-form-grid" id="adminSubscriptionForm">
+          <label>بريد المستخدم أو معرّف UID<input name="identifier" required maxlength="254" placeholder="name@example.com أو UID"></label>
+          <label>الباقة<select name="plan"><option value="premium">مميزة</option><option value="free">مجانية</option></select></label>
+          <label>الحالة<select name="status"><option value="active">مفعّل</option><option value="inactive">معطّل</option></select></label>
+          <label>تاريخ الانتهاء (اختياري)<input name="expiresAt" type="date"></label>
+          <label class="admin-field-wide">ملاحظة<input name="note" maxlength="500" placeholder="مثال: فُعّل عبر واتساب 01141754681"></label>
+          <div class="admin-form-actions">
+            <button class="primary-btn" type="submit">حفظ الاشتراك</button>
+            <button class="soft-action" id="adminSubscriptionCancel" type="button" hidden>إلغاء التعديل</button>
+          </div>
+        </form>
+        <p class="form-status" id="adminSubscriptionStatus" role="status" aria-live="polite"></p>
+        <div class="catalog-list" id="adminSubscriptionsList"></div>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="sections" role="tabpanel" hidden>
+        <div class="admin-panel-head"><h3>إظهار الأقسام وحاوية الإعلانات</h3></div>
+        <p class="admin-hint">أزل التحديد لإخفاء القسم من القائمة الجانبية ومنع الوصول إليه. الأقسام الأساسية (الرئيسية، الإعدادات، لوحة الإدارة) لا يمكن إخفاؤها.</p>
+        <form id="adminSectionsForm" class="admin-form">
+          <fieldset class="admin-section-fieldset">
+            <legend>الأقسام الظاهرة</legend>
+            <div class="admin-checkboxes" id="adminSectionsCheckboxes"></div>
+          </fieldset>
+          <fieldset class="admin-section-fieldset">
+            <legend>حاوية الإعلانات الاختيارية</legend>
+            <label class="admin-switch"><input type="checkbox" name="adEnabled" id="adminAdEnabled"> تفعيل ظهور حاوية الإعلانات</label>
+            <p class="admin-hint">تظهر فقط في أقسام اللغات والقصص المحددة أدناه، وتُستبعد دائمًا من «القرآن والأذكار» و«قصص الأنبياء والرسل».</p>
+            <div class="admin-checkboxes" id="adminAdViewsCheckboxes"></div>
+          </fieldset>
+          <button class="primary-btn" type="submit">حفظ إعدادات الأقسام والإعلانات</button>
+          <p class="form-status" id="adminSectionsStatus" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="admin-panel" data-admin-panel="settings" role="tabpanel" hidden>
+        <div class="admin-panel-head"><h3>إعدادات الأدمن</h3><button class="soft-action" id="reloadAdminSettings" type="button">مزامنة من الخادم</button></div>
+        <div class="admin-status-card" id="adminIdentityCard"></div>
+        <form class="admin-form admin-form-grid" id="adminAllowlistForm" novalidate>
+          <label>إضافة بريد أدمن<input name="email" type="email" maxlength="254" placeholder="admin@example.com"></label>
+          <label>إضافة معرّف أدمن (UID)<input name="uid" maxlength="128" placeholder="Firebase UID"></label>
+          <div class="admin-form-actions"><button class="primary-btn" type="submit">إضافة إلى قائمة الأدمن</button></div>
+        </form>
+        <p class="form-status" id="adminAllowlistStatus" role="status" aria-live="polite"></p>
+        <div class="admin-allowlist" id="adminAllowlistList"></div>
+        <p class="admin-hint">تُحفظ القائمة في إعدادات الأدمن وتُزامَن إلى <code>adminConfig/allowlist</code>. المتغيرات البيئية للخادم <code>ADMIN_EMAILS</code> و<code>ADMIN_UIDS</code> تُقرأ أيضًا في Cloud Functions. بريد الأدمن يجب أن يكون موثّقًا (Google أو بريد مُتحقق منه).</p>
+        <p class="admin-hint">رمز قفل الإعدادات ولوحة الإدارة (طبقة الحماية الإضافية للأدمن) يُدار من <button class="text-action" type="button" data-go-view="الإعدادات">الإعدادات</button>.</p>
+        <div class="admin-danger-zone">
+          <button class="text-action" id="adminResetLocalContent" type="button">مسح تخصيصات المحتوى المحلية</button>
+        </div>
+      </section>
+    </div>
     ${pinGateMarkup("لوحة الإدارة", "admin", "shield")}
   `);
 
   sectionController = createSectionController(appStore, closeMobileMenu);
 
-  const ADS_CONFIG = {
-    enabled: false, // فعّل القيمة (true) أو استخدم window.NabdAds.setEnabled(true) لتشغيل حاوية الإعلانات الاختيارية
-    allowedViews: Object.freeze(["التأسيس", "تعلم الأطفال", "تعلم الكبار", "القصص", "مكتبة الحكايات"]),
-    excludedViews: Object.freeze(["القرآن والأذكار", "قصص الأنبياء والرسل"])
-  };
   const adSlot = document.getElementById("optionalAdSlot");
-  const adAllowedViews = new Set(ADS_CONFIG.allowedViews);
-  const adExcludedViews = new Set(ADS_CONFIG.excludedViews);
+  const adExcludedViews = new Set(AD_EXCLUDED_VIEWS);
+
+  function getAdAllowedViews() {
+    return new Set((adminSectionsConfig.adAllowedViews || []).filter((view) => AD_ELIGIBLE_VIEWS.includes(view)));
+  }
 
   function isAdEligibleView(viewName) {
     if (!viewName || adExcludedViews.has(viewName)) return false;
     const section = [...content.querySelectorAll("[data-view-section]")].find((item) => item.dataset.viewSection === viewName);
     if (section?.classList.contains("islamic-view") || section?.dataset.adExcluded === "true") return false;
-    return adAllowedViews.has(viewName);
+    if (isSectionHidden(viewName)) return false;
+    return getAdAllowedViews().has(viewName);
   }
 
   function updateAdSlot(viewName = appStore.getState().activeView) {
     if (!adSlot) return;
-    const shouldShow = Boolean(ADS_CONFIG.enabled) && isAdEligibleView(viewName);
+    const shouldShow = Boolean(adminSectionsConfig.adEnabled) && isAdEligibleView(viewName);
     adSlot.hidden = !shouldShow;
     adSlot.dataset.adActive = shouldShow ? "true" : "false";
     adSlot.dataset.adView = shouldShow ? viewName : "";
@@ -1016,19 +1307,1484 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (adSlot) content.appendChild(adSlot);
   appStore.subscribe((state) => updateAdSlot(state.activeView));
   window.NabdAds = Object.freeze({
-    allowedViews: ADS_CONFIG.allowedViews,
-    excludedViews: ADS_CONFIG.excludedViews,
-    isEnabled: () => Boolean(ADS_CONFIG.enabled),
+    allowedViews: AD_ELIGIBLE_VIEWS,
+    excludedViews: AD_EXCLUDED_VIEWS,
+    isEnabled: () => Boolean(adminSectionsConfig.adEnabled),
     isViewAllowed: isAdEligibleView,
     setEnabled(enabled) {
-      ADS_CONFIG.enabled = Boolean(enabled);
+      const profile = appStore.getState().profile;
+      if (!isAdminProfile(profile)) {
+        showToast("غير مصرح: التحكم في حاوية الإعلانات متاح للأدمن فقط.");
+        return false;
+      }
+      const nextConfig = { ...adminSectionsConfig, adEnabled: Boolean(enabled) };
+      adminSectionsConfig = writeAdminSections(nextConfig);
       updateAdSlot();
-      return ADS_CONFIG.enabled;
+      const status = adminView?.querySelector("#adminSectionsStatus");
+      void pushRemoteAdminSections(profile, adminSectionsConfig)
+        .then(() => { if (status) status.textContent = "تم تحديث حالة الإعلانات ومزامنتها مع الخادم."; })
+        .catch((error) => { if (status) status.textContent = `تم تحديث حالة الإعلانات محليًا (لم تتوفر المزامنة: ${error.message}).`; });
+      return Boolean(adminSectionsConfig.adEnabled);
     }
   });
 
-  function renderLevelDetails(audience, languageId, levelId) {
+  // ---------- نظام صلاحيات الإدارة ----------
+  let previousAdminSyncState = null;
+
+  function isCurrentAdmin() {
+    return isAdminProfile(appStore.getState().profile);
+  }
+
+  function requireAdminAction() {
+    const profile = appStore.getState().profile;
+    if (!isAdminProfile(profile)) {
+      showToast(ADMIN_UNAUTHORIZED_MESSAGE);
+      return null;
+    }
+    return profile;
+  }
+
+  function getManagedCourseLevel(audience, languageId, levelId) {
     const { course, level } = getCourseLevel(audience, languageId, levelId);
+    return { course, level: buildManagedLevel(audience, languageId, level) };
+  }
+
+  function adminBadge(text, tone) {
+    return `<span class="admin-badge is-${tone}">${escapeHtml(text)}</span>`;
+  }
+
+  function adminStatusElement(id) {
+    return adminView.querySelector(`#${id}`);
+  }
+
+  function generateAdminId(prefix, existingIds) {
+    let id = "";
+    do {
+      id = `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    } while (existingIds.has(id));
+    return id;
+  }
+
+  function applySectionVisibility() {
+    const hidden = new Set(adminSectionsConfig.hiddenSections || []);
+    const isAdmin = isCurrentAdmin();
+    document.querySelectorAll("#sidebar .nav-item[data-view]").forEach((item) => {
+      const view = item.dataset.view;
+      if (view === "لوحة الإدارة") {
+        item.hidden = !isAdmin;
+        return;
+      }
+      const profileMismatch = Boolean(item.dataset.profile) && item.dataset.profile !== activeProfileMode;
+      item.hidden = profileMismatch || hidden.has(view);
+    });
+    document.querySelectorAll("#sidebar .nav-subitems").forEach((container) => {
+      const profileMismatch = Boolean(container.dataset.profile) && container.dataset.profile !== activeProfileMode;
+      const subitems = [...container.querySelectorAll(".nav-subitem[data-sub-view]")];
+      subitems.forEach((subitem) => {
+        subitem.hidden = profileMismatch || hidden.has(subitem.dataset.subView);
+      });
+      container.hidden = profileMismatch || (subitems.length > 0 && subitems.every((subitem) => subitem.hidden));
+    });
+    document.querySelectorAll("#sidebar .nav-group").forEach((group) => {
+      const visibleTop = [...group.querySelectorAll(":scope > .nav-group-items > .nav-item[data-view]")].some((item) => !item.hidden);
+      const visibleSub = [...group.querySelectorAll(":scope > .nav-group-items > .nav-subitems")].some((box) => !box.hidden);
+      group.hidden = !visibleTop && !visibleSub;
+    });
+  }
+
+  function syncNovelManagerAccess() {
+    const isAdmin = isCurrentAdmin();
+    const contentEl = novelManagerView.querySelector("#novelManagerContent");
+    const unauthorized = novelManagerView.querySelector("[data-unauthorized-panel]");
+    if (contentEl) contentEl.hidden = !isAdmin;
+    if (unauthorized) unauthorized.hidden = isAdmin;
+    if (!isAdmin) {
+      const status = novelManagerView.querySelector("#novelManagerStatus");
+      if (status) status.textContent = ADMIN_UNAUTHORIZED_MESSAGE;
+      const list = novelManagerView.querySelector("#novelManagerList");
+      if (list) list.innerHTML = "";
+    }
+  }
+
+  function renderAdminSessionBar() {
+    const bar = adminView.querySelector("#adminSessionBar");
+    if (!bar) return;
+    const profile = appStore.getState().profile;
+    if (!isAdminProfile(profile)) {
+      bar.innerHTML = "";
+      return;
+    }
+    const status = resolveAdminStatus(profile);
+    bar.innerHTML = `
+      <span class="admin-session-chip"><i data-lucide="shield-check" aria-hidden="true"></i> أدمن موثّق</span>
+      <span class="admin-session-meta">${escapeHtml(profile.name || profile.email || profile.uid)} · المصدر: ${escapeHtml(formatAdminSourceLabel(status.adminSource))}</span>
+      <span class="admin-session-meta">تعديلات المحتوى والأقسام تُطبَّق فورًا وتُزامَن مع الخادم عند توفره.</span>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderAdminShellState() {
+    const isAdmin = isCurrentAdmin();
+    const shell = adminView.querySelector("#adminShell");
+    const unauthorized = adminView.querySelector("#adminUnauthorized");
+    if (shell) shell.hidden = !isAdmin;
+    if (unauthorized) unauthorized.hidden = isAdmin;
+    renderAdminSessionBar();
+  }
+
+  function renderAdminUnauthorizedState() {
+    const shell = adminView.querySelector("#adminShell");
+    const unauthorized = adminView.querySelector("#adminUnauthorized");
+    if (shell) shell.hidden = true;
+    if (unauthorized) unauthorized.hidden = false;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function syncAdminAccess() {
+    const isAdmin = isCurrentAdmin();
+    document.body.classList.toggle("admin-authenticated", isAdmin);
+    applySectionVisibility();
+    document.querySelectorAll("[data-admin-only]").forEach((element) => {
+      element.hidden = !isAdmin;
+    });
+    const pinSettings = settingsView.querySelector("#pinSettings");
+    if (pinSettings) pinSettings.hidden = !isAdmin;
+    renderAdminShellState();
+    syncNovelManagerAccess();
+    if (!isAdmin) {
+      PIN_PROTECTED_VIEWS.forEach((viewName) => unlockProtectedView(viewName, { render: false }));
+    }
+    renderPinSettingsState();
+    if (isAdmin) {
+      renderAdminIdentityCard();
+      renderAdminAllowlist();
+    }
+    previousAdminSyncState = isAdmin;
+  }
+
+  async function verifyAdminSessionInBackground() {
+    const profile = appStore.getState().profile;
+    if (!profile || profile.isAnonymous || !hasFirebaseConfig()) return;
+    const requestId = ++adminSessionRequestId;
+    try {
+      const session = await fetchAdminSession();
+      const latest = appStore.getState().profile;
+      if (requestId !== adminSessionRequestId || !latest || latest.uid !== profile.uid) return;
+      if (!session.isAdmin) return;
+      if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
+      const nextProfile = markServerAdmin(latest, true);
+      if (nextProfile && (nextProfile.isAdmin !== latest.isAdmin || nextProfile.serverAdmin !== latest.serverAdmin || nextProfile.adminSource !== latest.adminSource)) {
+        appStore.setProfile(nextProfile);
+      }
+    } catch (error) {
+      // الخادم غير متاح: يبقى الفحص المحلي الصارم (claim أو قائمة الأدمن) هو المرجع.
+    }
+  }
+
+  /* ----- إدارة القراءات في لوحة الإدارة ----- */
+
+  const ADMIN_EMAIL_INPUT_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const ADMIN_UID_INPUT_PATTERN = /^[A-Za-z0-9_-]{6,128}$/;
+
+  function getAdminReadingCatalog() {
+    const seen = new Set();
+    const items = [];
+    const push = (kind, item, source, customRecord = null) => {
+      if (!item?.id) return;
+      const key = `${kind}:${item.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const override = source === "custom" ? {} : (adminContentOverlay.readingOverrides?.[item.id] || {});
+      items.push({
+        kind,
+        id: item.id,
+        source,
+        custom: customRecord,
+        hidden: (adminContentOverlay.hiddenReadings || []).includes(item.id),
+        published: source === "custom" ? true : isNovelPublic(item),
+        languageId: customRecord?.languageId || item.languageId || "",
+        audience: customRecord?.audience || item.audience || "",
+        title: override.title || item.title || "بدون عنوان",
+        summary: override.summary || item.summary || "",
+        author: override.author || item.author || "",
+        level: override.level || item.level || "",
+        cover: override.cover || item.cover || "📖"
+      });
+    };
+    stories.forEach((item) => push("story", item, "builtin"));
+    novels.forEach((item) => push("novel", item, "builtin"));
+    managedNovels.forEach((item) => push(item.contentType === "novel" ? "novel" : "story", item, "managed"));
+    publishedCurriculumItems.forEach((item) => push(item.contentType === "novel" ? "novel" : "story", item, "remote"));
+    (adminContentOverlay.customReadings || []).forEach((item) => push(
+      item.contentType === "novel" ? "novel" : "story",
+      { ...item, is_published: true, license_proof: "إدارة نبض", reviewed_at: new Date().toISOString().slice(0, 10) },
+      "custom",
+      item
+    ));
+    return items;
+  }
+
+  function renderAdminReadingsPanel() {
+    if (!isCurrentAdmin()) return;
+    const listEl = adminView.querySelector("#adminReadingsList");
+    if (!listEl) return;
+    const catalog = getAdminReadingCatalog();
+    if (!catalog.length) {
+      listEl.innerHTML = `<p class="empty-state">لا توجد قراءات بعد.</p>`;
+      return;
+    }
+    const languageLabel = (id) => languages.find((language) => language.id === id)?.label || id;
+    const audienceLabel = (audience) => audience === "children" ? "الأطفال" : audience === "adults" ? "الكبار" : "";
+    const sourceLabels = { builtin: "أساسي", managed: "مستورد", remote: "من الخادم", custom: "مضاف" };
+    const langOptions = (selected) => languages
+      .map((language) => `<option value="${escapeHtml(language.id)}"${language.id === selected ? " selected" : ""}>${escapeHtml(language.label)}</option>`)
+      .join("");
+    const sourceBadgeTone = (source) => source === "custom" ? "custom" : "base";
+
+    listEl.innerHTML = catalog.map((entry) => {
+      const badges = [
+        adminBadge(entry.kind === "novel" ? "رواية" : "قصة", "base"),
+        entry.languageId ? adminBadge(languageLabel(entry.languageId), "base") : "",
+        entry.audience ? adminBadge(audienceLabel(entry.audience), "base") : "",
+        adminBadge(sourceLabels[entry.source] || entry.source, sourceBadgeTone(entry.source)),
+        adminBadge(entry.hidden ? "مخفي" : entry.published ? "ظاهر" : "مسودة", entry.hidden ? "hidden" : entry.published ? "published" : "edited")
+      ].filter(Boolean).join("");
+      const editFields = entry.source === "custom" && entry.custom
+        ? `<label>العنوان<input name="title" value="${escapeHtml(entry.custom.title)}" maxlength="300" required></label>
+           <label>النوع<select name="contentType"><option value="story"${entry.custom.contentType === "story" ? " selected" : ""}>قصة</option><option value="novel"${entry.custom.contentType === "novel" ? " selected" : ""}>رواية قصيرة</option></select></label>
+           <label>اللغة<select name="languageId">${langOptions(entry.custom.languageId)}</select></label>
+           <label>الفئة<select name="audience"><option value="children"${entry.custom.audience === "children" ? " selected" : ""}>الأطفال</option><option value="adults"${entry.custom.audience === "adults" ? " selected" : ""}>الكبار</option></select></label>
+           <label>المستوى / التصنيف<input name="level" value="${escapeHtml(entry.custom.level || "")}" maxlength="120"></label>
+           <label>الفئة العمرية<input name="ageRange" value="${escapeHtml(entry.custom.ageRange || "")}" maxlength="80"></label>
+           <label>المؤلف<input name="author" value="${escapeHtml(entry.custom.author || "")}" maxlength="200"></label>
+           <label>الرمز التعبيري<input name="cover" value="${escapeHtml(entry.custom.cover || "")}" maxlength="12"></label>
+           <label class="admin-field-wide">الملخص<textarea name="summary" rows="2" maxlength="3000">${escapeHtml(entry.custom.summary || "")}</textarea></label>
+           <label class="admin-field-wide">نص القراءة الكامل<textarea name="text" rows="4" maxlength="60000" required>${escapeHtml(entry.custom.text || "")}</textarea></label>
+           <button class="soft-action" type="submit">حفظ التعديل</button>`
+        : `<label>العنوان<input name="title" value="${escapeHtml(entry.title)}" maxlength="300" required></label>
+           <label>المؤلف<input name="author" value="${escapeHtml(entry.author)}" maxlength="200"></label>
+           <label>المستوى / التصنيف<input name="level" value="${escapeHtml(entry.level)}" maxlength="120"></label>
+           <label>الرمز التعبيري<input name="cover" value="${escapeHtml(entry.cover)}" maxlength="12"></label>
+           <label class="admin-field-wide">الملخص<textarea name="summary" rows="2" maxlength="3000">${escapeHtml(entry.summary)}</textarea></label>
+           <button class="soft-action" type="submit">حفظ التعديل</button>`;
+      return `
+        <article class="catalog-item admin-content-item${entry.hidden ? " is-hidden" : ""}">
+          <span class="catalog-item-icon">${entry.cover}</span>
+          <div>
+            <h4>${escapeHtml(entry.title)}</h4>
+            <p>${escapeHtml(entry.summary.slice(0, 160))}</p>
+            <div class="admin-badges">${badges}<code class="admin-id">${escapeHtml(entry.id)}</code></div>
+            <details class="admin-edit-box">
+              <summary>تعديل البيانات</summary>
+              <form class="admin-form admin-form-grid" data-admin-reading-edit="${escapeHtml(entry.id)}" data-source="${escapeHtml(entry.source)}">
+                ${editFields}
+              </form>
+            </details>
+          </div>
+          <div class="admin-user-actions">
+            <button class="soft-action" type="button" data-admin-toggle-reading="${escapeHtml(entry.id)}">${entry.hidden ? "إظهار" : "إخفاء"}</button>
+            ${entry.source === "custom" ? `<button class="text-action danger-action" type="button" data-admin-delete-reading="${escapeHtml(entry.id)}">حذف</button>` : ""}
+          </div>
+        </article>`;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  async function applyAllowlistChange(nextStored, statusEl, successMessage) {
+    const profile = requireAdminAction();
+    if (!profile) return;
+    const local = writeStoredAdminAllowlist({
+      emails: nextStored.emails || [],
+      uids: nextStored.uids || [],
+      updatedAt: new Date().toISOString(),
+      updatedBy: profile.email || profile.uid
+    });
+    let note = "تم الحفظ محليًا.";
+    try {
+      const remote = await pushRemoteAllowlist(profile, local);
+      cacheRemoteAllowlist(remote);
+      note = "تم الحفظ والمزامنة مع الخادم.";
+    } catch (error) {
+      const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
+      note = unauthorized
+        ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
+        : `تم الحفظ محليًا فقط (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+    }
+    if (statusEl) statusEl.textContent = `${successMessage} — ${note}`;
+    syncAdminAccess();
+    renderAdminIdentityCard();
+    renderAdminAllowlist();
+    renderAdminSessionBar();
+  }
+
+  function renderAdminIdentityCard() {
+    if (!isCurrentAdmin()) return;
+    const card = adminView.querySelector("#adminIdentityCard");
+    if (!card) return;
+    const profile = appStore.getState().profile;
+    const details = getAdminAllowlistDetails();
+    const status = resolveAdminStatus(profile);
+    card.innerHTML = `
+      <h4>${escapeHtml(profile.name || "أدمن نبض")}</h4>
+      <dl class="admin-identity-grid">
+        <div><dt>البريد الإلكتروني</dt><dd>${escapeHtml(profile.email || "—")}</dd></div>
+        <div><dt>معرّف المستخدم (UID)</dt><dd><code>${escapeHtml(profile.uid || "—")}</code></dd></div>
+        <div><dt>حالة البريد</dt><dd>${profile.emailVerified ? "موثّق" : "غير موثّق"}</dd></div>
+        <div><dt>مصدر الصلاحية</dt><dd>${escapeHtml(formatAdminSourceLabel(status.adminSource))}</dd></div>
+        <div><dt>قائمة الأدمن</dt><dd>${details.emails.length} بريد · ${details.uids.length} معرّف</dd></div>
+        <div><dt>آخر تحديث للقائمة</dt><dd>${escapeHtml(details.updatedAt || "—")}${details.updatedBy ? ` · ${escapeHtml(details.updatedBy)}` : ""}</dd></div>
+      </dl>
+    `;
+  }
+
+  function renderAdminAllowlist() {
+    if (!isCurrentAdmin()) return;
+    const listEl = adminView.querySelector("#adminAllowlistList");
+    if (!listEl) return;
+    const details = getAdminAllowlistDetails();
+    const chip = (value, isStatic, removeAttr) => `<span class="admin-allow-chip${isStatic ? " is-static" : ""}"><span>${escapeHtml(value)}</span>${isStatic ? "<em>ثابت</em>" : `<button type="button" ${removeAttr}="${escapeHtml(value)}" aria-label="إزالة ${escapeHtml(value)}">×</button>`}</span>`;
+    const emailChips = details.emails.map((email) => chip(email, details.staticEmails.includes(email), "data-admin-remove-email")).join("");
+    const uidChips = details.uids.map((uid) => chip(uid, details.staticUids.includes(uid), "data-admin-remove-uid")).join("");
+    listEl.innerHTML = `
+      <div class="admin-allowlist-group">
+        <h4>البريد الإلكتروني (يجب أن يكون موثّقًا)</h4>
+        <div class="admin-allow-chips">${emailChips || `<span class="admin-hint">لا توجد بريدات في القائمة.</span>`}</div>
+      </div>
+      <div class="admin-allowlist-group">
+        <h4>معرّفات المستخدمين (UID)</h4>
+        <div class="admin-allow-chips">${uidChips || `<span class="admin-hint">لا توجد معرّفات في القائمة.</span>`}</div>
+      </div>
+    `;
+  }
+
+  /* ----- إدارة الاشتراكات يدويًا ----- */
+
+  function renderAdminSubscriptionsPanel() {
+    if (!isCurrentAdmin()) return;
+    const listEl = adminView.querySelector("#adminSubscriptionsList");
+    if (!listEl) return;
+    const subscriptions = readAdminSubscriptions();
+    listEl.innerHTML = subscriptions.length
+      ? subscriptions.map((sub) => {
+        const active = isSubscriptionActive(sub);
+        const statusLabel = active ? "مفعّل" : sub.status === "active" ? "منتهي الصلاحية" : "معطّل";
+        const displayId = sub.email || sub.uid || sub.identifier || sub.id;
+        return `
+          <article class="catalog-item admin-sub-item">
+            <span class="catalog-item-icon"><i data-lucide="${sub.plan === "premium" ? "crown" : "sparkles"}"></i></span>
+            <div>
+              <h4>${escapeHtml(displayId)}</h4>
+              <p>${sub.plan === "premium" ? "الباقة المميزة" : "الباقة المجانية"} · ${statusLabel}${sub.expiresAt ? ` · ينتهي: ${escapeHtml(sub.expiresAt)}` : " · بلا تاريخ انتهاء"}</p>
+              ${sub.uid && sub.email ? `<p class="admin-meta">UID: ${escapeHtml(sub.uid)}</p>` : ""}
+              ${sub.note ? `<p class="admin-note">${escapeHtml(sub.note)}</p>` : ""}
+              <p class="admin-meta">آخر تحديث: ${escapeHtml(sub.updatedAt || "")}${sub.updatedBy ? ` · بواسطة ${escapeHtml(sub.updatedBy)}` : ""}</p>
+            </div>
+            <div class="admin-user-actions">
+              ${sub.status === "active"
+                ? `<button class="soft-action" type="button" data-admin-sub-action="deactivate" data-sub-id="${escapeHtml(sub.id)}">تعطيل</button>`
+                : `<button class="soft-action" type="button" data-admin-sub-action="activate" data-sub-id="${escapeHtml(sub.id)}">تفعيل</button>`}
+              <button class="soft-action" type="button" data-admin-sub-action="edit" data-sub-id="${escapeHtml(sub.id)}">تعديل</button>
+              <button class="text-action danger-action" type="button" data-admin-sub-action="delete" data-sub-id="${escapeHtml(sub.id)}">حذف</button>
+            </div>
+          </article>`;
+      }).join("")
+      : `<p class="empty-state">لا توجد اشتراكات مسجّلة بعد. أضف أول اشتراك من النموذج أعلاه.</p>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function fillAdminSubscriptionForm(record) {
+    const form = adminView.querySelector("#adminSubscriptionForm");
+    if (!form) return;
+    form.elements.identifier.value = record.email || record.uid || record.identifier || "";
+    form.elements.plan.value = record.plan === "free" ? "free" : "premium";
+    form.elements.status.value = record.status === "inactive" ? "inactive" : "active";
+    form.elements.expiresAt.value = record.expiresAt || "";
+    form.elements.note.value = record.note || "";
+    const cancel = adminView.querySelector("#adminSubscriptionCancel");
+    if (cancel) cancel.hidden = !adminSubscriptionEditingId;
+  }
+
+  function resetAdminSubscriptionForm() {
+    const form = adminView.querySelector("#adminSubscriptionForm");
+    if (form) form.reset();
+    adminSubscriptionEditingId = "";
+    const cancel = adminView.querySelector("#adminSubscriptionCancel");
+    if (cancel) cancel.hidden = true;
+  }
+
+  async function saveAdminSubscriptionRecord(input, { editingId = "", statusEl = null } = {}) {
+    const profile = requireAdminAction();
+    if (!profile) return null;
+    try {
+      const record = await pushRemoteSubscription(profile, input);
+      if (editingId && editingId !== record.id) removeLocalSubscription(editingId);
+      if (statusEl) statusEl.textContent = `تم حفظ الاشتراك (${record.email || record.uid || record.identifier}) ومزامنته مع الخادم.`;
+      return record;
+    } catch (error) {
+      const localId = subscriptionDocIdFromIdentifier(input.identifier);
+      const record = upsertLocalSubscription({
+        ...input,
+        id: localId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: profile.email || profile.uid
+      });
+      if (editingId && editingId !== record.id) removeLocalSubscription(editingId);
+      if (statusEl) {
+        const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
+        const reason = unauthorized ? "الخادم رفض المزامنة (غير مصرح)" : error.message;
+        statusEl.textContent = `تم حفظ الاشتراك محليًا (${record.email || record.uid || record.identifier}) — ${reason}.`;
+      }
+      return record;
+    }
+  }
+
+  async function refreshAdminSubscriptions({ silent = false } = {}) {
+    const profile = requireAdminAction();
+    if (!profile) return;
+    const status = adminStatusElement("adminSubscriptionStatus");
+    if (!silent && status) status.textContent = "جارٍ تحميل الاشتراكات من الخادم...";
+    try {
+      const remote = await fetchRemoteSubscriptions(profile);
+      writeAdminSubscriptions(remote);
+      renderAdminSubscriptionsPanel();
+      if (status) status.textContent = `${remote.length} اشتراكًا محمّلًا من الخادم.`;
+    } catch (error) {
+      renderAdminSubscriptionsPanel();
+      if (status) status.textContent = `${readAdminSubscriptions().length} اشتراكًا محفوظًا محليًا (لم تتوفر المزامنة مع الخادم: ${error.message}).`;
+    }
+  }
+
+  async function refreshAdminSessionInPanel() {
+    const profile = appStore.getState().profile;
+    const status = adminStatusElement("adminAllowlistStatus");
+    if (!profile || profile.isAnonymous || !hasFirebaseConfig()) return;
+    if (status) status.textContent = "جارٍ مزامنة إعدادات الأدمن من الخادم...";
+    try {
+      const session = await fetchAdminSession();
+      if (session.isAdmin) {
+        if (session.allowlist) cacheRemoteAllowlist(session.allowlist);
+        const latest = appStore.getState().profile;
+        if (latest && latest.uid === profile.uid) appStore.setProfile(markServerAdmin(latest, true));
+        if (status) status.textContent = "تمت المزامنة مع الخادم.";
+      } else if (status) {
+        status.textContent = "الخادم لا يعتبر هذا الحساب أدمن حاليًا؛ تُعتمد القائمة المحلية والإعدادات المتاحة.";
+      }
+    } catch (error) {
+      if (status) status.textContent = `تعذّرت المزامنة مع الخادم: ${error.message}`;
+    }
+    renderAdminIdentityCard();
+    renderAdminAllowlist();
+    renderAdminSessionBar();
+  }
+
+  /* ----- إدارة الأقسام والإعلانات ----- */
+
+  function renderAdminSectionsPanel() {
+    if (!isCurrentAdmin()) return;
+    const sectionsBox = adminView.querySelector("#adminSectionsCheckboxes");
+    const adsBox = adminView.querySelector("#adminAdViewsCheckboxes");
+    if (!sectionsBox || !adsBox) return;
+    const hidden = new Set(adminSectionsConfig.hiddenSections || []);
+    sectionsBox.innerHTML = SECTION_VISIBILITY_OPTIONS.map((option) => {
+      const profileTag = option.profile === "children" ? " · ملف الطفل" : option.profile === "adult" ? " · ملف البالغ" : "";
+      return `<label class="admin-checkbox"><input type="checkbox" data-admin-section-toggle="${escapeHtml(option.view)}"${hidden.has(option.view) ? "" : " checked"}> <span>${escapeHtml(option.label)}${profileTag}</span></label>`;
+    }).join("");
+    const allowedAds = new Set(adminSectionsConfig.adAllowedViews || []);
+    adsBox.innerHTML = AD_ELIGIBLE_VIEWS.map((view) => `<label class="admin-checkbox"><input type="checkbox" data-admin-ad-view="${escapeHtml(view)}"${allowedAds.has(view) ? " checked" : ""}> <span>${escapeHtml(view)}</span></label>`).join("");
+    const adEnabled = adminView.querySelector("#adminAdEnabled");
+    if (adEnabled) adEnabled.checked = Boolean(adminSectionsConfig.adEnabled);
+  }
+
+  function renderAllAdminPanels() {
+    if (!isCurrentAdmin()) return;
+    renderAdminLessonsPanel();
+    renderAdminReadingsPanel();
+    renderAdminSectionsPanel();
+    renderAdminSubscriptionsPanel();
+    renderAdminIdentityCard();
+    renderAdminAllowlist();
+    renderAdminSessionBar();
+  }
+
+  /* ----- حالة اشتراك المستخدم في صفحة الباقات ----- */
+
+  let packagesSubscriptionRequestId = 0;
+
+  function renderPackagesUserStatus(subscription) {
+    const banner = packagesView.querySelector("#packagesUserStatus");
+    if (!banner) return;
+    const profile = appStore.getState().profile;
+    if (!profile) {
+      banner.hidden = true;
+      banner.innerHTML = "";
+      return;
+    }
+    if (!subscription) {
+      banner.className = "packages-user-status is-free";
+      banner.innerHTML = `<i data-lucide="sparkles" aria-hidden="true"></i><div><strong>باقتك الحالية: الباقة المجانية</strong><span>للترقية إلى الباقة المميزة استخدم أزرار واتساب أعلاه؛ يتم التفعيل يدويًا بواسطة إدارة نبض.</span></div>`;
+    } else if (isSubscriptionActive(subscription)) {
+      const planLabel = subscription.plan === "premium" ? "الباقة المميزة" : "الباقة المجانية";
+      const expiry = subscription.expiresAt ? ` · تنتهي في ${subscription.expiresAt}` : "";
+      const note = subscription.note || "تم التفعيل يدويًا بواسطة إدارة نبض.";
+      banner.className = "packages-user-status is-active";
+      banner.innerHTML = `<i data-lucide="badge-check" aria-hidden="true"></i><div><strong>باقتك الحالية: ${planLabel} — مفعّلة${escapeHtml(expiry)}</strong><span>${escapeHtml(note)}</span></div>`;
+    } else {
+      const planLabel = subscription.plan === "premium" ? "الباقة المميزة" : "الباقة المجانية";
+      const expiry = subscription.expiresAt ? ` (انتهت في ${subscription.expiresAt})` : "";
+      banner.className = "packages-user-status is-inactive";
+      banner.innerHTML = `<i data-lucide="circle-pause" aria-hidden="true"></i><div><strong>${planLabel} غير مفعّلة حاليًا${escapeHtml(expiry)}</strong><span>يمكنك التفعيل أو التجديد عبر أزرار واتساب أعلاه.</span></div>`;
+    }
+    banner.hidden = false;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  async function renderPackagesSubscriptionStatus() {
+    const profile = appStore.getState().profile;
+    if (!profile) {
+      renderPackagesUserStatus(null);
+      return;
+    }
+    renderPackagesUserStatus(findSubscriptionForProfile(profile));
+    if (profile.isAnonymous || !hasFirebaseConfig()) return;
+    const requestId = ++packagesSubscriptionRequestId;
+    const remote = await fetchOwnSubscription(profile);
+    if (requestId !== packagesSubscriptionRequestId) return;
+    const latest = appStore.getState().profile;
+    if (!latest || latest.uid !== profile.uid) return;
+    if (remote) {
+      upsertLocalSubscription(remote);
+      renderPackagesUserStatus(remote);
+    } else {
+      renderPackagesUserStatus(findSubscriptionForProfile(latest));
+    }
+  }
+
+  /* ----- مستمعو لوحة الإدارة ----- */
+
+  const adminShellEl = adminView.querySelector("#adminShell");
+  adminView.querySelector(".admin-tabs")?.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-admin-tab]");
+    if (!tab) return;
+    if (!isCurrentAdmin()) {
+      showToast(ADMIN_UNAUTHORIZED_MESSAGE);
+      renderAdminUnauthorizedState();
+      return;
+    }
+    adminActiveTab = tab.dataset.adminTab;
+    renderAdminPanelActiveTab();
+  });
+
+  ["adminLessonAudience", "adminLessonLanguage", "adminLessonLevel"].forEach((selectId) => {
+    adminView.querySelector(`#${selectId}`)?.addEventListener("change", (event) => {
+      if (!isCurrentAdmin()) return;
+      if (event.target.id === "adminLessonAudience") fillAdminLessonLanguageSelect();
+      if (event.target.id === "adminLessonLanguage") fillAdminLessonLevelSelect();
+      renderAdminLessonsPanel();
+    });
+  });
+
+  adminShellEl?.addEventListener("submit", async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLFormElement)) return;
+    const formId = target.getAttribute("id") || "";
+
+    if (formId === "adminLessonAddForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminLessonStatus");
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      let base = null;
+      try { base = getCourseLevel(audience, languageId, levelId); } catch (error) { base = null; }
+      if (!base) { if (status) status.textContent = "اختر الفئة واللغة والمستوى أولًا."; return; }
+      const data = new FormData(target);
+      const title = String(data.get("title") || "").trim();
+      const content = String(data.get("content") || "").trim();
+      if (!title || !content) { if (status) status.textContent = "أدخل عنوان الدرس ونصه."; return; }
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      const existingIds = new Set([
+        ...base.level.lessons.map((lesson) => lesson.id),
+        ...base.level.tests.map((test) => test.id),
+        ...overlay.customLessons.map((lesson) => lesson.id),
+        ...overlay.customTests.map((test) => test.id)
+      ]);
+      let id = String(data.get("id") || "").trim();
+      if (id) {
+        if (!/^[A-Za-z0-9_-]{2,120}$/.test(id)) { if (status) status.textContent = "المعرّف يجب أن يكون بين حرفين و120 حرفًا (حروف/أرقام/شرطة)."; return; }
+        if (existingIds.has(id)) { if (status) status.textContent = "هذا المعرّف مستخدم بالفعل؛ اختر معرّفًا آخر."; return; }
+      } else {
+        id = generateAdminId("lesson", existingIds);
+      }
+      overlay.customLessons.push({ id, audience, languageId, levelId, title, content, createdAt: new Date().toISOString(), updatedBy: profile.email || profile.uid });
+      target.reset();
+      await persistAdminContent(overlay, status, `تمت إضافة الدرس «${title}»`);
+      return;
+    }
+
+    if (formId === "adminTestAddForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminLessonStatus");
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      let base = null;
+      try { base = getCourseLevel(audience, languageId, levelId); } catch (error) { base = null; }
+      if (!base) { if (status) status.textContent = "اختر الفئة واللغة والمستوى أولًا."; return; }
+      const data = new FormData(target);
+      const title = String(data.get("title") || "").trim();
+      let questions = [];
+      try {
+        questions = parseQuestionsText(data.get("questions"));
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        return;
+      }
+      if (!title) { if (status) status.textContent = "أدخل عنوان الاختبار."; return; }
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      const existingIds = new Set([
+        ...base.level.lessons.map((lesson) => lesson.id),
+        ...base.level.tests.map((test) => test.id),
+        ...overlay.customLessons.map((lesson) => lesson.id),
+        ...overlay.customTests.map((test) => test.id)
+      ]);
+      let id = String(data.get("id") || "").trim();
+      if (id) {
+        if (!/^[A-Za-z0-9_-]{2,120}$/.test(id)) { if (status) status.textContent = "المعرّف يجب أن يكون بين حرفين و120 حرفًا (حروف/أرقام/شرطة)."; return; }
+        if (existingIds.has(id)) { if (status) status.textContent = "هذا المعرّف مستخدم بالفعل؛ اختر معرّفًا آخر."; return; }
+      } else {
+        id = generateAdminId("test", existingIds);
+      }
+      overlay.customTests.push({ id, audience, languageId, levelId, title, questions, createdAt: new Date().toISOString(), updatedBy: profile.email || profile.uid });
+      target.reset();
+      await persistAdminContent(overlay, status, `تمت إضافة الاختبار «${title}»`);
+      return;
+    }
+
+    const editLessonForm = target.closest("[data-admin-edit-lesson]");
+    if (editLessonForm) {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminLessonStatus");
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      const key = editLessonForm.dataset.adminEditLesson;
+      const data = new FormData(editLessonForm);
+      const title = String(data.get("title") || "").trim();
+      const content = String(data.get("content") || "").trim();
+      if (!title || !content) { if (status) status.textContent = "أدخل عنوان الدرس ونصه."; return; }
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      if (editLessonForm.dataset.source === "custom") {
+        const id = editLessonForm.dataset.lessonId;
+        const targetLesson = overlay.customLessons.find((item) => item.id === id && item.audience === audience && item.languageId === languageId && item.levelId === levelId);
+        if (!targetLesson) { if (status) status.textContent = "تعذّر العثور على الدرس المطلوب."; return; }
+        targetLesson.title = title;
+        targetLesson.content = content;
+        targetLesson.updatedBy = profile.email || profile.uid;
+      } else {
+        overlay.lessonOverrides[key] = { title, content };
+      }
+      await persistAdminContent(overlay, status, `تم حفظ تعديل الدرس «${title}»`);
+      return;
+    }
+
+    const editTestForm = target.closest("[data-admin-edit-test]");
+    if (editTestForm) {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminLessonStatus");
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      const key = editTestForm.dataset.adminEditTest;
+      const data = new FormData(editTestForm);
+      const title = String(data.get("title") || "").trim();
+      let questions = [];
+      try {
+        questions = parseQuestionsText(data.get("questions"));
+      } catch (error) {
+        if (status) status.textContent = error.message;
+        return;
+      }
+      if (!title) { if (status) status.textContent = "أدخل عنوان الاختبار."; return; }
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      if (editTestForm.dataset.source === "custom") {
+        const id = editTestForm.dataset.testId;
+        const targetTest = overlay.customTests.find((item) => item.id === id && item.audience === audience && item.languageId === languageId && item.levelId === levelId);
+        if (!targetTest) { if (status) status.textContent = "تعذّر العثور على الاختبار المطلوب."; return; }
+        targetTest.title = title;
+        targetTest.questions = questions;
+        targetTest.updatedBy = profile.email || profile.uid;
+      } else {
+        overlay.testOverrides[key] = { title, questions };
+      }
+      await persistAdminContent(overlay, status, `تم حفظ تعديل الاختبار «${title}»`);
+      return;
+    }
+
+    if (formId === "adminReadingAddForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminReadingsStatus");
+      const data = new FormData(target);
+      const title = String(data.get("title") || "").trim();
+      const text = String(data.get("text") || "").trim();
+      const languageId = String(data.get("languageId") || "").trim();
+      if (!title || !text || !languages.some((language) => language.id === languageId)) {
+        if (status) status.textContent = "أكمل العنوان واللغة ونص القراءة.";
+        return;
+      }
+      const existingIds = new Set([...getAdminReadingCatalog().map((entry) => entry.id), ...getAllLibraryContent().map((item) => item.id)]);
+      const customId = generateAdminId("reading", existingIds);
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      overlay.customReadings.push({
+        id: customId,
+        contentType: data.get("contentType") === "novel" ? "novel" : "story",
+        title,
+        languageId,
+        audience: data.get("audience") === "children" ? "children" : "adults",
+        ageRange: String(data.get("ageRange") || "").trim(),
+        author: String(data.get("author") || "").trim(),
+        cover: String(data.get("cover") || "").trim(),
+        summary: String(data.get("summary") || "").trim(),
+        level: String(data.get("level") || "").trim(),
+        text,
+        createdAt: new Date().toISOString(),
+        updatedBy: profile.email || profile.uid
+      });
+      target.reset();
+      await persistAdminContent(overlay, status, `تمت إضافة القراءة «${title}»`);
+      return;
+    }
+
+    const editReadingForm = target.closest("[data-admin-reading-edit]");
+    if (editReadingForm) {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminReadingsStatus");
+      const id = editReadingForm.dataset.adminReadingEdit;
+      const source = editReadingForm.dataset.source;
+      const entry = getAdminReadingCatalog().find((item) => item.id === id && item.source === source);
+      if (!entry) { if (status) status.textContent = "تعذّر العثور على القراءة المطلوبة."; return; }
+      const data = new FormData(editReadingForm);
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      if (source === "custom") {
+        const targetReading = overlay.customReadings.find((item) => item.id === id);
+        if (!targetReading) { if (status) status.textContent = "تعذّر العثور على القراءة المطلوبة."; return; }
+        const title = String(data.get("title") || "").trim();
+        const text = String(data.get("text") || "").trim();
+        const languageId = String(data.get("languageId") || "").trim();
+        if (!title || !text || !languages.some((language) => language.id === languageId)) {
+          if (status) status.textContent = "أكمل العنوان واللغة ونص القراءة.";
+          return;
+        }
+        targetReading.contentType = data.get("contentType") === "novel" ? "novel" : "story";
+        targetReading.title = title;
+        targetReading.languageId = languageId;
+        targetReading.audience = data.get("audience") === "children" ? "children" : "adults";
+        targetReading.level = String(data.get("level") || "").trim();
+        targetReading.ageRange = String(data.get("ageRange") || "").trim();
+        targetReading.author = String(data.get("author") || "").trim();
+        targetReading.cover = String(data.get("cover") || "").trim();
+        targetReading.summary = String(data.get("summary") || "").trim();
+        targetReading.text = text;
+        targetReading.updatedBy = profile.email || profile.uid;
+      } else {
+        const metadata = {
+          title: String(data.get("title") || "").trim(),
+          summary: String(data.get("summary") || "").trim(),
+          author: String(data.get("author") || "").trim(),
+          level: String(data.get("level") || "").trim(),
+          cover: String(data.get("cover") || "").trim()
+        };
+        if (Object.values(metadata).some(Boolean)) overlay.readingOverrides[id] = metadata;
+        else delete overlay.readingOverrides[id];
+      }
+      await persistAdminContent(overlay, status, `تم حفظ تعديل القراءة «${entry.title}»`);
+      return;
+    }
+
+    if (formId === "adminSubscriptionForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminSubscriptionStatus");
+      const data = new FormData(target);
+      const identifier = normalizeSubscriptionIdentifier(data.get("identifier"));
+      const emailValid = ADMIN_EMAIL_INPUT_PATTERN.test(identifier) && identifier.length <= 254;
+      const uidValid = ADMIN_UID_INPUT_PATTERN.test(identifier);
+      if (!identifier || (!emailValid && !uidValid)) {
+        if (status) status.textContent = "أدخل بريدًا إلكترونيًا صحيحًا أو معرّف UID صالحًا (6 أحرف على الأقل).";
+        return;
+      }
+      const expiresAt = String(data.get("expiresAt") || "").trim();
+      if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) {
+        if (status) status.textContent = "تاريخ الانتهاء غير صالح.";
+        return;
+      }
+      const input = {
+        identifier,
+        plan: data.get("plan") === "free" ? "free" : "premium",
+        status: data.get("status") === "inactive" ? "inactive" : "active",
+        expiresAt,
+        note: String(data.get("note") || "").trim()
+      };
+      const record = await saveAdminSubscriptionRecord(input, { editingId: adminSubscriptionEditingId, statusEl: status });
+      if (record) {
+        resetAdminSubscriptionForm();
+        renderAdminSubscriptionsPanel();
+      }
+      return;
+    }
+
+    if (formId === "adminSectionsForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminSectionsStatus");
+      const hiddenSections = [];
+      target.querySelectorAll("[data-admin-section-toggle]").forEach((input) => {
+        if (!input.checked) hiddenSections.push(input.dataset.adminSectionToggle);
+      });
+      const adAllowedViews = [];
+      target.querySelectorAll("[data-admin-ad-view]").forEach((input) => {
+        if (input.checked) adAllowedViews.push(input.dataset.adminAdView);
+      });
+      const adEnabled = Boolean(target.querySelector("#adminAdEnabled")?.checked);
+      const nextConfig = await applyAdminSectionsConfig({ hiddenSections, adEnabled, adAllowedViews });
+      renderAdminSectionsPanel();
+      let note = "تم الحفظ محليًا.";
+      try {
+        await pushRemoteAdminSections(profile, nextConfig);
+        note = "تم الحفظ والمزامنة مع الخادم.";
+      } catch (error) {
+        const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
+        note = unauthorized
+          ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
+          : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+      }
+      if (status) status.textContent = `تم حفظ إعدادات الأقسام والإعلانات — ${note}`;
+      return;
+    }
+
+    if (formId === "adminAllowlistForm") {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const status = adminStatusElement("adminAllowlistStatus");
+      const data = new FormData(target);
+      const email = normalizeAdminEmail(data.get("email"));
+      const uid = normalizeAdminUid(data.get("uid"));
+      if (!email && !uid) { if (status) status.textContent = "أدخل بريدًا إلكترونيًا أو معرّف مستخدم."; return; }
+      if (email && (!ADMIN_EMAIL_INPUT_PATTERN.test(email) || email.length > 254)) { if (status) status.textContent = "صيغة البريد الإلكتروني غير صحيحة."; return; }
+      if (uid && !ADMIN_UID_INPUT_PATTERN.test(uid)) { if (status) status.textContent = "معرّف المستخدم يجب أن يكون بين 6 و128 حرفًا (حروف/أرقام/شرطة سفلية)."; return; }
+      const stored = readStoredAdminAllowlist();
+      const nextEmails = [...new Set([...(stored.emails || []), ...(email ? [email] : [])])];
+      const nextUids = [...new Set([...(stored.uids || []), ...(uid ? [uid] : [])])];
+      if (nextEmails.length > 100 || nextUids.length > 100) { if (status) status.textContent = "الحد الأقصى 100 بريد و100 معرّف في قائمة الأدمن."; return; }
+      target.reset();
+      await applyAllowlistChange({ emails: nextEmails, uids: nextUids }, status, email ? `تمت إضافة البريد ${email}` : `تمت إضافة المعرّف ${uid}`);
+      return;
+    }
+  });
+
+  adminShellEl?.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    if (target.closest("#adminOpenNovelManager")) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      renderNovelManager();
+      showView("إدارة المكتبة", "لوحة الإدارة");
+      return;
+    }
+
+    if (target.closest("#reloadAdminSubscriptions")) {
+      event.preventDefault();
+      void refreshAdminSubscriptions();
+      return;
+    }
+
+    if (target.closest("#reloadAdminSettings")) {
+      event.preventDefault();
+      void refreshAdminSessionInPanel();
+      return;
+    }
+
+    if (target.closest("#adminSubscriptionCancel")) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      resetAdminSubscriptionForm();
+      const status = adminStatusElement("adminSubscriptionStatus");
+      if (status) status.textContent = "تم إلغاء وضع التعديل.";
+      return;
+    }
+
+    const resetContentBtn = target.closest("#adminResetLocalContent");
+    if (resetContentBtn) {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      if (!window.confirm("سيتم مسح كل تخصيصات المحتوى المحلية (الدروس والقراءات المضافة والتعديلات) على هذا الجهاز. هل تريد المتابعة؟")) return;
+      const status = adminStatusElement("adminAllowlistStatus");
+      clearAdminContent();
+      adminContentOverlay = readAdminContent();
+      refreshContentAfterAdminChange();
+      let note = "تم المسح محليًا.";
+      try {
+        await pushRemoteAdminContent(profile, adminContentOverlay);
+        note = "تم المسح ومزامنة الحالة الفارغة مع الخادم.";
+      } catch (error) {
+        note = `تم المسح محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+      }
+      if (status) status.textContent = `تم مسح تخصيصات المحتوى المحلية — ${note}`;
+      return;
+    }
+
+    const removeEmailBtn = target.closest("[data-admin-remove-email]");
+    if (removeEmailBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const email = removeEmailBtn.dataset.adminRemoveEmail;
+      const stored = readStoredAdminAllowlist();
+      await applyAllowlistChange({ emails: (stored.emails || []).filter((item) => item !== email), uids: stored.uids || [] }, adminStatusElement("adminAllowlistStatus"), `تمت إزالة البريد ${email}`);
+      return;
+    }
+
+    const removeUidBtn = target.closest("[data-admin-remove-uid]");
+    if (removeUidBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const uid = removeUidBtn.dataset.adminRemoveUid;
+      const stored = readStoredAdminAllowlist();
+      await applyAllowlistChange({ emails: stored.emails || [], uids: (stored.uids || []).filter((item) => item !== uid) }, adminStatusElement("adminAllowlistStatus"), `تمت إزالة المعرّف ${uid}`);
+      return;
+    }
+
+    const subActionBtn = target.closest("[data-admin-sub-action]");
+    if (subActionBtn) {
+      event.preventDefault();
+      const profile = requireAdminAction();
+      if (!profile) return;
+      const action = subActionBtn.dataset.adminSubAction;
+      const id = subActionBtn.dataset.subId;
+      const status = adminStatusElement("adminSubscriptionStatus");
+      const record = readAdminSubscriptions().find((item) => item.id === id);
+      if (!record) {
+        if (status) status.textContent = "لم يُعثر على الاشتراك المطلوب.";
+        renderAdminSubscriptionsPanel();
+        return;
+      }
+      if (action === "edit") {
+        adminSubscriptionEditingId = record.id;
+        fillAdminSubscriptionForm(record);
+        if (status) status.textContent = "عدّل بيانات الاشتراك ثم اضغط «حفظ الاشتراك».";
+        adminView.querySelector("#adminSubscriptionForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      if (action === "delete") {
+        if (!window.confirm(`حذف اشتراك ${record.email || record.uid || record.identifier}؟`)) return;
+        try {
+          await removeRemoteSubscription(profile, record.id);
+        } catch (error) {
+          removeLocalSubscription(record.id);
+        }
+        if (adminSubscriptionEditingId === record.id) resetAdminSubscriptionForm();
+        renderAdminSubscriptionsPanel();
+        if (status) status.textContent = "تم حذف الاشتراك.";
+        return;
+      }
+      if (action === "activate" || action === "deactivate") {
+        const input = {
+          identifier: record.identifier || record.email || record.uid,
+          plan: record.plan === "free" ? "free" : "premium",
+          status: action === "activate" ? "active" : "inactive",
+          expiresAt: record.expiresAt || "",
+          note: record.note || ""
+        };
+        const saved = await saveAdminSubscriptionRecord(input, { editingId: record.id, statusEl: status });
+        if (saved) renderAdminSubscriptionsPanel();
+      }
+      return;
+    }
+
+    const toggleLessonBtn = target.closest("[data-admin-toggle-lesson]");
+    if (toggleLessonBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const key = toggleLessonBtn.dataset.adminToggleLesson;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      const set = new Set(overlay.hiddenLessons);
+      const hideNow = !set.has(key);
+      if (hideNow) set.add(key); else set.delete(key);
+      overlay.hiddenLessons = [...set];
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), hideNow ? "تم إخفاء الدرس" : "تم إظهار الدرس");
+      return;
+    }
+
+    const resetLessonBtn = target.closest("[data-admin-reset-lesson]");
+    if (resetLessonBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const key = resetLessonBtn.dataset.adminResetLesson;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      delete overlay.lessonOverrides[key];
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), "تمت استعادة الدرس الأصلي");
+      return;
+    }
+
+    const deleteLessonBtn = target.closest("[data-admin-delete-lesson]");
+    if (deleteLessonBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const id = deleteLessonBtn.dataset.adminDeleteLesson;
+      if (!window.confirm("حذف هذا الدرس المضاف؟")) return;
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      overlay.customLessons = overlay.customLessons.filter((item) => !(item.id === id && item.audience === audience && item.languageId === languageId && item.levelId === levelId));
+      overlay.hiddenLessons = overlay.hiddenLessons.filter((key) => key !== lessonOverrideKey(audience, languageId, levelId, id));
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), "تم حذف الدرس");
+      return;
+    }
+
+    const toggleTestBtn = target.closest("[data-admin-toggle-test]");
+    if (toggleTestBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const key = toggleTestBtn.dataset.adminToggleTest;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      const set = new Set(overlay.hiddenTests);
+      const hideNow = !set.has(key);
+      if (hideNow) set.add(key); else set.delete(key);
+      overlay.hiddenTests = [...set];
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), hideNow ? "تم إخفاء الاختبار" : "تم إظهار الاختبار");
+      return;
+    }
+
+    const resetTestBtn = target.closest("[data-admin-reset-test]");
+    if (resetTestBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const key = resetTestBtn.dataset.adminResetTest;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      delete overlay.testOverrides[key];
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), "تمت استعادة الاختبار الأصلي");
+      return;
+    }
+
+    const deleteTestBtn = target.closest("[data-admin-delete-test]");
+    if (deleteTestBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const id = deleteTestBtn.dataset.adminDeleteTest;
+      if (!window.confirm("حذف هذا الاختبار المضاف؟")) return;
+      const { audience, languageId, levelId } = getAdminLessonPlacement();
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      overlay.customTests = overlay.customTests.filter((item) => !(item.id === id && item.audience === audience && item.languageId === languageId && item.levelId === levelId));
+      overlay.hiddenTests = overlay.hiddenTests.filter((key) => key !== testOverrideKey(audience, languageId, levelId, id));
+      await persistAdminContent(overlay, adminStatusElement("adminLessonStatus"), "تم حذف الاختبار");
+      return;
+    }
+
+    const toggleReadingBtn = target.closest("[data-admin-toggle-reading]");
+    if (toggleReadingBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const id = toggleReadingBtn.dataset.adminToggleReading;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      const set = new Set(overlay.hiddenReadings);
+      const hideNow = !set.has(id);
+      if (hideNow) set.add(id); else set.delete(id);
+      overlay.hiddenReadings = [...set];
+      await persistAdminContent(overlay, adminStatusElement("adminReadingsStatus"), hideNow ? "تم إخفاء القراءة" : "تم إظهار القراءة");
+      return;
+    }
+
+    const deleteReadingBtn = target.closest("[data-admin-delete-reading]");
+    if (deleteReadingBtn) {
+      event.preventDefault();
+      if (!requireAdminAction()) return;
+      const id = deleteReadingBtn.dataset.adminDeleteReading;
+      if (!window.confirm("حذف هذه القراءة المضافة؟")) return;
+      const overlay = normalizeContentOverlay(adminContentOverlay);
+      overlay.customReadings = overlay.customReadings.filter((item) => item.id !== id);
+      overlay.hiddenReadings = overlay.hiddenReadings.filter((item) => item !== id);
+      delete overlay.readingOverrides[id];
+      await persistAdminContent(overlay, adminStatusElement("adminReadingsStatus"), "تم حذف القراءة");
+    }
+  });
+
+  function openAdminPanel() {
+    if (!isCurrentAdmin()) {
+      renderAdminUnauthorizedState();
+      return;
+    }
+    if (isProtectedViewLocked("لوحة الإدارة")) return;
+    renderAdminShellState();
+    renderAdminPanelActiveTab();
+  }
+
+  function renderAdminPanelActiveTab() {
+    if (!isCurrentAdmin()) {
+      renderAdminUnauthorizedState();
+      return;
+    }
+    renderAdminShellState();
+    adminView.querySelectorAll("[data-admin-tab]").forEach((tab) => {
+      const active = tab.dataset.adminTab === adminActiveTab;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    adminView.querySelectorAll("[data-admin-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.adminPanel !== adminActiveTab;
+    });
+    if (adminActiveTab === "users") {
+      void loadAdminUsers(true);
+    } else if (adminActiveTab === "lessons") {
+      renderAdminLessonsPanel();
+    } else if (adminActiveTab === "readings") {
+      renderAdminReadingsPanel();
+    } else if (adminActiveTab === "subscriptions") {
+      renderAdminSubscriptionsPanel();
+      void refreshAdminSubscriptions({ silent: true });
+    } else if (adminActiveTab === "sections") {
+      renderAdminSectionsPanel();
+    } else if (adminActiveTab === "settings") {
+      renderAdminIdentityCard();
+      renderAdminAllowlist();
+    }
+  }
+
+  async function applyAdminSectionsConfig(nextConfig, { persist = true } = {}) {
+    const normalized = normalizeSectionsConfig(nextConfig);
+    adminSectionsConfig = persist ? writeAdminSections(normalized) : normalized;
+    applySectionVisibility();
+    updateAdSlot();
+    const activeView = appStore.getState().activeView;
+    if (isSectionHidden(activeView)) {
+      showToast("تم إخفاء القسم الحالي؛ تم الرجوع إلى الرئيسية.");
+      showView("الرئيسية", "الرئيسية");
+    }
+    return normalized;
+  }
+
+  async function persistAdminContent(overlay, statusEl, successMessage) {
+    const profile = requireAdminAction();
+    if (!profile) return false;
+    adminContentOverlay = writeAdminContent(overlay);
+    refreshContentAfterAdminChange();
+    let note = "تم الحفظ محليًا.";
+    try {
+      await pushRemoteAdminContent(profile, adminContentOverlay);
+      note = "تم الحفظ والمزامنة مع الخادم.";
+    } catch (error) {
+      const unauthorized = /permission-denied|unauthenticated|unauthorized|غير مصرح/i.test(`${error?.code || ""} ${error?.message || ""}`);
+      note = unauthorized
+        ? "تم الحفظ محليًا؛ الخادم رفض المزامنة (غير مصرح)."
+        : `تم الحفظ محليًا (تعذّرت المزامنة مع الخادم: ${error.message}).`;
+    }
+    if (statusEl) statusEl.textContent = `${successMessage} — ${note}`;
+    return true;
+  }
+
+  function refreshContentAfterAdminChange() {
+    renderKidsLessons();
+    renderAdultCourses();
+    renderStories();
+    renderLibrary();
+    renderTales();
+    renderTests();
+    renderMyCourses();
+    renderDailyLife();
+    renderHome();
+    if (isCurrentAdmin()) renderAllAdminPanels();
+    renderNovelManager();
+    const state = appStore.getState();
+    if (state.activeView === "تفاصيل المستوى" && state.currentLevel?.audience) {
+      try {
+        const { audience, languageId, levelId } = state.currentLevel;
+        if (getCourseLevel(audience, languageId, levelId)) {
+          // إعادة رسم تفاصيل المستوى المفتوح حاليًا بعد تغيير المحتوى.
+          const snapshot = { ...state.currentLevel };
+          renderLevelDetails(audience, languageId, levelId);
+          appStore.setCurrentLevel(snapshot);
+        }
+      } catch (error) {
+        // نتجاهل إعادة الرسم إذا لم يعد المستوى متاحًا.
+      }
+    }
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  async function loadRemoteSiteSettings() {
+    if (!hasFirebaseConfig()) return;
+    try {
+      const remote = await loadRemoteAdminSettings();
+      let changed = false;
+      if (remote.content) {
+        adminContentOverlay = writeAdminContent(remote.content);
+        changed = true;
+      }
+      if (remote.sections) {
+        adminSectionsConfig = writeAdminSections(remote.sections);
+        changed = true;
+      }
+      if (!changed) return;
+      applySectionVisibility();
+      updateAdSlot();
+      refreshContentAfterAdminChange();
+      if (isSectionHidden(appStore.getState().activeView)) {
+        showView("الرئيسية", "الرئيسية");
+      }
+    } catch (error) {
+      // العمل دون اتصال أو قبل نشر قواعد siteSettings: نكتفي بالإعدادات المحلية.
+    }
+  }
+
+  /* ----- إدارة الدروس والاختبارات في لوحة الإدارة ----- */
+
+  function parseQuestionsText(text) {
+    const lines = String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) throw new Error("أضف سؤالًا واحدًا على الأقل.");
+    return lines.map((line, index) => {
+      const parts = line.split("|").map((part) => part.trim()).filter(Boolean);
+      if (parts.length < 3) {
+        throw new Error(`السؤال ${index + 1}: الصيغة الصحيحة هي «نص السؤال | خيار | *خيار صحيح | خيار آخر».`);
+      }
+      const prompt = parts[0];
+      const choices = [];
+      let answerIndex = -1;
+      parts.slice(1).forEach((part) => {
+        const isCorrect = part.startsWith("*");
+        const choice = part.replace(/^\*+/, "").trim();
+        if (!choice) throw new Error(`السؤال ${index + 1}: يوجد خيار فارغ.`);
+        if (isCorrect) {
+          if (answerIndex !== -1) throw new Error(`السؤال ${index + 1}: ضع نجمة (*) قبل خيار صحيح واحد فقط.`);
+          answerIndex = choices.length;
+        }
+        choices.push(choice);
+      });
+      if (choices.length < 2) throw new Error(`السؤال ${index + 1}: أضف خيارين على الأقل.`);
+      if (answerIndex === -1) throw new Error(`السؤال ${index + 1}: ضع نجمة (*) قبل الخيار الصحيح.`);
+      return { prompt, choices, answerIndex };
+    });
+  }
+
+  function serializeQuestionsText(questions) {
+    return (questions || [])
+      .map((question) => [question.prompt, ...question.choices.map((choice, index) => index === question.answerIndex ? `*${choice}` : choice)].join(" | "))
+      .join("\n");
+  }
+
+  function getAdminLessonCourses(audience) {
+    return audience === "children" ? childrenCourses : adultCourses;
+  }
+
+  function fillAdminLessonLevelSelect() {
+    const audience = adminView.querySelector("#adminLessonAudience")?.value === "children" ? "children" : "adults";
+    const languageId = adminView.querySelector("#adminLessonLanguage")?.value;
+    const courses = getAdminLessonCourses(audience);
+    const course = courses.find((item) => item.languageId === languageId) || courses[0];
+    const levelSelect = adminView.querySelector("#adminLessonLevel");
+    if (!levelSelect) return;
+    const previous = levelSelect.value;
+    const levels = course?.levels || [];
+    levelSelect.innerHTML = levels.map((level) => `<option value="${escapeHtml(level.id)}">${escapeHtml(level.label)}</option>`).join("");
+    if (levels.some((level) => level.id === previous)) levelSelect.value = previous;
+  }
+
+  function fillAdminLessonLanguageSelect() {
+    const audience = adminView.querySelector("#adminLessonAudience")?.value === "children" ? "children" : "adults";
+    const courses = getAdminLessonCourses(audience);
+    const languageSelect = adminView.querySelector("#adminLessonLanguage");
+    const previous = languageSelect?.value;
+    if (languageSelect) {
+      languageSelect.innerHTML = courses.map((course) => `<option value="${escapeHtml(course.languageId)}">${escapeHtml(course.language)}</option>`).join("");
+      if (courses.some((course) => course.languageId === previous)) languageSelect.value = previous;
+    }
+    fillAdminLessonLevelSelect();
+  }
+
+  function ensureAdminLessonSelects() {
+    const languageSelect = adminView.querySelector("#adminLessonLanguage");
+    const levelSelect = adminView.querySelector("#adminLessonLevel");
+    if (languageSelect && levelSelect && (!languageSelect.options.length || !levelSelect.options.length)) {
+      fillAdminLessonLanguageSelect();
+    }
+  }
+
+  function getAdminLessonPlacement() {
+    return {
+      audience: adminView.querySelector("#adminLessonAudience")?.value === "children" ? "children" : "adults",
+      languageId: adminView.querySelector("#adminLessonLanguage")?.value || "",
+      levelId: adminView.querySelector("#adminLessonLevel")?.value || ""
+    };
+  }
+
+  function renderAdminLessonsPanel() {
+    if (!isCurrentAdmin()) return;
+    ensureAdminLessonSelects();
+    const listEl = adminView.querySelector("#adminLessonList");
+    const testListEl = adminView.querySelector("#adminTestList");
+    if (!listEl || !testListEl) return;
+    const { audience, languageId, levelId } = getAdminLessonPlacement();
+    let base = null;
+    try {
+      base = getCourseLevel(audience, languageId, levelId);
+    } catch (error) {
+      base = null;
+    }
+    if (!base) {
+      listEl.innerHTML = `<p class="empty-state">لا توجد مستويات متاحة لهذه اللغة.</p>`;
+      testListEl.innerHTML = `<p class="empty-state">لا توجد اختبارات متاحة.</p>`;
+      return;
+    }
+    const baseLevel = base.level;
+    const overlay = adminContentOverlay;
+    const hiddenLessons = new Set(overlay.hiddenLessons || []);
+    const hiddenTests = new Set(overlay.hiddenTests || []);
+
+    const baseLessonRows = baseLevel.lessons.map((lesson) => {
+      const key = lessonOverrideKey(audience, languageId, levelId, lesson.id);
+      const hidden = hiddenLessons.has(key);
+      const override = overlay.lessonOverrides?.[key];
+      const display = override ? { ...lesson, title: override.title, content: override.content } : lesson;
+      const badges = [
+        adminBadge("أساسي", "base"),
+        override ? adminBadge("معدّل", "edited") : "",
+        hidden ? adminBadge("مخفي", "hidden") : ""
+      ].filter(Boolean).join("");
+      return `
+        <article class="catalog-item admin-content-item${hidden ? " is-hidden" : ""}">
+          <span class="catalog-item-icon"><i data-lucide="${hidden ? "eye-off" : "book-open"}"></i></span>
+          <div>
+            <h4>${escapeHtml(display.title)}</h4>
+            <p>${escapeHtml(display.content.slice(0, 150))}</p>
+            <div class="admin-badges">${badges}<code class="admin-id">${escapeHtml(lesson.id)}</code></div>
+            <details class="admin-edit-box">
+              <summary>تعديل الدرس</summary>
+              <form class="admin-form" data-admin-edit-lesson="${escapeHtml(key)}" data-source="base" data-lesson-id="${escapeHtml(lesson.id)}">
+                <label>العنوان<input name="title" value="${escapeHtml(display.title)}" maxlength="300" required></label>
+                <label>النص<textarea name="content" rows="4" maxlength="20000" required>${escapeHtml(display.content)}</textarea></label>
+                <button class="soft-action" type="submit">حفظ التعديل</button>
+              </form>
+            </details>
+          </div>
+          <div class="admin-user-actions">
+            <button class="soft-action" type="button" data-admin-toggle-lesson="${escapeHtml(key)}">${hidden ? "إظهار" : "إخفاء"}</button>
+            ${override ? `<button class="text-action" type="button" data-admin-reset-lesson="${escapeHtml(key)}">استعادة الأصل</button>` : ""}
+          </div>
+        </article>`;
+    });
+
+    const customLessonRows = (overlay.customLessons || [])
+      .filter((lesson) => lesson.audience === audience && lesson.languageId === languageId && lesson.levelId === levelId)
+      .map((lesson) => {
+        const key = lessonOverrideKey(audience, languageId, levelId, lesson.id);
+        const hidden = hiddenLessons.has(key);
+        const badges = [
+          adminBadge("مضاف", "custom"),
+          hidden ? adminBadge("مخفي", "hidden") : ""
+        ].filter(Boolean).join("");
+        return `
+          <article class="catalog-item admin-content-item${hidden ? " is-hidden" : ""}">
+            <span class="catalog-item-icon"><i data-lucide="${hidden ? "eye-off" : "plus-circle"}"></i></span>
+            <div>
+              <h4>${escapeHtml(lesson.title)}</h4>
+              <p>${escapeHtml(lesson.content.slice(0, 150))}</p>
+              <div class="admin-badges">${badges}<code class="admin-id">${escapeHtml(lesson.id)}</code></div>
+              <details class="admin-edit-box">
+                <summary>تعديل الدرس</summary>
+                <form class="admin-form" data-admin-edit-lesson="${escapeHtml(key)}" data-source="custom" data-lesson-id="${escapeHtml(lesson.id)}">
+                  <label>العنوان<input name="title" value="${escapeHtml(lesson.title)}" maxlength="300" required></label>
+                  <label>النص<textarea name="content" rows="4" maxlength="20000" required>${escapeHtml(lesson.content)}</textarea></label>
+                  <button class="soft-action" type="submit">حفظ التعديل</button>
+                </form>
+              </details>
+            </div>
+            <div class="admin-user-actions">
+              <button class="soft-action" type="button" data-admin-toggle-lesson="${escapeHtml(key)}">${hidden ? "إظهار" : "إخفاء"}</button>
+              <button class="text-action danger-action" type="button" data-admin-delete-lesson="${escapeHtml(lesson.id)}">حذف</button>
+            </div>
+          </article>`;
+      });
+
+    listEl.innerHTML = [...baseLessonRows, ...customLessonRows].join("") || `<p class="empty-state">لا توجد دروس في هذا المستوى بعد. أضف درسًا جديدًا من النموذج أدناه.</p>`;
+
+    const baseTestRows = baseLevel.tests.map((test) => {
+      const key = testOverrideKey(audience, languageId, levelId, test.id);
+      const hidden = hiddenTests.has(key);
+      const override = overlay.testOverrides?.[key];
+      const display = override ? { ...test, title: override.title, questions: override.questions } : test;
+      const badges = [
+        adminBadge("أساسي", "base"),
+        override ? adminBadge("معدّل", "edited") : "",
+        hidden ? adminBadge("مخفي", "hidden") : ""
+      ].filter(Boolean).join("");
+      return `
+        <article class="catalog-item admin-content-item${hidden ? " is-hidden" : ""}">
+          <span class="catalog-item-icon"><i data-lucide="${hidden ? "eye-off" : "clipboard-check"}"></i></span>
+          <div>
+            <h4>${escapeHtml(display.title)}</h4>
+            <p>${display.questions.length} سؤال · ${escapeHtml(display.questions[0]?.prompt || "")}</p>
+            <div class="admin-badges">${badges}<code class="admin-id">${escapeHtml(test.id)}</code></div>
+            <details class="admin-edit-box">
+              <summary>تعديل الاختبار</summary>
+              <form class="admin-form" data-admin-edit-test="${escapeHtml(key)}" data-source="base" data-test-id="${escapeHtml(test.id)}">
+                <label>العنوان<input name="title" value="${escapeHtml(display.title)}" maxlength="300" required></label>
+                <label>الأسئلة<textarea name="questions" rows="4" maxlength="12000" required>${escapeHtml(serializeQuestionsText(display.questions))}</textarea></label>
+                <small class="admin-hint">كل سؤال في سطر: نص السؤال | خيار | *خيار صحيح | خيار آخر</small>
+                <button class="soft-action" type="submit">حفظ التعديل</button>
+              </form>
+            </details>
+          </div>
+          <div class="admin-user-actions">
+            <button class="soft-action" type="button" data-admin-toggle-test="${escapeHtml(key)}">${hidden ? "إظهار" : "إخفاء"}</button>
+            ${override ? `<button class="text-action" type="button" data-admin-reset-test="${escapeHtml(key)}">استعادة الأصل</button>` : ""}
+          </div>
+        </article>`;
+    });
+
+    const customTestRows = (overlay.customTests || [])
+      .filter((test) => test.audience === audience && test.languageId === languageId && test.levelId === levelId)
+      .map((test) => {
+        const key = testOverrideKey(audience, languageId, levelId, test.id);
+        const hidden = hiddenTests.has(key);
+        const badges = [
+          adminBadge("مضاف", "custom"),
+          hidden ? adminBadge("مخفي", "hidden") : ""
+        ].filter(Boolean).join("");
+        return `
+          <article class="catalog-item admin-content-item${hidden ? " is-hidden" : ""}">
+            <span class="catalog-item-icon"><i data-lucide="${hidden ? "eye-off" : "plus-circle"}"></i></span>
+            <div>
+              <h4>${escapeHtml(test.title)}</h4>
+              <p>${test.questions.length} سؤال · ${escapeHtml(test.questions[0]?.prompt || "")}</p>
+              <div class="admin-badges">${badges}<code class="admin-id">${escapeHtml(test.id)}</code></div>
+              <details class="admin-edit-box">
+                <summary>تعديل الاختبار</summary>
+                <form class="admin-form" data-admin-edit-test="${escapeHtml(key)}" data-source="custom" data-test-id="${escapeHtml(test.id)}">
+                  <label>العنوان<input name="title" value="${escapeHtml(test.title)}" maxlength="300" required></label>
+                  <label>الأسئلة<textarea name="questions" rows="4" maxlength="12000" required>${escapeHtml(serializeQuestionsText(test.questions))}</textarea></label>
+                  <small class="admin-hint">كل سؤال في سطر: نص السؤال | خيار | *خيار صحيح | خيار آخر</small>
+                  <button class="soft-action" type="submit">حفظ التعديل</button>
+                </form>
+              </details>
+            </div>
+            <div class="admin-user-actions">
+              <button class="soft-action" type="button" data-admin-toggle-test="${escapeHtml(key)}">${hidden ? "إظهار" : "إخفاء"}</button>
+              <button class="text-action danger-action" type="button" data-admin-delete-test="${escapeHtml(test.id)}">حذف</button>
+            </div>
+          </article>`;
+      });
+
+    testListEl.innerHTML = [...baseTestRows, ...customTestRows].join("") || `<p class="empty-state">لا توجد اختبارات في هذا المستوى بعد. أضف اختبارًا جديدًا من النموذج أدناه.</p>`;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function renderLevelDetails(audience, languageId, levelId) {
+    const { course, level } = getManagedCourseLevel(audience, languageId, levelId);
     const rootView = audience === "children" ? "تعلم الأطفال" : "تعلم الكبار";
     appStore.setCurrentLevel({ audience, languageId, levelId, rootView, returnView: "تفاصيل المستوى" });
 
@@ -1132,7 +2888,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function openLesson(lessonId) {
     disposeStudyTutor?.();
     const { audience, languageId, levelId, rootView, returnView } = appStore.getState().currentLevel;
-    const { course, level } = getCourseLevel(audience, languageId, levelId);
+    const { course, level } = getManagedCourseLevel(audience, languageId, levelId);
     const lesson = level.lessons.find((item) => item.id === lessonId);
     if (!lesson) throw new Error(`الدرس غير موجود في المستوى: ${lessonId}`);
     const language = languages.find((item) => item.id === languageId);
@@ -1161,7 +2917,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function openTest(testId) {
     const { audience, languageId, levelId, rootView, returnView } = appStore.getState().currentLevel;
-    const { course, level } = getCourseLevel(audience, languageId, levelId);
+    const { course, level } = getManagedCourseLevel(audience, languageId, levelId);
     const test = level.tests.find((item) => item.id === testId);
     if (!test) throw new Error(`الاختبار غير موجود في المستوى: ${testId}`);
     const questions = test.questions.map((question, index) => `
@@ -1363,7 +3119,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       (item) => item.languageId === appStore.getState().languages.children
     );
     const levelId = appStore.getState().levels.children;
-    const level = course.levels.find((item) => item.id === levelId);
+    const baseLevel = course.levels.find((item) => item.id === levelId);
+    if (!baseLevel) return;
+    const level = buildManagedLevel("children", course.languageId, baseLevel);
     const language = languages.find((item) => item.id === course.languageId);
     appStore.setCurrentLevel({
       audience: "children",
@@ -1577,7 +3335,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderAdultCourses() {
     const languageId = appStore.getState().languages.adults;
     const course = adultCourses.find((item) => item.languageId === languageId);
-    adultsView.querySelector("#adultLevels").innerHTML = course.levels.map((level, index) => `
+    adultsView.querySelector("#adultLevels").innerHTML = course.levels.map((rawLevel, index) => {
+      const level = buildManagedLevel("adults", course.languageId, rawLevel);
+      return `
       <article class="level-card">
         <span class="level-number">0${index + 1}</span>
         <h4>${escapeHtml(level.label)}</h4>
@@ -1585,7 +3345,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="level-lessons">${level.lessons.length} درس · ${level.tests.length} اختبار</span>
         <button class="catalog-open-btn" data-open-level="${escapeHtml(level.id)}" data-audience="adults" data-language="${escapeHtml(course.languageId)}">عرض المحتوى</button>
       </article>
-    `).join("");
+    `;
+    }).join("");
   }
 
   async function renderCefrRoadmap() {
@@ -1766,10 +3527,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getAllLevels() {
     return [
       ...childrenCourses.flatMap((course) => course.levels.map((level) => ({
-        audience: "children", course, level
+        audience: "children", course, level: buildManagedLevel("children", course.languageId, level)
       }))),
       ...adultCourses.flatMap((course) => course.levels.map((level) => ({
-        audience: "adults", course, level
+        audience: "adults", course, level: buildManagedLevel("adults", course.languageId, level)
       })))
     ];
   }
@@ -1782,7 +3543,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const state = appStore.getState();
     const languageFilter = coursesView.querySelector("#myCoursesLanguage").value;
     const enrolled = state.enrollments
-      .map((entry) => ({ ...entry, data: getCourseLevel(entry.audience, entry.languageId, entry.levelId) }))
+      .map((entry) => ({ ...entry, data: getManagedCourseLevel(entry.audience, entry.languageId, entry.levelId) }))
       .filter((entry) => languageFilter === "all" || entry.languageId === languageFilter);
     coursesView.querySelector("#myCoursesList").innerHTML = enrolled.length
       ? enrolled.map(({ audience, languageId, levelId, data }) => `
@@ -1878,6 +3639,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderNovelManager() {
+    syncNovelManagerAccess();
+    if (!isCurrentAdmin()) {
+      novelManagerMessage = ADMIN_UNAUTHORIZED_MESSAGE;
+      return;
+    }
     const status = novelManagerView.querySelector("#novelManagerStatus");
     status.textContent = novelStorageError || novelManagerMessage;
     novelManagerView.querySelector("#resetNovelStorage").hidden = !novelStorageError;
@@ -2213,13 +3979,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function loadAdminUsers(reset = false) {
-    if (isProtectedViewLocked("لوحة الإدارة")) return;
     const profile = appStore.getState().profile;
     const status = adminView.querySelector("#adminUsersStatus");
-    if (!profile?.isAdmin) {
-      status.textContent = "الوصول مخصص للأدمن.";
+    if (!isAdminProfile(profile)) {
+      if (status) status.textContent = "غير مصرح: الوصول إلى لوحة الإدارة مخصص للأدمن فقط.";
+      renderAdminUnauthorizedState();
       return;
     }
+    if (isProtectedViewLocked("لوحة الإدارة")) return;
     if (reset) {
       adminUsers = [];
       adminUsersPageToken = null;
@@ -2918,7 +4685,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }).join("");
       const lessonLinksHtml = situation.lessons.map((ref) => {
         try {
-          const { course, level } = getCourseLevel(ref.audience, language.id, ref.levelId);
+          const { course, level } = getManagedCourseLevel(ref.audience, language.id, ref.levelId);
           const lesson = level.lessons.find((item) => item.id === ref.lessonId);
           if (!lesson) return "";
           return `
@@ -3119,10 +4886,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   testsView.querySelector("#testsAudience").addEventListener("change", renderTests);
 
   libraryView.querySelector("#manageNovelLibraryBtn").addEventListener("click", () => {
+    if (!requireAdminAction()) return;
     renderNovelManager();
     showView("إدارة المكتبة", "المكتبة");
   });
   novelManagerView.querySelector("#downloadNovelTemplate").addEventListener("click", () => {
+    if (!requireAdminAction()) return;
     const template = {
       version: 1,
       novels: [{
@@ -3156,6 +4925,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   });
   novelManagerView.addEventListener("submit", async (event) => {
+    if (!requireAdminAction()) {
+      event.preventDefault();
+      renderNovelManager();
+      return;
+    }
     const importForm = event.target.closest("#novelImportForm");
     if (importForm) {
       event.preventDefault();
@@ -3235,11 +5009,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
   novelManagerView.addEventListener("change", (event) => {
+    if (!isCurrentAdmin()) return;
     const checkbox = event.target.closest("[data-confirm-rights]");
     if (!checkbox) return;
     checkbox.closest(".novel-manage-card").querySelector("[data-publish-novel]").disabled = !checkbox.checked;
   });
   novelManagerView.addEventListener("click", (event) => {
+    if (!requireAdminAction()) return;
     const resetButton = event.target.closest("#resetNovelStorage");
     if (resetButton) {
       if (!window.confirm("سيتم مسح جميع بيانات الروايات المحفوظة محليًا. هل تريدين المتابعة؟")) return;
@@ -3569,9 +5345,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="pin-gate" data-pin-gate role="region" aria-labelledby="${idPrefix}PinGateTitle" hidden>
       <div class="pin-gate-card">
         <span class="pin-gate-icon" aria-hidden="true"><i data-lucide="${icon}"></i></span>
-        <span class="view-kicker">قفل محلي اختياري</span>
+        <span class="view-kicker">قفل حماية إضافي للأدمن</span>
         <h2 id="${idPrefix}PinGateTitle">${safeName} محمية برمز القفل</h2>
-        <p>أدخل رمز القفل للمتابعة إلى ${safeName}. القفل يُخزَّن على هذا الجهاز فقط ولا يغيّر طريقة تسجيل الدخول.</p>
+        <p>أدخل رمز القفل للمتابعة إلى ${safeName}. هذا القفل طبقة حماية إضافية للأدمن فقط بعد التحقق من الحساب، ولا يمنح صلاحية إدارة لمن ليس أدمن.</p>
         <form class="pin-gate-form" data-pin-gate-form novalidate>
           <label for="${idPrefix}PinInput">رمز القفل</label>
           <input id="${idPrefix}PinInput" name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••" aria-describedby="${idPrefix}PinGateError" required>
@@ -3626,6 +5402,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelectorAll("#sidebar [data-profile]").forEach((element) => {
       element.hidden = element.dataset.profile !== activeProfileMode;
     });
+    applySectionVisibility();
     const roleLabel = document.getElementById("profileRole");
     if (roleLabel) roleLabel.textContent = config.label;
     talesAudience = config.talesAudience;
@@ -3638,6 +5415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isViewHiddenByProfile(appStore.getState().activeView)) {
       openProfileDefaultView();
     }
+    syncAdminAccess();
     if (window.lucide) window.lucide.createIcons();
     if (announce) showToast(`تم التبديل إلى ${config.label} (${config.description}).`);
   }
@@ -3725,13 +5503,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     return hash === pinLockConfig.hash;
   }
 
+  function isPinProtectionActive() {
+    return Boolean(pinLockConfig) && isCurrentAdmin();
+  }
+
   function isProtectedViewLocked(viewName) {
-    return lockedPinViews.has(viewName);
+    return isPinProtectionActive() && lockedPinViews.has(viewName);
   }
 
   function lockProtectedView(viewName) {
     const view = protectedViewElements[viewName];
-    if (!view || !pinLockConfig) return;
+    if (!view || !isPinProtectionActive()) return;
     lockedPinViews.add(viewName);
     view.classList.add("pin-locked");
     const gate = view.querySelector("[data-pin-gate]");
@@ -3757,8 +5539,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (error) error.textContent = "";
     }
     if (!render || appStore.getState().activeView !== viewName) return;
-    if (viewName === "لوحة الإدارة") void loadAdminUsers(true);
-    else if (viewName === "الإعدادات") populateSettingsProfile();
+    if (viewName === "لوحة الإدارة") {
+      if (isCurrentAdmin()) {
+        renderAdminShellState();
+        renderAdminPanelActiveTab();
+      } else {
+        renderAdminUnauthorizedState();
+      }
+    } else if (viewName === "الإعدادات") populateSettingsProfile();
   }
 
   appStore.subscribe((() => {
@@ -3771,7 +5559,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         lockProtectedView(leftView);
       }
       if (PIN_PROTECTED_VIEWS.includes(state.activeView)) {
-        if (pinLockConfig) lockProtectedView(state.activeView);
+        if (isPinProtectionActive()) lockProtectedView(state.activeView);
         else unlockProtectedView(state.activeView, { render: false });
       }
     };
@@ -3792,6 +5580,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     form?.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!input || !error) return;
+      if (viewName === "لوحة الإدارة" && !isCurrentAdmin()) {
+        renderAdminUnauthorizedState();
+        unlockProtectedView(viewName, { render: false });
+        showToast(ADMIN_UNAUTHORIZED_MESSAGE);
+        return;
+      }
       const pin = normalizePinDigits(input.value);
       if (!PIN_PATTERN.test(pin)) {
         error.textContent = "أدخل رمزًا من 4 إلى 8 أرقام.";
@@ -3831,6 +5625,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderPinSettingsState(message = "") {
+    const pinSection = settingsView.querySelector("#pinSettings");
+    const isAdmin = isCurrentAdmin();
+    if (pinSection) pinSection.hidden = !isAdmin;
+    if (!isAdmin) {
+      setPinFormStatus("");
+      return;
+    }
     const enabled = Boolean(pinLockConfig);
     const status = settingsView.querySelector("#pinSettingsStatus");
     if (status) {
@@ -3855,6 +5656,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   pinSettingsForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!requireAdminAction()) return;
     const formData = new FormData(pinSettingsForm);
     const newPin = normalizePinDigits(formData.get("newPin"));
     const confirmPin = normalizePinDigits(formData.get("confirmPin"));
@@ -3884,6 +5686,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   pinRemoveButton?.addEventListener("click", () => {
+    if (!requireAdminAction()) return;
     clearPinLock();
     pinSettingsForm?.reset();
     renderPinSettingsState("تمت إزالة القفل من هذا الجهاز.");
@@ -3899,6 +5702,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   applyProfileMode(activeProfileMode);
+  void verifyAdminSessionInBackground();
+  void loadRemoteSiteSettings();
 
   const quranApiBase = "https://api.alquran.cloud/v1";
   const quranCache = new Map();
@@ -4816,7 +6621,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       label: language.label,
       value: courses
         .filter((course) => course.languageId === language.id)
-        .reduce((total, course) => total + course.levels.reduce((sum, level) => sum + level.lessons.length, 0), 0)
+        .reduce((total, course) => total + course.levels.reduce((sum, level) => sum + buildManagedLevel(course.audience, course.languageId, level).lessons.length, 0), 0)
     }));
     const max = Math.max(1, ...data.map((item) => item.value));
     document.getElementById("homeChartAxis").innerHTML = [max, Math.round(max / 2), 0]
@@ -4881,7 +6686,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     target.innerHTML = enrolled.map((entry, index) => {
-      const { course, level } = getCourseLevel(entry.audience, entry.languageId, entry.levelId);
+      const { course, level } = getManagedCourseLevel(entry.audience, entry.languageId, entry.levelId);
       const coverClass = index % 2 === 0 ? "cover-purple" : "cover-blue";
       const icon = entry.audience === "children" ? "toy-brick" : "graduation-cap";
       const fallbackDescription = entry.audience === "children" ? "مسار تعليمي متدرج للأطفال." : "مسار تعليمي متدرج للكبار.";
@@ -5109,15 +6914,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     "القرآن والأذكار": () => void loadQuranSurahs(),
     "قصص الأنبياء والرسل": renderProphets,
-    "لوحة الإدارة": () => {
-      if (isProtectedViewLocked("لوحة الإدارة")) return;
-      void loadAdminUsers(true);
-    },
+    "الباقات والاشتراكات": () => void renderPackagesSubscriptionStatus(),
+    "لوحة الإدارة": () => openAdminPanel(),
     "الإعدادات": () => {
       if (isProtectedViewLocked("الإعدادات")) return;
       populateSettingsProfile();
     }
   };
+  document.querySelector(".nav-list")?.addEventListener("click", (event) => {
+    const navItem = event.target.closest(".nav-item[data-view]");
+    const subitem = event.target.closest(".nav-subitem[data-sub-view]");
+    const viewName = navItem?.dataset.view || subitem?.dataset.subView || "";
+    if (!viewName || !isSectionHidden(viewName)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    showToast("هذا القسم مخفي حاليًا من إعدادات المنصة.");
+  }, true);
   document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
     item.addEventListener("click", () => {
       try {
@@ -5276,8 +7088,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const goViewButton = event.target.closest("[data-go-view]");
     if (goViewButton) {
+      const goView = goViewButton.dataset.goView;
+      if (isSectionHidden(goView)) {
+        showToast("هذا القسم مخفي حاليًا من إعدادات المنصة.");
+        return;
+      }
       const targetView = [...document.querySelectorAll(".nav-item[data-view]")]
-        .find((item) => item.dataset.view === goViewButton.dataset.goView);
+        .find((item) => item.dataset.view === goView);
       if (targetView?.hidden && isViewHiddenByProfile(targetView.dataset.view)) openProfileDefaultView();
       else if (targetView) targetView.click();
       else showToast(`القسم غير موجود: ${goViewButton.dataset.goView}`);
@@ -5287,7 +7104,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enrollButton = event.target.closest("[data-enroll-level]");
     if (enrollButton) {
       const { audience, language, level } = enrollButton.dataset;
-      const { course, level: courseLevel } = getCourseLevel(audience, language, level);
+      const { course, level: courseLevel } = getManagedCourseLevel(audience, language, level);
       const id = levelEntryId(audience, language, level);
       if (appStore.getState().enrollments.some((entry) => entry.id === id)) {
         showToast("هذا المستوى موجود بالفعل في دوراتك.");
@@ -5592,10 +7409,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       { title: "الخلفيات", view: "الخلفيات", keywords: "المظهر الثيم" },
       { title: "الإعدادات", view: "الإعدادات", keywords: "الملف الشخصي الحساب كلمة المرور" }
     ];
-    if (appStore.getState().profile?.isAdmin) {
+    if (isAdminProfile(appStore.getState().profile)) {
       sections.push({ title: "لوحة الإدارة", view: "لوحة الإدارة", keywords: "المستخدمون الحظر" });
     }
-    for (const section of sections) {
+    for (const section of sections.filter((item) => !isSectionHidden(item.view))) {
       entries.push({
         type: "section", group: "section",
         title: section.title,
@@ -5608,7 +7425,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     for (const course of [...childrenCourses, ...adultCourses]) {
       const audienceLabel = course.audience === "children" ? "للأطفال" : "للكبار";
-      for (const level of course.levels) {
+      for (const rawLevel of course.levels) {
+        const level = buildManagedLevel(course.audience, course.languageId, rawLevel);
         for (const lesson of level.lessons) {
           entries.push({
             type: "lesson", group: "lesson",
@@ -6047,7 +7865,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   appStore.subscribe((state) => {
     document.body.classList.toggle("theme-dark", state.theme === "dark");
     document.body.dataset.background = state.background;
-    document.getElementById("adminNavItem").hidden = !state.profile?.isAdmin;
+    document.getElementById("adminNavItem").hidden = !isAdminProfile(state.profile);
     if (state.profile !== previousProfile) {
       previousProfile = state.profile;
       document.body.classList.toggle("authenticated", Boolean(state.profile));
@@ -6056,6 +7874,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       settingsView.querySelector("#profilePhotoPreview").src =
         state.profile?.photoUrl || document.getElementById("profilePhoto").src;
       renderMessages();
+      syncAdminAccess();
+      if (state.activeView === "الباقات والاشتراكات") void renderPackagesSubscriptionStatus();
+      if (state.activeView === "لوحة الإدارة") openAdminPanel();
     }
     backgroundsView.querySelectorAll("[data-background-choice]").forEach((button) => {
       const isSelected = button.dataset.backgroundChoice === state.background;
@@ -6083,9 +7904,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       authMessage.textContent = "";
       authMessage.classList.remove("error");
-    }
-    if (!state.profile?.isAdmin && state.activeView === "لوحة الإدارة") {
-      showView("الرئيسية", "الرئيسية");
     }
     renderHome();
   });
@@ -6229,6 +8047,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (appStore.getState().profile?.uid !== profile?.uid) {
       disposeStudyTutor?.();
       disposeStudyTutor = null;
+      adminActiveTab = "users";
+      adminUsers = [];
+      adminUsersPageToken = null;
+      adminSubscriptionEditingId = "";
       appStore.clearUserData();
       showView("الرئيسية", "الرئيسية");
       renderMyCourses();
@@ -6236,6 +8058,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderTests();
     }
     appStore.setProfile(profile);
+    syncAdminAccess();
+    if (profile && !profile.isAnonymous) void verifyAdminSessionInBackground();
     renderMessages();
     if (!profile) {
       authMessage.textContent = "اختاري طريقة الدخول لفتح المنصة ومتابعة تقدمك.";
