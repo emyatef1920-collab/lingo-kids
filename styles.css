@@ -3620,7 +3620,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
 .daily-drill-question { margin: 0; color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.7; }
 .daily-drill-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .daily-drill-option {
-  display: flex; align-items: center; gap: 9px;
+  display: flex; align-items: center; gap: 12px;
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -3687,7 +3687,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not([type=
 }
 .site-footer-brand .brand-mark svg { width: 21px; }
 .site-footer-brand:hover .brand-mark { transform: rotate(-4deg) scale(1.04); }
-.site-footer-links { display: flex; align-items: center; gap: 4px; }
+.site-footer-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .site-footer-links a {
   padding: 7px 12px; border-radius: 9px;
   color: var(--muted); text-decoration: none;

@@ -182,7 +182,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function setAuthMethod(method) {
-    const isEmail = method === "email";
+    const isEmail = method === "email" || phoneMethodButton.hidden;
     emailMethodButton.classList.toggle("active", isEmail);
     phoneMethodButton.classList.toggle("active", !isEmail);
     emailMethodButton.setAttribute("aria-selected", String(isEmail));
