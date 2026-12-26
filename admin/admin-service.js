@@ -1,4 +1,5 @@
 import { getFirebaseModule } from "../auth/firebase-app.js";
+import { normalizeRamadanEpisodes, normalizeRamadanSetting } from "../app/ramadan-episodes.js";
 import {
   ADMIN_EMAIL_PATTERN,
   ADMIN_UID_PATTERN,
@@ -30,13 +31,14 @@ export const SECTION_VISIBILITY_OPTIONS = Object.freeze([
   Object.freeze({ view: "تعلم الكبار", label: "تعلم الكبار", profile: "adult" }),
   Object.freeze({ view: "القصص", label: "القصص" }),
   Object.freeze({ view: "مكتبة الحكايات", label: "مكتبة الحكايات" }),
+  Object.freeze({ view: "كارتونات رمضانية", label: "كارتونات رمضانية" }),
   Object.freeze({ view: "القرآن والأذكار", label: "القرآن والأذكار" }),
   Object.freeze({ view: "قصص الأنبياء والرسل", label: "قصص الأنبياء والرسل" }),
   Object.freeze({ view: "الخلفيات", label: "الخلفيات" })
 ]);
 
 export const PROTECTED_SECTION_VIEWS = Object.freeze(["الرئيسية", "الإعدادات", "لوحة الإدارة", "إدارة المكتبة"]);
-export const AD_ELIGIBLE_VIEWS = Object.freeze(["التأسيس", "تعلم الأطفال", "تعلم الكبار", "القصص", "مكتبة الحكايات"]);
+export const AD_ELIGIBLE_VIEWS = Object.freeze(["التأسيس", "تعلم الأطفال", "تعلم الكبار", "القصص", "مكتبة الحكايات", "كارتونات رمضانية"]);
 export const AD_EXCLUDED_VIEWS = Object.freeze(["القرآن والأذكار", "قصص الأنبياء والرسل"]);
 
 function safeReadJson(key, fallback) {
@@ -435,14 +437,23 @@ export async function fetchOwnSubscription(profile) {
 
 export async function loadRemoteAdminSettings() {
   const { db, sdk } = await getAdminFirestore();
-  const [contentSnap, sectionsSnap] = await Promise.all([
+  const [contentSnap, sectionsSnap, ramadanSnap] = await Promise.all([
     sdk.getDoc(sdk.doc(db, "siteSettings", "content")),
-    sdk.getDoc(sdk.doc(db, "siteSettings", "sections"))
+    sdk.getDoc(sdk.doc(db, "siteSettings", "sections")),
+    sdk.getDoc(sdk.doc(db, "siteSettings", "ramadan"))
   ]);
   return {
     content: contentSnap.exists() ? normalizeContentOverlay(contentSnap.data()) : null,
-    sections: sectionsSnap.exists() ? normalizeSectionsConfig(sectionsSnap.data()) : null
+    sections: sectionsSnap.exists() ? normalizeSectionsConfig(sectionsSnap.data()) : null,
+    ramadan: ramadanSnap.exists() ? normalizeRamadanSetting(ramadanSnap.data()) : null
   };
+}
+
+export async function pushRemoteRamadanEpisodes(profile, episodes) {
+  assertAdmin(profile);
+  const normalized = normalizeRamadanEpisodes(episodes);
+  await callAdminFunction("adminSaveSiteSetting", { kind: "ramadan", data: { episodes: normalized } });
+  return normalized;
 }
 
 export async function pushRemoteAdminContent(profile, overlay) {

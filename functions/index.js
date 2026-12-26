@@ -376,7 +376,7 @@ exports.adminDeleteSubscription = onCall({ region: "us-central1" }, async (reque
 exports.adminSaveSiteSetting = onCall({ region: "us-central1" }, async (request) => {
   await requireAdmin(request);
   const kind = request.data?.kind;
-  if (kind !== "content" && kind !== "sections") {
+  if (kind !== "content" && kind !== "sections" && kind !== "ramadan") {
     throw new HttpsError("invalid-argument", "نوع الإعداد غير صالح.");
   }
   const payload = request.data?.data;
