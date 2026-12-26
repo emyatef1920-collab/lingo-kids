@@ -107,6 +107,8 @@ import { createSectionController } from "./app/section-controller.js";
 import {
   RAMADAN_PROGRESS_STORAGE_KEY,
   RAMADAN_SUPPORT_CONTACTS,
+  buildRamadanChildOfferHref,
+  buildRamadanChildOfferMessage,
   buildYouTubeEmbedUrl,
   extractYouTubeId,
   formatRamadanQuizChoices,
@@ -199,6 +201,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   let ramadanQuizResult = "";
   let ramadanWrongChoices = new Set();
   let ramadanShareExpanded = false;
+  const RAMADAN_RECORDER_MAX_MS = 60000;
+  let ramadanRecorderStatus = "idle";
+  let ramadanRecorderEpisodeId = "";
+  let ramadanRecorderMedia = null;
+  let ramadanRecorderStream = null;
+  let ramadanRecorderChunks = [];
+  let ramadanRecorderBlob = null;
+  let ramadanRecorderUrl = "";
+  let ramadanRecorderStartedAt = 0;
+  let ramadanRecorderElapsedMs = 0;
+  let ramadanRecorderTimer = null;
+  let ramadanRecorderStopping = false;
+  let ramadanRecorderAutoStopped = false;
+  let ramadanRecorderBlockedMessage = "";
+  let ramadanRecorderNotice = "";
+  let ramadanRecorderNoticeTone = "";
+  let ramadanRecorderPlaying = false;
+  let ramadanRecorderAudio = null;
+  let ramadanRecorderRequestToken = 0;
   try {
     managedNovels = readManagedNovels();
   } catch (error) {
@@ -1124,6 +1145,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         <i data-lucide="chevron-left" aria-hidden="true"></i>
       </a>`;
   }).join("");
+  const ramadanChildOfferActions = RAMADAN_SUPPORT_CONTACTS.map(({ display, international }) => {
+    const waHref = buildRamadanChildOfferHref(international);
+    return `
+      <a class="plan-wa-btn" href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer"
+        data-ramadan-child-offer="${international}" data-ramadan-child-offer-display="${display}"
+        aria-label="تفعيل باقة حلقة باسم طفلك (20 ج) عبر واتساب على الرقم ${display} — يفتح في نافذة جديدة">
+        <span class="plan-wa-icon" aria-hidden="true"><i data-lucide="message-circle"></i></span>
+        <span class="plan-wa-copy">
+          <small>اضغط للتفعيل عبر واتساب</small>
+          <strong class="plan-wa-number" dir="ltr">${display}</strong>
+        </span>
+        <i data-lucide="chevron-left" class="plan-wa-chevron" aria-hidden="true"></i>
+      </a>`;
+  }).join("");
+  const ramadanChildOfferDefaultMessage = buildRamadanChildOfferMessage();
   const ramadanView = addView(RAMADAN_VIEW, "learning-view dynamic-view ramadan-view", `
     <div class="learning-heading">
       <div>
@@ -1190,6 +1226,36 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${ramadanWhatsAppActions}
               </div>
               <p class="plan-activate-note">اضغط على الرقم المناسب لفتح واتساب برسالة جاهزة. يتم التفعيل يدويًا بواسطة إدارة نبض، ولا يوجد دفع إلكتروني داخل الموقع.</p>
+            </div>
+          </article>
+          <article class="ramadan-plan-card is-child-offer">
+            <header class="ramadan-plan-head">
+              <span class="ramadan-plan-icon is-child" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+              <span class="ramadan-plan-badge is-child-price">20 ج</span>
+            </header>
+            <h4>حلقة باسم طفلك (20 ج)</h4>
+            <p>الحلقة القادمة من كارتونات رمضانية تُصنع باسم طفلك. اكتب اسم الطفل وعنوان الحلقة المقترح، ثم أرسل الرسالة الجاهزة عبر واتساب لتفعيل الباقة.</p>
+            <ul class="ramadan-plan-features">
+              <li><i data-lucide="check" aria-hidden="true"></i><span>حلقة تفاعلية جديدة تُصنع خصيصًا باسم الطفل.</span></li>
+              <li><i data-lucide="check" aria-hidden="true"></i><span>مشاهد متتابعة وقراءة صوتية تلقائية وسؤال ختامي.</span></li>
+              <li><i data-lucide="check" aria-hidden="true"></i><span>تفعيل وتنسيق مباشر عبر واتساب بقيمة 20 ج دون بوابة دفع.</span></li>
+            </ul>
+            <div class="ramadan-child-fields">
+              <label for="ramadanChildNameInput">اسم الطفل</label>
+              <input id="ramadanChildNameInput" type="text" maxlength="80" placeholder="مثال: يوسف" autocomplete="off">
+              <label for="ramadanChildEpisodeInput">عنوان الحلقة المقترح</label>
+              <input id="ramadanChildEpisodeInput" type="text" maxlength="200" placeholder="مثال: يوسف وفانوس رمضان" autocomplete="off">
+            </div>
+            <div class="ramadan-child-message">
+              <span><i data-lucide="message-square-text" aria-hidden="true"></i> الرسالة الجاهزة</span>
+              <p id="ramadanChildOfferPreview">${escapeHtml(ramadanChildOfferDefaultMessage)}</p>
+            </div>
+            <div class="plan-activate">
+              <p class="plan-activate-label"><i data-lucide="message-circle" aria-hidden="true"></i> تفعيل «حلقة باسم طفلك» عبر واتساب</p>
+              <div class="plan-wa-actions" role="group" aria-label="أرقام تفعيل باقة حلقة باسم طفلك عبر واتساب">
+                ${ramadanChildOfferActions}
+              </div>
+              <p class="plan-activate-note">اضغط على الرقم المناسب لفتح واتساب بالرسالة الجاهزة متضمنة اسم الطفل والحلقة. التفعيل يدوي عبر فريق نبض دون أي دفع إلكتروني.</p>
             </div>
           </article>
           <aside class="ramadan-plan-card is-support" aria-labelledby="ramadanSupportTitle">
@@ -1369,13 +1435,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h3>إدارة كارتونات رمضانية</h3>
           <button class="soft-action" id="adminRamadanNewBtn" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> إضافة حلقة جديدة</button>
         </div>
-        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مع الخادم عند توفره.</p>
+        <p class="admin-hint">أضف أو عدّل حلقات المشغّل التفاعلي (العنوان، اسم الطفل الاختياري، العمر، المدة، المشاهد، وسؤال اختياري في النهاية). لا تُرفع ملفات فيديو؛ يمكن إضافة رابط YouTube اختياري لكل حلقة. تُحفظ الحلقات محليًا وتُزامَن مع الخادم عند توفره.</p>
         <p class="form-status" id="adminRamadanStatus" role="status" aria-live="polite"></p>
         <div class="catalog-list" id="adminRamadanList"></div>
         <details class="admin-add-box" id="adminRamadanFormBox">
           <summary id="adminRamadanFormSummary">إضافة حلقة جديدة</summary>
           <form class="admin-form admin-form-grid" id="adminRamadanForm" novalidate>
             <label>عنوان الحلقة<input name="title" maxlength="200" placeholder="مثال: نور وفانوس الجدة" required></label>
+            <label>اسم الطفل (اختياري)<input name="childName" maxlength="80" placeholder="مثال: يوسف"></label>
             <label>الفئة العمرية<input name="age" maxlength="80" placeholder="مثال: 6–9 سنوات" required></label>
             <label>المدة<input name="duration" maxlength="80" placeholder="مثال: 3 دقائق" required></label>
             <label>رابط YouTube (اختياري)<input name="youtubeUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=..." inputmode="url"></label>
@@ -1981,6 +2048,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     listEl.innerHTML = ramadanEpisodes.map((episode) => {
       const badges = [
         episode.hidden ? adminBadge("مخفية", "hidden") : adminBadge("ظاهرة", "published"),
+        episode.childName ? adminBadge(`اسم الطفل: ${episode.childName}`, "custom") : "",
         episode.quiz ? adminBadge("سؤال ختامي", "edited") : "",
         episode.youtubeId ? adminBadge("YouTube", "custom") : ""
       ].filter(Boolean).join("");
@@ -2010,6 +2078,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const form = adminView.querySelector("#adminRamadanForm");
     if (!form) return;
     form.elements.title.value = episode.title || "";
+    form.elements.childName.value = episode.childName || "";
     form.elements.age.value = episode.age || "";
     form.elements.duration.value = episode.duration || "";
     form.elements.youtubeUrl.value = episode.youtubeUrl || "";
@@ -2377,11 +2446,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       const status = adminStatusElement("adminRamadanStatus");
       const data = new FormData(target);
       const title = String(data.get("title") || "").trim();
+      const childName = String(data.get("childName") || "").trim();
       const age = String(data.get("age") || "").trim();
       const duration = String(data.get("duration") || "").trim();
       const youtubeInput = String(data.get("youtubeUrl") || "").trim();
       if (!title || !age || !duration) {
         if (status) status.textContent = "أكمل عنوان الحلقة والفئة العمرية والمدة.";
+        return;
+      }
+      if (childName.length > 80) {
+        if (status) status.textContent = "اسم الطفل أطول من 80 حرفًا.";
         return;
       }
       let scenes = [];
@@ -2414,7 +2488,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderAdminRamadanPanel();
           return;
         }
-        record = normalizeRamadanEpisode({ ...list[index], title, age, duration, youtubeId, youtubeUrl: youtubeInput, scenes, quiz, updatedAt: now, updatedBy });
+        record = normalizeRamadanEpisode({ ...list[index], title, childName, age, duration, youtubeId, youtubeUrl: youtubeInput, scenes, quiz, updatedAt: now, updatedBy });
         if (!record) {
           if (status) status.textContent = "بيانات الحلقة غير صالحة.";
           return;
@@ -2423,7 +2497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         successMessage = `تم حفظ تعديل الحلقة «${record.title}»`;
       } else {
         const id = generateAdminId("ramadan", new Set(list.map((item) => item.id)));
-        record = normalizeRamadanEpisode({ id, title, age, duration, youtubeId, youtubeUrl: youtubeInput, scenes, quiz, updatedAt: now, updatedBy });
+        record = normalizeRamadanEpisode({ id, title, childName, age, duration, youtubeId, youtubeUrl: youtubeInput, scenes, quiz, updatedAt: now, updatedBy });
         if (!record) {
           if (status) status.textContent = "بيانات الحلقة غير صالحة.";
           return;
@@ -4531,6 +4605,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     return getDailyDrillShareSummary({ completedToday, streak: streakAlive ? state.streak : 0 });
   }
 
+  function recordDailyStreakCompletion() {
+    const today = new Date();
+    const todayKey = dailyDrillDateKey(today);
+    const state = readDailyDrillState();
+    if (state.lastCompletedDate === todayKey) {
+      return { streak: state.streak, streakWord: state.streak === 1 ? "يوم" : "أيام" };
+    }
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const nextStreak = state.lastCompletedDate === dailyDrillDateKey(yesterday) ? state.streak + 1 : 1;
+    writeDailyDrillState({ streak: nextStreak, lastCompletedDate: todayKey });
+    renderDailyDrill();
+    return { streak: nextStreak, streakWord: nextStreak === 1 ? "يوم" : "أيام" };
+  }
+
   function dailyDrillShareCardMarkup(summary) {
     const kicker = summary.completedToday ? "تمرين اليوم" : "سلسلة الإنجاز";
     const title = summary.completedToday ? "أحسنت! أنجزت تمرين اليوم" : "سلسلتك اليومية مستمرة";
@@ -5319,9 +5408,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!silent) setRamadanStatus("تم إيقاف التشغيل. اضغط «تشغيل» لمتابعة القراءة الصوتية من هذا المشهد.", "");
   }
 
+  function getRamadanLiveStreak() {
+    const state = readDailyDrillState();
+    if (!state.streak) return 0;
+    const today = new Date();
+    const todayKey = dailyDrillDateKey(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const alive = state.lastCompletedDate === todayKey || state.lastCompletedDate === dailyDrillDateKey(yesterday);
+    return alive ? state.streak : 0;
+  }
+
   function buildRamadanShareSummary(episode) {
     const visible = getVisibleRamadanEpisodes(ramadanEpisodes);
     const completedCount = countCompletedRamadanEpisodes(visible);
+    const streak = getRamadanLiveStreak();
+    const streakWord = streak === 1 ? "يوم" : "أيام";
+    const childName = episode.childName || "";
     const quizNote = ramadanQuizResult === "correct"
       ? "إجابة صحيحة على سؤال النهاية"
       : episode.quiz
@@ -5330,18 +5433,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const summary = [
       "إنجازي في منصة نبض",
       `أكملت حلقة «${episode.title}» من كارتونات رمضانية`,
+      childName ? `اسم الطفل: ${childName}` : "",
       `المشاهد: ${episode.scenes.length}/${episode.scenes.length} · ${quizNote}`,
+      `Streak: ${streak} ${streakWord}`,
       `حلقات رمضان المكتملة: ${completedCount} من ${visible.length}`
-    ].join("\n");
+    ].filter(Boolean).join("\n");
     const fullText = `${summary}\n${DAILY_DRILL_SHARE_URL}`;
     const encodedFullText = encodeURIComponent(fullText);
     const encodedSummary = encodeURIComponent(summary);
     const encodedUrl = encodeURIComponent(DAILY_DRILL_SHARE_URL);
     return {
       episodeTitle: episode.title,
+      childName,
       scenesCount: episode.scenes.length,
       completedCount,
       totalCount: visible.length,
+      streak,
+      streakWord,
       quizNote,
       summary,
       fullText,
@@ -5370,17 +5478,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       </header>
       <div class="share-card-main">
         <p class="share-card-kicker">كارتونات رمضانية</p>
-        <h3 class="share-card-title">أكملت حلقة «${escapeHtml(summary.episodeTitle)}»</h3>
+        <h3 class="share-card-title">${summary.childName ? `أكمل ${escapeHtml(summary.childName)} حلقة «${escapeHtml(summary.episodeTitle)}»` : `أكملت حلقة «${escapeHtml(summary.episodeTitle)}»`}</h3>
         <div class="share-card-stats">
           <div class="share-card-stat">
             <span class="share-card-stat-label">المشاهد</span>
             <strong class="share-card-stat-value" data-share-result>${summary.scenesCount}/${summary.scenesCount}</strong>
             <small class="share-card-stat-note">${escapeHtml(summary.quizNote)}</small>
           </div>
-          <div class="share-card-stat is-streak">
+          <div class="share-card-stat">
             <span class="share-card-stat-label"><i data-lucide="moon-star" aria-hidden="true"></i> حلقات رمضان</span>
-            <strong class="share-card-stat-value" data-share-streak>${summary.completedCount}</strong>
+            <strong class="share-card-stat-value" data-ramadan-completed-count>${summary.completedCount}</strong>
             <small class="share-card-stat-note">من أصل ${summary.totalCount} ${summary.totalCount === 1 ? "حلقة" : "حلقات"}</small>
+          </div>
+          <div class="share-card-stat is-streak">
+            <span class="share-card-stat-label"><i data-lucide="flame" aria-hidden="true"></i> Streak</span>
+            <strong class="share-card-stat-value" data-share-streak>${summary.streak}</strong>
+            <small class="share-card-stat-note">${summary.streakWord} متتالية</small>
           </div>
         </div>
       </div>
@@ -5435,6 +5548,489 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>`;
   }
 
+  function formatRamadanRecorderClock(ms) {
+    const totalSeconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  function isRamadanRecorderSupported() {
+    return Boolean(
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function" &&
+      typeof window.MediaRecorder === "function"
+    );
+  }
+
+  function getRamadanRecorderFallback() {
+    if (!isRamadanRecorderSupported()) {
+      return "متصفحك لا يدعم التسجيل الصوتي حاليًا. يمكنك متابعة الحلقة ومشاركة إنجازك دون تسجيل صوتي.";
+    }
+    return ramadanRecorderBlockedMessage;
+  }
+
+  function describeRamadanRecorderError(error) {
+    const name = String(error?.name || "");
+    if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+      return "لم يُسمح للمتصفح باستخدام الميكروفون. اسمح بالوصول إلى الميكروفون من إعدادات المتصفح ثم اضغط «تسجيل» مرة أخرى، أو تابع الحلقة دون تسجيل صوتي.";
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return "لم نعثر على ميكروفون متصل. وصّل ميكروفونًا ثم اضغط «تسجيل» مرة أخرى، أو تابع الحلقة دون تسجيل صوتي.";
+    }
+    if (name === "NotReadableError" || name === "TrackStartError") {
+      return "الميكروفون مستخدم حاليًا من تطبيق آخر. أغلق التطبيق الآخر ثم أعد المحاولة، أو تابع الحلقة دون تسجيل صوتي.";
+    }
+    return "تعذّر بدء التسجيل الصوتي. تأكد من السماح باستخدام الميكروفون ثم أعد المحاولة، أو تابع الحلقة دون تسجيل صوتي.";
+  }
+
+  function pickRamadanRecorderMimeType() {
+    if (typeof window.MediaRecorder?.isTypeSupported !== "function") return "";
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    return candidates.find((type) => {
+      try {
+        return window.MediaRecorder.isTypeSupported(type);
+      } catch (error) {
+        return false;
+      }
+    }) || "";
+  }
+
+  function clearRamadanRecorderTimer() {
+    if (ramadanRecorderTimer !== null) {
+      window.clearInterval(ramadanRecorderTimer);
+      ramadanRecorderTimer = null;
+    }
+  }
+
+  function stopRamadanRecorderStream() {
+    const stream = ramadanRecorderStream;
+    ramadanRecorderStream = null;
+    if (!stream || typeof stream.getTracks !== "function") return;
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch (error) {
+        // تجاهل تعذّر إيقاف المسار.
+      }
+    });
+  }
+
+  function stopRamadanRecorderPlayback() {
+    if (ramadanRecorderAudio) {
+      try {
+        ramadanRecorderAudio.pause();
+        if (!ramadanRecorderAudio.ended) ramadanRecorderAudio.currentTime = 0;
+      } catch (error) {
+        // تجاهل تعذّر إيقاف الصوت.
+      }
+    }
+    ramadanRecorderPlaying = false;
+  }
+
+  function clearRamadanRecorderBlob() {
+    stopRamadanRecorderPlayback();
+    if (ramadanRecorderUrl) {
+      try {
+        URL.revokeObjectURL(ramadanRecorderUrl);
+      } catch (error) {
+        // تجاهل تعذّر تحرير الرابط المحلي.
+      }
+    }
+    ramadanRecorderUrl = "";
+    ramadanRecorderBlob = null;
+    if (ramadanRecorderAudio) {
+      try {
+        ramadanRecorderAudio.removeAttribute("src");
+        ramadanRecorderAudio.load?.();
+      } catch (error) {
+        // تجاهل تعذّر تفريغ المشغّل.
+      }
+      ramadanRecorderAudio = null;
+    }
+  }
+
+  function getRamadanRecorderStateText() {
+    if (!isRamadanRecorderSupported()) return "التسجيل الصوتي غير مدعوم في هذا المتصفح";
+    if (ramadanRecorderStatus === "requesting") return "بانتظار إذن الميكروفون...";
+    if (ramadanRecorderStatus === "recording") return "جارٍ التسجيل... اضغط «إيقاف» عند الانتهاء";
+    if (ramadanRecorderStatus === "recorded") return "التسجيل جاهز على جهازك";
+    if (ramadanRecorderBlockedMessage) return "التسجيل غير متاح حاليًا";
+    return "جاهز للتسجيل";
+  }
+
+  function ramadanRecorderMarkup(episode, fallbackMessage) {
+    const fallbackMarkup = fallbackMessage
+      ? `<div class="ramadan-recorder-fallback" role="alert">
+          <i data-lucide="mic-off" aria-hidden="true"></i>
+          <p>${escapeHtml(fallbackMessage)}</p>
+        </div>`
+      : "";
+    const audioMarkup = ramadanRecorderUrl
+      ? `<audio id="ramadanRecorderAudio" class="ramadan-recorder-audio" src="${escapeHtml(ramadanRecorderUrl)}" preload="metadata" hidden></audio>`
+      : `<audio id="ramadanRecorderAudio" class="ramadan-recorder-audio" preload="metadata" hidden></audio>`;
+    return `
+      <header class="ramadan-recorder-head">
+        <span class="ramadan-recorder-icon" aria-hidden="true"><i data-lucide="mic"></i></span>
+        <div>
+          <h4 id="ramadanRecorderTitle">سجّل إجابتك بصوتك</h4>
+          <p>اقرأ إجابتك عن حلقة «${escapeHtml(episode.title)}» بصوتك. التسجيل يبقى على جهازك فقط ولا يُرسل إلى أي خادم.</p>
+        </div>
+      </header>
+      ${fallbackMarkup}
+      <div class="ramadan-recorder-controls" role="group" aria-label="أزرار التسجيل الصوتي">
+        <button class="ramadan-recorder-btn is-record" type="button" data-ramadan-recorder="record"><i data-lucide="mic" aria-hidden="true"></i><span>تسجيل</span></button>
+        <button class="ramadan-recorder-btn is-stop" type="button" data-ramadan-recorder="stop"><i data-lucide="square" aria-hidden="true"></i><span>إيقاف</span></button>
+        <button class="ramadan-recorder-btn" type="button" data-ramadan-recorder="listen"><i data-lucide="volume-2" aria-hidden="true"></i><span>استماع</span></button>
+        <button class="ramadan-recorder-btn is-delete" type="button" data-ramadan-recorder="delete"><i data-lucide="trash-2" aria-hidden="true"></i><span>حذف محلي</span></button>
+      </div>
+      <div class="ramadan-recorder-meta">
+        <span class="ramadan-recorder-timer" id="ramadanRecorderTimer" dir="ltr">${formatRamadanRecorderClock(ramadanRecorderElapsedMs)}</span>
+        <span class="ramadan-recorder-state-text" id="ramadanRecorderStateText">${escapeHtml(getRamadanRecorderStateText())}</span>
+      </div>
+      <p class="ramadan-recorder-notice" id="ramadanRecorderNotice" role="status" aria-live="polite"></p>
+      ${audioMarkup}`;
+  }
+
+  function syncRamadanRecorderControls() {
+    const root = ramadanView.querySelector("#ramadanRecorder");
+    if (!root) return;
+    const supported = isRamadanRecorderSupported();
+    const recording = ramadanRecorderStatus === "recording";
+    const requesting = ramadanRecorderStatus === "requesting";
+    const hasRecording = Boolean(ramadanRecorderUrl) && ramadanRecorderStatus === "recorded";
+    const recordBtn = root.querySelector('[data-ramadan-recorder="record"]');
+    const stopBtn = root.querySelector('[data-ramadan-recorder="stop"]');
+    const listenBtn = root.querySelector('[data-ramadan-recorder="listen"]');
+    const deleteBtn = root.querySelector('[data-ramadan-recorder="delete"]');
+    if (recordBtn) recordBtn.disabled = !supported || recording || requesting;
+    if (stopBtn) stopBtn.disabled = !recording || ramadanRecorderStopping;
+    if (listenBtn) {
+      listenBtn.disabled = !hasRecording;
+      const label = listenBtn.querySelector("span");
+      const nextListenText = ramadanRecorderPlaying ? "إيقاف الاستماع" : "استماع";
+      if (label && label.textContent !== nextListenText) {
+        label.textContent = nextListenText;
+        const icon = listenBtn.querySelector("i, svg");
+        if (icon) {
+          const replacement = document.createElement("i");
+          replacement.setAttribute("data-lucide", ramadanRecorderPlaying ? "square" : "volume-2");
+          replacement.setAttribute("aria-hidden", "true");
+          icon.replaceWith(replacement);
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+    }
+    if (deleteBtn) deleteBtn.disabled = !hasRecording;
+    const timerEl = root.querySelector("#ramadanRecorderTimer");
+    if (timerEl) timerEl.textContent = formatRamadanRecorderClock(ramadanRecorderElapsedMs);
+    const stateEl = root.querySelector("#ramadanRecorderStateText");
+    if (stateEl) stateEl.textContent = getRamadanRecorderStateText();
+    const noticeEl = root.querySelector("#ramadanRecorderNotice");
+    if (noticeEl) {
+      noticeEl.textContent = ramadanRecorderNotice || "";
+      noticeEl.classList.toggle("is-error", ramadanRecorderNoticeTone === "error");
+      noticeEl.classList.toggle("is-success", ramadanRecorderNoticeTone === "success");
+    }
+  }
+
+  function updateRamadanRecorderClockDisplay() {
+    const root = ramadanView.querySelector("#ramadanRecorder");
+    const timerEl = root?.querySelector("#ramadanRecorderTimer");
+    if (timerEl) timerEl.textContent = formatRamadanRecorderClock(ramadanRecorderElapsedMs);
+  }
+
+  function renderRamadanRecorder() {
+    const root = ramadanView.querySelector("#ramadanRecorder");
+    const episode = getActiveRamadanEpisode();
+    if (!root) return;
+    if (ramadanPhase !== "complete" || !episode || ramadanRecorderEpisodeId !== episode.id) {
+      root.hidden = true;
+      return;
+    }
+    const fallbackMessage = getRamadanRecorderFallback();
+    const renderKey = `${episode.id}|${ramadanRecorderStatus}|${ramadanRecorderUrl}|${fallbackMessage}`;
+    if (root.dataset.renderKey !== renderKey) {
+      root.dataset.renderKey = renderKey;
+      root.innerHTML = ramadanRecorderMarkup(episode, fallbackMessage);
+      ramadanRecorderAudio = root.querySelector("#ramadanRecorderAudio");
+      if (ramadanRecorderAudio) {
+        ramadanRecorderAudio.addEventListener("ended", () => {
+          ramadanRecorderPlaying = false;
+          ramadanRecorderNotice = "انتهى تشغيل التسجيل.";
+          ramadanRecorderNoticeTone = "";
+          syncRamadanRecorderControls();
+        });
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+    root.hidden = false;
+    syncRamadanRecorderControls();
+  }
+
+  function startRamadanRecorderClock() {
+    clearRamadanRecorderTimer();
+    updateRamadanRecorderClockDisplay();
+    ramadanRecorderTimer = window.setInterval(() => {
+      const elapsed = Date.now() - ramadanRecorderStartedAt;
+      ramadanRecorderElapsedMs = Math.min(Math.max(elapsed, 0), RAMADAN_RECORDER_MAX_MS);
+      updateRamadanRecorderClockDisplay();
+      if (elapsed >= RAMADAN_RECORDER_MAX_MS) {
+        ramadanRecorderAutoStopped = true;
+        stopRamadanRecorder();
+      }
+    }, 250);
+  }
+
+  async function startRamadanRecorder() {
+    const episode = getActiveRamadanEpisode();
+    if (!episode || ramadanPhase !== "complete") return;
+    if (ramadanRecorderStatus === "recording" || ramadanRecorderStatus === "requesting") return;
+    if (!isRamadanRecorderSupported()) {
+      ramadanRecorderBlockedMessage = "";
+      renderRamadanRecorder();
+      return;
+    }
+    clearRamadanRecorderTimer();
+    ramadanRecorderStopping = false;
+    ramadanRecorderAutoStopped = false;
+    clearRamadanRecorderBlob();
+    ramadanRecorderElapsedMs = 0;
+    ramadanRecorderBlockedMessage = "";
+    ramadanRecorderNotice = "";
+    ramadanRecorderNoticeTone = "";
+    ramadanRecorderStatus = "requesting";
+    ramadanRecorderEpisodeId = episode.id;
+    const requestToken = ++ramadanRecorderRequestToken;
+    renderRamadanRecorder();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      if (requestToken !== ramadanRecorderRequestToken) return;
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderBlockedMessage = describeRamadanRecorderError(error);
+      renderRamadanRecorder();
+      return;
+    }
+    if (requestToken !== ramadanRecorderRequestToken || ramadanPhase !== "complete" || getActiveRamadanEpisode()?.id !== episode.id) {
+      try {
+        stream?.getTracks?.().forEach((track) => track.stop());
+      } catch (error) {
+        // تجاهل تعذّر إيقاف المسار.
+      }
+      return;
+    }
+    const mimeType = pickRamadanRecorderMimeType();
+    let recorder;
+    try {
+      recorder = mimeType ? new window.MediaRecorder(stream, { mimeType }) : new window.MediaRecorder(stream);
+    } catch (error) {
+      try {
+        stream?.getTracks?.().forEach((track) => track.stop());
+      } catch (cleanupError) {
+        // تجاهل تعذّر إيقاف المسار.
+      }
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderBlockedMessage = "تعذّر بدء التسجيل الصوتي على هذا المتصفح. يمكنك متابعة الحلقة ومشاركة إنجازك دون تسجيل صوتي.";
+      renderRamadanRecorder();
+      return;
+    }
+    ramadanRecorderStream = stream;
+    ramadanRecorderMedia = recorder;
+    ramadanRecorderChunks = [];
+    ramadanRecorderStatus = "recording";
+    ramadanRecorderStartedAt = Date.now();
+    ramadanRecorderElapsedMs = 0;
+    recorder.addEventListener("dataavailable", (event) => {
+      if (ramadanRecorderMedia !== recorder) return;
+      if (event.data && event.data.size > 0) ramadanRecorderChunks.push(event.data);
+    });
+    recorder.addEventListener("stop", () => finalizeRamadanRecorder(recorder));
+    recorder.addEventListener("error", () => {
+      if (ramadanRecorderMedia !== recorder) return;
+      clearRamadanRecorderTimer();
+      stopRamadanRecorderStream();
+      ramadanRecorderMedia = null;
+      ramadanRecorderChunks = [];
+      ramadanRecorderStopping = false;
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderElapsedMs = 0;
+      ramadanRecorderBlockedMessage = "حدث خطأ أثناء التسجيل الصوتي. اضغط «تسجيل» للمحاولة مرة أخرى، أو تابع الحلقة دون تسجيل.";
+      renderRamadanRecorder();
+    });
+    try {
+      recorder.start();
+    } catch (error) {
+      stopRamadanRecorderStream();
+      ramadanRecorderMedia = null;
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderBlockedMessage = "تعذّر بدء التسجيل الصوتي على هذا المتصفح. يمكنك متابعة الحلقة ومشاركة إنجازك دون تسجيل صوتي.";
+      renderRamadanRecorder();
+      return;
+    }
+    ramadanRecorderNotice = "جارٍ التسجيل... اضغط «إيقاف» عند الانتهاء (الحد الأقصى 60 ثانية).";
+    ramadanRecorderNoticeTone = "";
+    startRamadanRecorderClock();
+    renderRamadanRecorder();
+  }
+
+  function finalizeRamadanRecorder(recorder) {
+    if (ramadanRecorderMedia !== recorder) return;
+    clearRamadanRecorderTimer();
+    stopRamadanRecorderStream();
+    ramadanRecorderMedia = null;
+    ramadanRecorderStopping = false;
+    const elapsed = Math.max(0, Date.now() - ramadanRecorderStartedAt);
+    ramadanRecorderElapsedMs = Math.min(elapsed, RAMADAN_RECORDER_MAX_MS);
+    const autoStopped = ramadanRecorderAutoStopped;
+    ramadanRecorderAutoStopped = false;
+    const chunks = ramadanRecorderChunks;
+    ramadanRecorderChunks = [];
+    const mimeType = recorder.mimeType || chunks[0]?.type || "audio/webm";
+    let blob;
+    try {
+      blob = new Blob(chunks, { type: mimeType });
+    } catch (error) {
+      blob = null;
+    }
+    if (!blob || !blob.size) {
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderElapsedMs = 0;
+      ramadanRecorderNotice = "لم يُسجَّل أي صوت. تأكد من الميكروفون ثم أعد المحاولة.";
+      ramadanRecorderNoticeTone = "error";
+      renderRamadanRecorder();
+      return;
+    }
+    if (ramadanRecorderUrl) {
+      try {
+        URL.revokeObjectURL(ramadanRecorderUrl);
+      } catch (error) {
+        // تجاهل تعذّر تحرير الرابط المحلي.
+      }
+      ramadanRecorderUrl = "";
+    }
+    let objectUrl = "";
+    try {
+      objectUrl = URL.createObjectURL(blob);
+    } catch (error) {
+      objectUrl = "";
+    }
+    if (!objectUrl) {
+      ramadanRecorderStatus = "idle";
+      ramadanRecorderElapsedMs = 0;
+      ramadanRecorderNotice = "تعذّر تجهيز التسجيل للاستماع على هذا المتصفح. يمكنك إعادة المحاولة.";
+      ramadanRecorderNoticeTone = "error";
+      renderRamadanRecorder();
+      return;
+    }
+    ramadanRecorderBlob = blob;
+    ramadanRecorderUrl = objectUrl;
+    ramadanRecorderPlaying = false;
+    ramadanRecorderStatus = "recorded";
+    ramadanRecorderNotice = autoStopped
+      ? "تم إيقاف التسجيل تلقائيًا عند الحد الأقصى (60 ثانية). يمكنك الاستماع إليه أو حذفه محليًا."
+      : "تم حفظ التسجيل على جهازك. يمكنك الاستماع إليه أو حذفه محليًا.";
+    ramadanRecorderNoticeTone = "success";
+    renderRamadanRecorder();
+  }
+
+  function stopRamadanRecorder() {
+    if (ramadanRecorderStatus !== "recording" || ramadanRecorderStopping) return;
+    const recorder = ramadanRecorderMedia;
+    if (!recorder) return;
+    ramadanRecorderStopping = true;
+    clearRamadanRecorderTimer();
+    syncRamadanRecorderControls();
+    try {
+      if (recorder.state !== "inactive") recorder.stop();
+      else finalizeRamadanRecorder(recorder);
+    } catch (error) {
+      finalizeRamadanRecorder(recorder);
+    }
+  }
+
+  function toggleRamadanRecorderPlayback() {
+    if (ramadanRecorderStatus !== "recorded" || !ramadanRecorderUrl) return;
+    const root = ramadanView.querySelector("#ramadanRecorder");
+    const audio = ramadanRecorderAudio || root?.querySelector("#ramadanRecorderAudio");
+    if (!audio) return;
+    ramadanRecorderAudio = audio;
+    if (ramadanRecorderPlaying) {
+      stopRamadanRecorderPlayback();
+      ramadanRecorderNotice = "تم إيقاف الاستماع.";
+      ramadanRecorderNoticeTone = "";
+      syncRamadanRecorderControls();
+      return;
+    }
+    try {
+      if (audio.ended || (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration)) audio.currentTime = 0;
+      const playResult = audio.play();
+      ramadanRecorderPlaying = true;
+      ramadanRecorderNotice = "جارٍ تشغيل تسجيلك...";
+      ramadanRecorderNoticeTone = "";
+      syncRamadanRecorderControls();
+      if (playResult && typeof playResult.catch === "function") {
+        playResult.catch(() => {
+          ramadanRecorderPlaying = false;
+          ramadanRecorderNotice = "تعذّر تشغيل التسجيل على هذا المتصفح. يمكنك إعادة التسجيل أو حذفه محليًا.";
+          ramadanRecorderNoticeTone = "error";
+          syncRamadanRecorderControls();
+        });
+      }
+    } catch (error) {
+      ramadanRecorderPlaying = false;
+      ramadanRecorderNotice = "تعذّر تشغيل التسجيل على هذا المتصفح. يمكنك إعادة التسجيل أو حذفه محليًا.";
+      ramadanRecorderNoticeTone = "error";
+      syncRamadanRecorderControls();
+    }
+  }
+
+  function deleteRamadanRecorderRecording() {
+    if (!ramadanRecorderUrl) return;
+    clearRamadanRecorderBlob();
+    ramadanRecorderStatus = "idle";
+    ramadanRecorderElapsedMs = 0;
+    ramadanRecorderNotice = "تم حذف التسجيل من هذا الجهاز.";
+    ramadanRecorderNoticeTone = "";
+    renderRamadanRecorder();
+  }
+
+  function resetRamadanRecorder() {
+    ramadanRecorderRequestToken += 1;
+    clearRamadanRecorderTimer();
+    const recorder = ramadanRecorderMedia;
+    ramadanRecorderMedia = null;
+    ramadanRecorderChunks = [];
+    if (recorder) {
+      try {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+        if (recorder.state !== "inactive") recorder.stop();
+      } catch (error) {
+        // تجاهل تعذّر إيقاف المسجّل.
+      }
+    }
+    stopRamadanRecorderStream();
+    clearRamadanRecorderBlob();
+    ramadanRecorderStatus = "idle";
+    ramadanRecorderEpisodeId = "";
+    ramadanRecorderStartedAt = 0;
+    ramadanRecorderElapsedMs = 0;
+    ramadanRecorderStopping = false;
+    ramadanRecorderAutoStopped = false;
+    ramadanRecorderBlockedMessage = "";
+    ramadanRecorderNotice = "";
+    ramadanRecorderNoticeTone = "";
+    const root = ramadanView.querySelector("#ramadanRecorder");
+    if (root) {
+      root.hidden = true;
+      root.dataset.renderKey = "";
+      root.innerHTML = "";
+    }
+  }
+
   function ramadanCompletionMarkup(episode) {
     const summary = buildRamadanShareSummary(episode);
     const completionLine = ramadanQuizResult === "correct"
@@ -5446,15 +6042,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       <a class="ramadan-complete-support-link" href="${escapeHtml(buildRamadanWhatsAppHref(international))}" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="الدعم عبر واتساب على الرقم ${display}">
         <i data-lucide="message-circle" aria-hidden="true"></i> ${display}
       </a>`).join("");
+    const heading = episode.childName
+      ? `أحسنت يا ${escapeHtml(episode.childName)}! أكملت حلقة «${escapeHtml(episode.title)}»`
+      : `أحسنت! أكملت حلقة «${escapeHtml(episode.title)}»`;
     return `
       <div class="ramadan-complete" data-ramadan-complete>
         <span class="ramadan-complete-icon" aria-hidden="true"><i data-lucide="circle-check"></i></span>
         <span class="ramadan-quiz-kicker">اكتملت الحلقة</span>
-        <h4>أحسنت! أكملت حلقة «${escapeHtml(episode.title)}»</h4>
-        <p>${escapeHtml(completionLine)} يمكنك مشاركة إنجازك أو استكشاف الاشتراكات الموسمية للحصول على المزيد من الحلقات.</p>
+        <h4>${heading}</h4>
+        <p>${escapeHtml(completionLine)} يمكنك تسجيل إجابتك بصوتك، أو مشاركة إنجازك، أو استكشاف الاشتراكات الموسمية للحصول على المزيد من الحلقات.</p>
         <div class="ramadan-complete-stats">
           <div><span>المشاهد</span><strong>${episode.scenes.length} / ${episode.scenes.length}</strong></div>
-          <div><span>حلقات رمضان المكتملة</span><strong>${summary.completedCount} من ${summary.totalCount}</strong></div>
+          <div><span>حلقات رمضان</span><strong>${summary.completedCount} من ${summary.totalCount}</strong></div>
+          <div class="is-streak"><span><i data-lucide="flame" aria-hidden="true"></i> Streak</span><strong data-ramadan-streak>${summary.streak} ${summary.streakWord}</strong></div>
         </div>
         <div class="ramadan-complete-actions">
           <button class="primary-btn ramadan-share-btn" type="button" id="ramadanShareBtn" aria-expanded="${ramadanShareExpanded ? "true" : "false"}" aria-controls="ramadanShareCard">
@@ -5480,9 +6080,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!stage || !episode) return;
     stage.dataset.ramadanPhase = ramadanPhase;
     if (player) player.dataset.ramadanPhase = ramadanPhase;
+    if (ramadanPhase !== "complete") {
+      if (ramadanRecorderStatus !== "idle" || ramadanRecorderUrl || ramadanRecorderMedia) resetRamadanRecorder();
+      const recorderEl = ramadanView.querySelector("#ramadanRecorder");
+      if (recorderEl) recorderEl.hidden = true;
+    }
     if (ramadanPhase === "complete") {
+      if (!ramadanRecorderEpisodeId) ramadanRecorderEpisodeId = episode.id;
       stage.innerHTML = ramadanCompletionMarkup(episode);
       if (window.lucide) window.lucide.createIcons();
+      renderRamadanRecorder();
       return;
     }
     if (ramadanPhase === "quiz" && episode.quiz) {
@@ -5524,14 +6131,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!player) return;
     const episode = getActiveRamadanEpisode();
     if (!episode) {
+      if (ramadanRecorderStatus !== "idle" || ramadanRecorderUrl || ramadanRecorderMedia) resetRamadanRecorder();
       ramadanRenderedPlayerKey = "";
       player.dataset.ramadanPhase = "";
+      ramadanRecorderAudio = null;
       player.innerHTML = `<div class="ramadan-empty-player"><span class="ramadan-empty-icon" aria-hidden="true">🌙</span><h3>اختر حلقة لبدء المشاهدة</h3><p>كل حلقة عبارة عن مشاهد متتابعة مع وصف بصري وقراءة صوتية تلقائية وسؤال اختياري في النهاية.</p></div>`;
       return;
     }
-    const playerKey = `${episode.id}|${episode.youtubeUrl}|${episode.updatedAt}|${episode.scenes.length}`;
+    const playerKey = `${episode.id}|${episode.youtubeUrl}|${episode.updatedAt}|${episode.scenes.length}|${episode.childName}`;
     if (ramadanRenderedPlayerKey !== playerKey) {
       ramadanRenderedPlayerKey = playerKey;
+      ramadanRecorderAudio = null;
       const youtubeHtml = episode.youtubeId
         ? `<aside class="ramadan-youtube" aria-label="فيديو YouTube اختياري للحلقة">
             <div class="ramadan-youtube-head">
@@ -5553,6 +6163,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span><i data-lucide="user-round" aria-hidden="true"></i> ${escapeHtml(episode.age)}</span>
               <span><i data-lucide="timer" aria-hidden="true"></i> ${escapeHtml(episode.duration)}</span>
               <span><i data-lucide="moon-star" aria-hidden="true"></i> ${episode.scenes.length} ${episode.scenes.length === 1 ? "مشهد" : "مشاهد"}</span>
+              ${episode.childName ? `<span class="ramadan-child-chip"><i data-lucide="sparkles" aria-hidden="true"></i> باسم ${escapeHtml(episode.childName)}</span>` : ""}
             </div>
           </div>
           <button class="primary-btn ramadan-play-toggle" id="ramadanPlayToggle" type="button" aria-pressed="false"><i data-lucide="play" aria-hidden="true"></i> <span>تشغيل</span></button>
@@ -5560,7 +6171,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="ramadan-player-layout${youtubeHtml ? " has-youtube" : ""}">
           <div class="ramadan-player-stage" id="ramadanStage" data-ramadan-phase="scene"></div>
           ${youtubeHtml}
-        </div>`;
+        </div>
+        <section class="ramadan-recorder" id="ramadanRecorder" aria-labelledby="ramadanRecorderTitle" hidden></section>`;
     }
     renderRamadanStage();
     syncRamadanPlayButton();
@@ -5585,6 +6197,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const completed = isRamadanEpisodeCompleted(episode.id);
       const badges = [
         `<span class="ramadan-episode-badge">${episode.scenes.length} ${episode.scenes.length === 1 ? "مشهد" : "مشاهد"}</span>`,
+        episode.childName ? `<span class="ramadan-episode-badge is-child"><i data-lucide="user-round" aria-hidden="true"></i> باسم ${escapeHtml(episode.childName)}</span>` : "",
         episode.quiz ? `<span class="ramadan-episode-badge">سؤال ختامي</span>` : "",
         episode.youtubeId ? `<span class="ramadan-episode-badge">YouTube</span>` : "",
         completed ? `<span class="ramadan-episode-badge is-done"><i data-lucide="circle-check" aria-hidden="true"></i> مكتملة</span>` : ""
@@ -5617,17 +6230,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function syncRamadanChildOffer({ prefillFromEpisode = false } = {}) {
+    const childInput = ramadanView.querySelector("#ramadanChildNameInput");
+    const episodeInput = ramadanView.querySelector("#ramadanChildEpisodeInput");
+    if (!childInput || !episodeInput) return;
+    if (prefillFromEpisode && !childInput.value.trim()) {
+      const activeEpisode = getActiveRamadanEpisode();
+      if (activeEpisode?.childName) childInput.value = activeEpisode.childName;
+    }
+    const details = { childName: childInput.value, episodeTitle: episodeInput.value };
+    const message = buildRamadanChildOfferMessage(details);
+    const preview = ramadanView.querySelector("#ramadanChildOfferPreview");
+    if (preview) preview.textContent = message;
+    ramadanView.querySelectorAll("[data-ramadan-child-offer]").forEach((link) => {
+      const international = link.dataset.ramadanChildOffer || "";
+      const display = link.dataset.ramadanChildOfferDisplay || international;
+      link.href = buildRamadanChildOfferHref(international, details);
+      link.setAttribute("aria-label", `تفعيل باقة حلقة باسم طفلك (20 ج) عبر واتساب على الرقم ${display} — يفتح في نافذة جديدة`);
+    });
+  }
+
   function renderRamadan() {
     ramadanEpisodes = normalizeRamadanEpisodes(ramadanEpisodes);
     const visible = getVisibleRamadanEpisodes(ramadanEpisodes);
     if (!visible.length) {
       if (ramadanPlaying) stopRamadanPlayback({ silent: true });
+      if (ramadanRecorderStatus !== "idle" || ramadanRecorderUrl || ramadanRecorderMedia) resetRamadanRecorder();
       ramadanActiveEpisodeId = "";
       ramadanPhase = "scene";
       ramadanSceneIndex = 0;
       ramadanRenderedPlayerKey = "";
     } else if (!visible.some((episode) => episode.id === ramadanActiveEpisodeId)) {
       if (ramadanPlaying) stopRamadanPlayback({ silent: true });
+      resetRamadanRecorder();
       ramadanActiveEpisodeId = visible[0].id;
       ramadanSceneIndex = 0;
       ramadanPhase = "scene";
@@ -5646,6 +6281,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRamadanScreens();
     renderRamadanEpisodeList();
     renderRamadanPlayer();
+    syncRamadanChildOffer();
   }
 
   function selectRamadanEpisode(episodeId, { autoStart = false } = {}) {
@@ -5656,6 +6292,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     clearRamadanTimers();
     ramadanPlaying = false;
     if (wasPlaying) stopSpeaking();
+    resetRamadanRecorder();
     ramadanActiveEpisodeId = episode.id;
     ramadanSceneIndex = 0;
     ramadanPhase = "scene";
@@ -5690,13 +6327,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     clearRamadanTimers();
     ramadanPlaying = false;
     ramadanPlayToken += 1;
+    const streakResult = recordDailyStreakCompletion();
     markRamadanEpisodeCompleted(episode.id);
+    resetRamadanRecorder();
+    ramadanRecorderEpisodeId = episode.id;
     ramadanPhase = "complete";
     ramadanShareExpanded = false;
     setRamadanStatus(
-      episode.quiz && ramadanQuizResult === "correct"
-        ? "أحسنت! إجابة صحيحة وأكملت الحلقة."
-        : "أكملت الحلقة بنجاح. يمكنك مشاركة إنجازك الآن.",
+      `${episode.quiz && ramadanQuizResult === "correct" ? "أحسنت! إجابة صحيحة وأكملت الحلقة." : "أكملت الحلقة بنجاح."} سلسلة إنجازك اليومية الآن ${streakResult.streak} ${streakResult.streakWord}. يمكنك مشاركة إنجازك الآن.`,
       "success"
     );
     renderRamadanStage();
@@ -5819,11 +6457,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (screenBtn) {
       const nextScreen = screenBtn.dataset.ramadanScreen === "plans" ? "plans" : "episodes";
       if (nextScreen !== ramadanScreen) {
-        if (nextScreen === "plans" && ramadanPlaying) stopRamadanPlayback({ silent: true });
+        if (nextScreen === "plans") {
+          if (ramadanPlaying) stopRamadanPlayback({ silent: true });
+          resetRamadanRecorder();
+        }
         ramadanScreen = nextScreen;
         renderRamadanScreens();
+        if (nextScreen === "plans") syncRamadanChildOffer({ prefillFromEpisode: true });
         if (nextScreen === "episodes") renderRamadanPlayer();
       }
+      return;
+    }
+
+    const recorderBtn = target.closest("[data-ramadan-recorder]");
+    if (recorderBtn) {
+      if (recorderBtn.disabled) return;
+      const action = recorderBtn.dataset.ramadanRecorder;
+      if (action === "record") void startRamadanRecorder();
+      else if (action === "stop") stopRamadanRecorder();
+      else if (action === "listen") toggleRamadanRecorderPlayback();
+      else if (action === "delete") deleteRamadanRecorderRecording();
       return;
     }
 
@@ -5878,8 +6531,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (target.closest("[data-ramadan-open-plans]")) {
       if (ramadanPlaying) stopRamadanPlayback({ silent: true });
+      resetRamadanRecorder();
       ramadanScreen = "plans";
       renderRamadanScreens();
+      syncRamadanChildOffer({ prefillFromEpisode: true });
       return;
     }
 
@@ -5898,6 +6553,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const shareCard = ramadanView.querySelector("#ramadanShareCard");
         if (shareCard) shareCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
+      return;
+    }
+
+    const childOfferLink = target.closest("[data-ramadan-child-offer]");
+    if (childOfferLink) {
+      syncRamadanChildOffer();
       return;
     }
 
@@ -5923,12 +6584,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  ramadanView.addEventListener("input", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.id === "ramadanChildNameInput" || target.id === "ramadanChildEpisodeInput") {
+      syncRamadanChildOffer();
+    }
+  });
+
   let previousRamadanView = appStore.getState().activeView;
   appStore.subscribe((state) => {
     const previous = previousRamadanView;
     previousRamadanView = state.activeView;
     if (previous === RAMADAN_VIEW && state.activeView !== RAMADAN_VIEW) {
       if (ramadanPlaying) stopRamadanPlayback({ silent: true });
+      resetRamadanRecorder();
       ramadanShareExpanded = false;
     }
     if (state.activeView === RAMADAN_VIEW && previous !== RAMADAN_VIEW) {

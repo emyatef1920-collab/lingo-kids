@@ -3,11 +3,24 @@ export const RAMADAN_PROGRESS_STORAGE_KEY = "nabd.ramadanProgress.v1";
 export const MAX_RAMADAN_EPISODES = 100;
 export const MAX_RAMADAN_SCENES = 50;
 export const MAX_RAMADAN_CHOICES = 8;
+export const MAX_RAMADAN_CHILD_NAME = 80;
+export const RAMADAN_CHILD_OFFER_PRICE = "20 ج";
 
 export const RAMADAN_SUPPORT_CONTACTS = Object.freeze([
   Object.freeze({ display: "01141754681", international: "201141754681" }),
   Object.freeze({ display: "01011998109", international: "201011998109" })
 ]);
+
+export function buildRamadanChildOfferMessage({ childName = "", episodeTitle = "" } = {}) {
+  const child = cleanLine(childName, MAX_RAMADAN_CHILD_NAME) || "طفلي";
+  const episode = cleanLine(episodeTitle, 200) || `الحلقة القادمة باسم ${child}`;
+  return `مرحبًا فريق نبض، أرغب في تفعيل باقة «حلقة باسم طفلك» (${RAMADAN_CHILD_OFFER_PRICE}). اسم الطفل: ${child} — عنوان الحلقة: ${episode}.`;
+}
+
+export function buildRamadanChildOfferHref(international, details = {}) {
+  const digits = String(international ?? "").replace(/\D/g, "");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(buildRamadanChildOfferMessage(details))}`;
+}
 
 export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
   Object.freeze({
@@ -373,6 +386,7 @@ export function normalizeRamadanEpisode(raw) {
   return {
     id,
     title,
+    childName: cleanLine(raw.childName, MAX_RAMADAN_CHILD_NAME),
     age: cleanLine(raw.age, 80) || "لكل الأعمار",
     duration: cleanLine(raw.duration, 80) || "غير محدد",
     youtubeId,

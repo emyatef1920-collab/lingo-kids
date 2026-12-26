@@ -5617,7 +5617,7 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
 }
 .ramadan-seasonal-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(260px, .85fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.04fr) minmax(255px, .82fr);
   gap: 14px;
   align-items: start;
 }
@@ -5780,6 +5780,318 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   font-size: 11px !important;
   line-height: 1.7;
 }
+.ramadan-plan-card.is-child-offer {
+  border-color: color-mix(in srgb, var(--orange) 36%, var(--line));
+  background: linear-gradient(165deg, var(--surface) 0%, color-mix(in srgb, var(--orange) 8%, var(--surface)) 100%);
+}
+.ramadan-plan-icon.is-child {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  box-shadow: 0 10px 20px -12px rgba(234, 88, 12, .65);
+}
+.ramadan-plan-badge.is-child-price {
+  background: color-mix(in srgb, var(--orange) 16%, var(--surface));
+  color: #b45309;
+}
+.ramadan-child-fields {
+  display: grid;
+  gap: 6px;
+}
+.ramadan-child-fields label {
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.ramadan-child-fields input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.ramadan-child-fields input::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+.ramadan-child-fields input:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--purple) 55%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 16%, transparent);
+}
+.ramadan-child-message {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--green) 40%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--green) 6%, var(--surface));
+}
+.ramadan-child-message > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #15803d;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.ramadan-child-message > span svg {
+  width: 13px;
+  height: 13px;
+}
+.ramadan-child-message p {
+  margin: 0;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.ramadan-child-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--purple) 30%, var(--line));
+  background: color-mix(in srgb, var(--purple) 9%, var(--surface));
+  color: var(--purple-dark) !important;
+}
+.ramadan-child-chip svg {
+  color: var(--purple) !important;
+}
+.ramadan-episode-badge.is-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: color-mix(in srgb, var(--purple) 30%, var(--line));
+  background: color-mix(in srgb, var(--purple) 9%, var(--surface));
+  color: var(--purple-dark);
+}
+.ramadan-complete-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 560px;
+}
+.ramadan-complete-stats span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1.45;
+}
+.ramadan-complete-stats span svg {
+  width: 12px;
+  height: 12px;
+}
+.ramadan-complete-stats > div.is-streak {
+  border-color: color-mix(in srgb, var(--orange) 36%, var(--line));
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface));
+}
+.ramadan-complete-stats > div.is-streak span,
+.ramadan-complete-stats > div.is-streak strong {
+  color: #b45309;
+}
+.ramadan-complete-stats > div.is-streak span svg {
+  color: var(--orange);
+  fill: color-mix(in srgb, var(--orange) 28%, transparent);
+}
+.ramadan-share-card .share-card-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ramadan-share-card .share-card-stat {
+  padding: 12px 10px;
+}
+.ramadan-share-card .share-card-stat-value {
+  font-size: 22px;
+}
+.ramadan-share-card .share-card-stat-label {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.ramadan-recorder {
+  display: grid;
+  gap: 11px;
+  margin: 0 18px 18px;
+  padding: 15px 16px;
+  border: 1px solid color-mix(in srgb, var(--purple) 24%, var(--line));
+  border-radius: 18px;
+  background: linear-gradient(165deg, var(--surface) 0%, color-mix(in srgb, var(--purple) 6%, var(--surface)) 100%);
+}
+.ramadan-recorder[hidden] {
+  display: none;
+}
+.ramadan-recorder-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ramadan-recorder-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 10px 20px -12px rgba(99, 102, 241, .7);
+}
+.ramadan-recorder-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.ramadan-recorder-head > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ramadan-recorder-head h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.ramadan-recorder-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.75;
+}
+.ramadan-recorder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ramadan-recorder-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.ramadan-recorder-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.ramadan-recorder-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--purple) 45%, var(--line));
+  background: color-mix(in srgb, var(--purple) 7%, var(--surface));
+}
+.ramadan-recorder-btn:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.ramadan-recorder-btn:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.ramadan-recorder-btn.is-record {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 10px 20px -14px rgba(99, 102, 241, .8);
+}
+.ramadan-recorder-btn.is-record:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  filter: brightness(1.05);
+}
+.ramadan-recorder-btn.is-stop {
+  border-color: color-mix(in srgb, var(--orange) 38%, var(--line));
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface));
+  color: #b45309;
+}
+.ramadan-recorder-btn.is-stop:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--orange) 55%, var(--line));
+  background: color-mix(in srgb, var(--orange) 16%, var(--surface));
+}
+.ramadan-recorder-btn.is-delete {
+  border-color: color-mix(in srgb, #ef4444 30%, var(--line));
+  color: #b91c1c;
+}
+.ramadan-recorder-btn.is-delete:hover:not(:disabled) {
+  border-color: color-mix(in srgb, #ef4444 50%, var(--line));
+  background: color-mix(in srgb, #ef4444 8%, var(--surface));
+}
+.ramadan-recorder-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ramadan-recorder-timer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .5px;
+}
+.ramadan-recorder-notice {
+  margin: 0;
+  min-height: 16px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.ramadan-recorder-notice:empty {
+  display: none;
+}
+.ramadan-recorder-notice.is-success {
+  color: #15803d;
+}
+.ramadan-recorder-notice.is-error {
+  color: #b4455a;
+}
+.ramadan-recorder-fallback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--orange) 38%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface));
+  color: #9a4a0a;
+}
+.ramadan-recorder-fallback svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+}
+.ramadan-recorder-fallback p {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.75;
+}
+.ramadan-recorder-audio {
+  display: none;
+}
 
 /* الوضع الداكن */
 .theme-dark .ramadan-view {
@@ -5939,6 +6251,104 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
 .theme-dark .ramadan-status.is-success {
   color: #86efac;
 }
+.theme-dark .ramadan-plan-card.is-child-offer {
+  border-color: color-mix(in srgb, var(--orange) 42%, #3d3a52);
+  background: linear-gradient(165deg, var(--surface) 0%, color-mix(in srgb, var(--orange) 12%, var(--surface)) 100%);
+}
+.theme-dark .ramadan-plan-badge.is-child-price {
+  background: color-mix(in srgb, var(--orange) 20%, #28273a);
+  color: #fcd34d;
+}
+.theme-dark .ramadan-child-fields input {
+  border-color: #3d3a52;
+  background: #1f1e2e;
+  color: #f1f0f7;
+}
+.theme-dark .ramadan-child-message {
+  border-color: color-mix(in srgb, var(--green) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--green) 10%, #28273a);
+}
+.theme-dark .ramadan-child-message > span {
+  color: #86efac;
+}
+.theme-dark .ramadan-child-chip {
+  border-color: color-mix(in srgb, var(--purple) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--purple) 18%, #28273a);
+  color: color-mix(in srgb, var(--purple) 45%, #ffffff) !important;
+}
+.theme-dark .ramadan-child-chip svg {
+  color: color-mix(in srgb, var(--purple) 45%, #ffffff) !important;
+}
+.theme-dark .ramadan-episode-badge.is-child {
+  border-color: color-mix(in srgb, var(--purple) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--purple) 18%, #28273a);
+  color: color-mix(in srgb, var(--purple) 45%, #ffffff);
+}
+.theme-dark .ramadan-complete-stats > div.is-streak {
+  border-color: color-mix(in srgb, var(--orange) 42%, #3d3a52);
+  background: color-mix(in srgb, var(--orange) 14%, #28273a);
+}
+.theme-dark .ramadan-complete-stats > div.is-streak span,
+.theme-dark .ramadan-complete-stats > div.is-streak strong {
+  color: #fcd34d;
+}
+.theme-dark .ramadan-recorder {
+  border-color: color-mix(in srgb, var(--purple) 36%, #3d3a52);
+  background: linear-gradient(165deg, var(--surface) 0%, color-mix(in srgb, var(--purple) 12%, var(--surface)) 100%);
+}
+.theme-dark .ramadan-recorder-btn {
+  border-color: #3d3a52;
+  background: #28273a;
+  color: #f1f0f7;
+}
+.theme-dark .ramadan-recorder-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--purple) 55%, #3d3a52);
+  background: color-mix(in srgb, var(--purple) 18%, #28273a);
+}
+.theme-dark .ramadan-recorder-btn.is-record {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: #fff;
+}
+.theme-dark .ramadan-recorder-btn.is-record:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent-gradient);
+}
+.theme-dark .ramadan-recorder-btn.is-stop {
+  border-color: color-mix(in srgb, var(--orange) 44%, #3d3a52);
+  background: color-mix(in srgb, var(--orange) 16%, #28273a);
+  color: #fcd34d;
+}
+.theme-dark .ramadan-recorder-btn.is-delete {
+  border-color: #5c3540;
+  background: #2f1f28;
+  color: #f3a1ab;
+}
+.theme-dark .ramadan-recorder-timer {
+  border-color: #3d3a52;
+  background: #28273a;
+  color: #f1f0f7;
+}
+.theme-dark .ramadan-recorder-notice.is-success {
+  color: #86efac;
+}
+.theme-dark .ramadan-recorder-notice.is-error {
+  color: #f3a1ab;
+}
+.theme-dark .ramadan-recorder-fallback {
+  border-color: color-mix(in srgb, var(--orange) 44%, #3d3a52);
+  background: color-mix(in srgb, var(--orange) 14%, #28273a);
+  color: #fcd34d;
+}
+
+@media (max-width: 1120px) {
+  .ramadan-seasonal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ramadan-plan-card.is-support {
+    grid-column: 1 / -1;
+  }
+}
 
 @media (max-width: 900px) {
   .ramadan-layout {
@@ -5953,6 +6363,9 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   }
   .ramadan-seasonal-grid {
     grid-template-columns: 1fr;
+  }
+  .ramadan-plan-card.is-support {
+    grid-column: auto;
   }
 }
 
@@ -6029,5 +6442,53 @@ body:not(.admin-authenticated) [data-admin-only] { display: none !important; }
   .ramadan-complete-actions .primary-btn,
   .ramadan-complete-actions .soft-action {
     width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  .ramadan-recorder {
+    margin: 0 14px 14px;
+    padding: 13px;
+    border-radius: 16px;
+  }
+  .ramadan-recorder-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ramadan-recorder-btn {
+    width: 100%;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .ramadan-complete-stats {
+    gap: 6px;
+  }
+  .ramadan-complete-stats > div {
+    padding: 8px 6px;
+  }
+  .ramadan-complete-stats span {
+    font-size: 9.5px;
+  }
+  .ramadan-complete-stats strong {
+    font-size: 14px;
+  }
+  .ramadan-share-card .share-card-stats {
+    gap: 6px;
+  }
+  .ramadan-share-card .share-card-stat {
+    padding: 9px 6px;
+  }
+  .ramadan-share-card .share-card-stat-value {
+    font-size: 18px;
+  }
+  .ramadan-share-card .share-card-stat-label,
+  .ramadan-share-card .share-card-stat-note {
+    font-size: 10px;
+  }
+  .ramadan-child-chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
