@@ -10,7 +10,8 @@
     "test:study-tutor": "node --test scripts/study-tutor.test.js",
     "test:speech": "node --test scripts/speech-synthesis.test.mjs",
     "test:download": "node --test scripts/story-download.test.mjs",
-    "test:adult-novels": "node --test scripts/adult-novels.test.mjs"
+    "test:adult-novels": "node --test scripts/adult-novels.test.mjs",
+    "test:quran-prophets": "node --test scripts/quran-prophets.test.mjs"
   },
   "engines": {
     "node": "22"

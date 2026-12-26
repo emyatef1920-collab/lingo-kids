@@ -36,6 +36,24 @@ import { buildStoryFileName, buildStoryText } from "./data/story-download.mjs";
 import { getChildrenNovelParts } from "./data/children-novels.js";
 import { adultNovelGenres, getAdultNovelParts } from "./data/adult-novels.js";
 import { adhkar, adhkarCategories } from "./data/adhkar.js";
+import {
+  clampRepeatCount,
+  formatAyahNumber,
+  getReciterLabel,
+  groupAyahsByPage,
+  quranReciters,
+  quranRepeatPresets,
+  stripLeadingBasmala,
+  surahShowsBasmalaHeader,
+  tafsirEditions
+} from "./data/quran-meta.js";
+import {
+  filterProphetStories,
+  getProphetStoryById,
+  getProphetStoryText,
+  prophetStories,
+  prophetStoryFilters
+} from "./data/prophets.js";
 import { createSectionController } from "./app/section-controller.js";
 import { appStore, backgroundOptions } from "./state/app-store.js";
 import {
@@ -543,7 +561,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const foundationView = addView("التأسيس", "learning-view foundation-view", `
     <div class="learning-heading">
       <div><span class="view-kicker">ابدأ بخطوات ثابتة 🌱</span><h2>التأسيس اللغوي الكامل</h2>
-      <p>الحروف والأرقام والكلمات والجمل مع الاستماع والكتابة والتسجيل لكل لغة.</p></div>
+      <p>لكل حرف ثلاث كلمات، ولكل كلمة ثلاث جمل، مع الأرقام والاستماع والكتابة والتسجيل لكل لغة.</p></div>
       <div class="cartoon-mascot" aria-hidden="true">🔤</div>
     </div>
     <div class="learning-filters">
@@ -593,50 +611,89 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="tales-grid" id="talesList"></div>
   `);
 
-  const religiousView = addView("القرآن والأذكار", "learning-view religious-view", `
-    <div class="learning-heading">
-      <div><span class="view-kicker">سكينة وتدبّر</span><h2>القرآن الكريم والأذكار</h2>
-      <p>اقرأ واستمع للآيات، أو راجع أذكارًا مرتبة للمواقف اليومية.</p></div>
-      <div class="adult-mascot" aria-hidden="true">📿</div>
+  const religiousView = addView("القرآن والأذكار", "learning-view religious-view islamic-view", `
+    <div class="islamic-hero">
+      <div class="islamic-hero-pattern" aria-hidden="true"></div>
+      <div class="islamic-hero-copy">
+        <span class="islamic-kicker">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
+        <h2>القرآن الكريم والأذكار</h2>
+        <p>مصحفٌ مرتّب على هيئة أوجه بصفحات متتالية، مع تلاوات بعدة مشايخ، وتفسير وتكرار للآية أو لتفسيرها، وأذكارٌ يومية بتصميم مريح.</p>
+      </div>
+      <div class="islamic-hero-emblem" aria-hidden="true">🕌</div>
     </div>
     <p class="quran-connectivity" id="quranConnectivity" role="status" aria-live="polite"></p>
-    <div class="religious-tabs" role="tablist" aria-label="أقسام المحتوى الديني">
-      <button class="religious-tab active" id="quranTabButton" type="button" role="tab" aria-selected="true" aria-controls="quranPanel" data-religious-tab="quran">القرآن الكريم</button>
-      <button class="religious-tab" id="adhkarTabButton" type="button" role="tab" aria-selected="false" aria-controls="adhkarPanel" data-religious-tab="adhkar">الأذكار</button>
+    <div class="religious-tabs islamic-tabs" role="tablist" aria-label="أقسام المحتوى الديني">
+      <button class="religious-tab active" id="quranTabButton" type="button" role="tab" aria-selected="true" aria-controls="quranPanel" data-religious-tab="quran"><i data-lucide="book-open"></i> القرآن الكريم</button>
+      <button class="religious-tab" id="adhkarTabButton" type="button" role="tab" aria-selected="false" aria-controls="adhkarPanel" data-religious-tab="adhkar"><i data-lucide="sparkles"></i> الأذكار اليومية</button>
     </div>
     <div id="quranPanel" role="tabpanel" aria-labelledby="quranTabButton">
-      <div class="quran-controls">
-        <label>السورة<select id="quranSurah" aria-label="اختر السورة"><option value="">جارٍ تحميل السور...</option></select></label>
-        <label>القارئ<select id="quranReciter" aria-label="اختر القارئ">
-          <option value="ar.alafasy">مشاري راشد العفاسي</option>
-          <option value="ar.husary">محمود خليل الحصري — مرتّل</option>
-          <option value="ar.husarymujawwad">محمود خليل الحصري — مجوّد</option>
-        </select></label>
-        <label>من الآية<select id="quranStartAyah" aria-label="بداية نطاق التلاوة" disabled><option value="1">1</option></select></label>
-        <label>إلى الآية<select id="quranEndAyah" aria-label="نهاية نطاق التلاوة" disabled><option value="1">1</option></select></label>
-        <label>تكرار كل آية<input id="quranRepeatCount" type="number" min="1" max="50" value="3" inputmode="numeric"></label>
-        <div class="quran-actions">
-          <button class="primary-btn" id="quranPlayButton" type="button">تشغيل النطاق</button>
-          <button class="soft-action" id="quranStopButton" type="button" disabled>إيقاف</button>
+      <div class="mushaf-toolbar">
+        <label class="mushaf-field">السورة
+          <select id="quranSurah" aria-label="اختر السورة"><option value="">جارٍ تحميل السور...</option></select>
+        </label>
+        <label class="mushaf-field">القارئ
+          <select id="quranReciter" aria-label="اختر القارئ">
+            ${quranReciters.map((reciter) => `<option value="${escapeHtml(reciter.id)}">${escapeHtml(getReciterLabel(reciter))}</option>`).join("")}
+          </select>
+        </label>
+        <div class="mushaf-toolbar-actions">
+          <button class="islamic-primary-btn" id="quranPlayPage" type="button"><i data-lucide="play"></i> تلاوة الصفحة</button>
+          <button class="islamic-soft-btn" id="quranStopButton" type="button" disabled><i data-lucide="square"></i> إيقاف</button>
         </div>
       </div>
-      <p class="quran-reciter-note">توفّر Quran Cloud إصدار الحصري المرتّل والمجوّد؛ لم أضع وصف «المعلّم» لقارئ دون إصدار مؤكد بهذا الاسم.</p>
+      <p class="mushaf-reciter-note">${quranReciters.length} قارئًا مرتّلًا ومجوّدًا · اضغط أي آية لتكرارها بعدد مرات تختاره أو لقراءة تفسيرها.</p>
       <audio id="quranAudio" controls preload="none" playsinline aria-label="مشغل تلاوة القرآن"></audio>
-      <p class="quran-playback-status" id="quranPlaybackStatus" role="status" aria-live="polite">اختاري سورة لعرض الآيات.</p>
-      <div class="quran-surah-heading">
-        <h3 id="quranSurahTitle">القرآن الكريم</h3>
-        <span id="quranAyahCount"></span>
+      <p class="quran-playback-status" id="quranPlaybackStatus" role="status" aria-live="polite">اختر سورة لعرض أوجه المصحف.</p>
+      <div class="mushaf-heading-row">
+        <div class="mushaf-surah-heading">
+          <h3 id="quranSurahTitle">القرآن الكريم</h3>
+          <span id="quranSurahMeta"></span>
+        </div>
+        <div class="mushaf-page-nav" aria-label="التنقل بين صفحات المصحف">
+          <button class="mushaf-page-step" id="quranPrevPage" type="button" disabled><i data-lucide="chevron-right"></i> الصفحة السابقة</button>
+          <span class="mushaf-page-counter">الوجه <b id="quranPageNumber">١</b> من <b id="quranPageTotal">١</b> <span class="mushaf-page-counter-mushaf">· صفحة المصحف <b id="quranMushafPage">١</b></span></span>
+          <button class="mushaf-page-step" id="quranNextPage" type="button" disabled>الصفحة التالية <i data-lucide="chevron-left"></i></button>
+        </div>
       </div>
-      <div class="quran-ayah-list" id="quranAyahList" aria-label="آيات السورة"></div>
-      <p class="quran-source">النص والتلاوة من <a href="https://alquran.cloud/api" target="_blank" rel="noopener noreferrer">Quran Cloud API</a>.</p>
+      <div class="mushaf-page-strip" id="quranPageStrip" role="group" aria-label="صفحات السورة المتتالية"></div>
+      <div class="mushaf-stage">
+        <div class="mushaf-pages" id="quranPages" aria-label="أوجه المصحف"></div>
+        <aside class="ayah-panel" id="quranAyahPanel" aria-live="polite" hidden></aside>
+      </div>
+      <p class="quran-source">النص والتلاوة والتفاسير من <a href="https://alquran.cloud/api" target="_blank" rel="noopener noreferrer">Quran Cloud API</a>.</p>
     </div>
     <div id="adhkarPanel" role="tabpanel" aria-labelledby="adhkarTabButton" hidden>
-      <div class="learning-filters">
-        <label>التصنيف<select id="adhkarCategory">${adhkarCategories.map(({ id, label }) => `<option value="${id}">${escapeHtml(label)}</option>`).join("")}</select></label>
+      <div class="adhkar-hero">
+        <span class="islamic-kicker">حصن المسلم</span>
+        <h3>أذكارٌ مرتبة لليوم والليل</h3>
+        <p>اختر التصنيف، استمع لكل ذكر، واضغط «تم الذكر» لتسجيل تكرارك.</p>
       </div>
-      <p class="adhkar-guidance">اضغطي «تم الذكر» لتسجيل التكرار؛ يمكنك إعادة العداد لكل ذكر في أي وقت.</p>
+      <div class="adhkar-category-chips" id="adhkarCategoryChips" role="group" aria-label="تصنيفات الأذكار">
+        ${adhkarCategories.map(({ id, label }) => `<button class="adhkar-category-chip${id === "all" ? " active" : ""}" type="button" data-dhikr-category="${escapeHtml(id)}" aria-pressed="${id === "all"}">${escapeHtml(label)}</button>`).join("")}
+      </div>
+      <p class="adhkar-guidance">اضغط «تم الذكر» لتسجيل التكرار؛ يمكنك إعادة العداد لكل ذكر في أي وقت.</p>
       <div class="adhkar-grid" id="adhkarList"></div>
     </div>
+  `);
+
+  let prophetFilter = "all";
+  let activeProphetId = null;
+  const prophetsView = addView("قصص الأنبياء والرسل", "learning-view prophets-view islamic-view", `
+    <div class="islamic-hero prophets-hero">
+      <div class="islamic-hero-pattern" aria-hidden="true"></div>
+      <div class="islamic-hero-copy">
+        <span class="islamic-kicker">عبرةٌ وهداية</span>
+        <h2>قصص الأنبياء والرسل</h2>
+        <p>اثنتا عشرة قصة مختارة من سير الأنبياء والرسل عليهم الصلاة والسلام، بفصول واضحة وآيات ودروس عملية واستماع كامل.</p>
+      </div>
+      <div class="islamic-hero-emblem" aria-hidden="true">📜</div>
+    </div>
+    <div class="prophets-filters" id="prophetFilters" role="group" aria-label="تصنيف قصص الأنبياء والرسل">
+      ${prophetStoryFilters.map((filter) => `<button class="prophet-filter-chip${filter.id === "all" ? " active" : ""}" type="button" data-prophet-filter="${escapeHtml(filter.id)}" aria-pressed="${filter.id === "all"}">${filter.emoji} ${escapeHtml(filter.label)}</button>`).join("")}
+    </div>
+    <p class="form-status" id="prophetsStatus" role="status" aria-live="polite"></p>
+    <div class="prophets-grid" id="prophetsGrid"></div>
+    <section class="prophet-reader" id="prophetReader" aria-live="polite" hidden></section>
   `);
 
   const levelDetailView = addView("تفاصيل المستوى", "learning-view level-detail-view", "");
@@ -1223,7 +1280,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const content = foundationView.querySelector("#foundationContent");
     const languageId = foundationView.querySelector("#foundationLanguage").value;
     const language = languages.find((item) => item.id === languageId);
-    status.textContent = "جارٍ تحميل الحروف والأعداد...";
+    status.textContent = "جارٍ تحميل الحروف والكلمات والجمل...";
     content.hidden = true;
     try {
       const foundation = await getPublishedCurriculumFoundation(`${languageId}-foundation-001`);
@@ -1234,10 +1291,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div class="foundation-letter-list">
               ${foundation.letters.map((letter) => {
                 const examples = foundation.wordGroups[letter.letter] || [];
+                const sentencesCount = examples.reduce((total, example) => total + (example.sentences?.length || 0), 0);
                 return `
                   <details class="foundation-letter">
                     <summary><span class="foundation-letter-symbol">${escapeHtml(letter.letter)}</span>
                       <span><strong>${escapeHtml(letter.name)}</strong><small>${escapeHtml(letter.sound)}${letter.ipa ? ` · ${escapeHtml(letter.ipa)}` : ""}</small></span>
+                      <span class="foundation-letter-count">${formatAyahNumber(examples.length)} كلمات · ${formatAyahNumber(sentencesCount)} جمل</span>
                     </summary>
                     <div class="lesson-actions">
                       <button class="soft-action" type="button" data-speak="${escapeHtml(`${letter.name}. ${letter.sound}`)}" data-language="${escapeHtml(language.speechCode)}">استمع لصوت الحرف</button>
@@ -1309,7 +1368,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           `).join("")}
         `;
       }
-      status.textContent = `${foundation.title}: ${foundation.letters.length} حرفًا و${foundation.numbers.length} عددًا.`;
+      if (foundation.wordGroups) {
+        const totalWords = foundation.letters.reduce((total, letter) => total + (foundation.wordGroups[letter.letter] || []).length, 0);
+        const totalSentences = foundation.letters.reduce((total, letter) =>
+          total + (foundation.wordGroups[letter.letter] || []).reduce((sum, example) => sum + (example.sentences?.length || 0), 0), 0);
+        status.textContent = `${foundation.title}: ${formatAyahNumber(foundation.letters.length)} حرفًا · ${formatAyahNumber(totalWords)} كلمة · ${formatAyahNumber(totalSentences)} جملة · ${formatAyahNumber(foundation.numbers.length)} عددًا (لكل حرف ثلاث كلمات ولكل كلمة ثلاث جمل).`;
+      } else {
+        status.textContent = `${foundation.title}: ${foundation.letters.length} حرفًا و${foundation.numbers.length} عددًا.`;
+      }
       if (window.lucide) window.lucide.createIcons();
       content.hidden = false;
     } catch (error) {
@@ -2505,33 +2571,44 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const quranApiBase = "https://api.alquran.cloud/v1";
   const quranCache = new Map();
+  const quranTafsirCache = new Map();
   const adhkarCounts = new Map();
   const quranAudio = religiousView.querySelector("#quranAudio");
   const quranSurahSelect = religiousView.querySelector("#quranSurah");
   const quranReciterSelect = religiousView.querySelector("#quranReciter");
-  const quranStartSelect = religiousView.querySelector("#quranStartAyah");
-  const quranEndSelect = religiousView.querySelector("#quranEndAyah");
-  const quranRepeatInput = religiousView.querySelector("#quranRepeatCount");
-  const quranPlayButton = religiousView.querySelector("#quranPlayButton");
+  const quranPlayButton = religiousView.querySelector("#quranPlayPage");
   const quranStopButton = religiousView.querySelector("#quranStopButton");
   const quranPlaybackStatus = religiousView.querySelector("#quranPlaybackStatus");
   const quranConnectivity = religiousView.querySelector("#quranConnectivity");
+  const quranPagesContainer = religiousView.querySelector("#quranPages");
+  const quranPageStrip = religiousView.querySelector("#quranPageStrip");
+  const ayahPanel = religiousView.querySelector("#quranAyahPanel");
   let quranSurahCatalog = null;
   let quranSurahData = null;
+  let quranPages = [];
+  let quranCurrentPageIndex = 0;
+  let quranSelectedAyahIndex = -1;
   let quranRequestId = 0;
-  let quranSelectedIndex = 0;
-  let quranCurrentIndex = 0;
-  let quranEndIndex = 0;
+  let quranPlaybackMode = null;
+  let quranPlayQueue = [];
+  let quranPlayPosition = 0;
   let quranRepeatLimit = 1;
   let quranRepeatIndex = 1;
   let quranPlaybackActive = false;
+  let quranPlayToken = 0;
+  let ayahRepeatValue = 3;
+  let ayahPanelTafsir = { surah: null, ayah: null, edition: null, text: "", loading: false };
+  let tafsirRequestId = 0;
+  let tafsirRepeatToken = 0;
+  let tafsirRepeatActive = false;
+  let adhkarCategory = "all";
 
   function updateQuranConnectivity() {
     const online = navigator.onLine;
     quranConnectivity.classList.toggle("offline", !online);
     quranConnectivity.textContent = online
-      ? "الاتصال بالإنترنت متاح. يلزم الاتصال لجلب نص السور والتلاوات."
-      : "لا يوجد اتصال بالإنترنت. قراءة السور والتلاوات تحتاج إلى الاتصال؛ أعيدي المحاولة بعد عودة الاتصال.";
+      ? "الاتصال بالإنترنت متاح. يلزم الاتصال لجلب نص السور والتلاوات والتفاسير."
+      : "لا يوجد اتصال بالإنترنت. قراءة السور والتلاوات تحتاج إلى الاتصال؛ أعد المحاولة بعد عودة الاتصال.";
   }
 
   async function fetchQuranData(url) {
@@ -2549,130 +2626,270 @@ document.addEventListener("DOMContentLoaded", async () => {
     quranPlaybackStatus.classList.toggle("error", isError);
   }
 
-  function updateQuranAyahSelection(index, updateRange = true) {
-    quranSelectedIndex = index;
-    religiousView.querySelectorAll("[data-quran-ayah-index]").forEach((button) => {
-      const selected = Number(button.dataset.quranAyahIndex) === index;
-      button.classList.toggle("selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
-    if (updateRange) {
-      const ayahNumber = String(index + 1);
-      quranStartSelect.value = ayahNumber;
-      quranEndSelect.value = ayahNumber;
-    }
+  function setAyahRepeatStatus(message, isError = false) {
+    const element = ayahPanel.querySelector("#ayahRepeatStatus");
+    if (!element) return;
+    element.textContent = message;
+    element.classList.toggle("error", isError);
   }
 
-  function renderQuranAyahs(surah) {
-    const ayahList = religiousView.querySelector("#quranAyahList");
-    const ayahs = surah.ayahs;
-    const options = ayahs.map((ayah, index) => {
-      const number = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : index + 1;
-      return `<option value="${number}">${number}</option>`;
-    }).join("");
-    quranStartSelect.innerHTML = options;
-    quranEndSelect.innerHTML = options;
-    quranStartSelect.value = "1";
-    quranEndSelect.value = "1";
-    quranStartSelect.disabled = false;
-    quranEndSelect.disabled = false;
-    religiousView.querySelector("#quranSurahTitle").textContent = surah.name;
-    religiousView.querySelector("#quranAyahCount").textContent = `${ayahs.length} آية`;
+  function setTafsirRepeatStatus(message, isError = false) {
+    const element = ayahPanel.querySelector("#ayahTafsirStatus");
+    if (!element) return;
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+  }
 
-    const fragment = document.createDocumentFragment();
-    ayahs.forEach((ayah, index) => {
-      const button = document.createElement("button");
+  function syncQuranPlaybackUi() {
+    quranPlayButton.disabled = quranPlaybackActive;
+    quranStopButton.disabled = !quranPlaybackActive;
+    const repeatButton = ayahPanel.querySelector("#ayahRepeatPlay");
+    const repeatStopButton = ayahPanel.querySelector("#ayahRepeatStop");
+    if (repeatButton) repeatButton.disabled = quranPlaybackActive;
+    if (repeatStopButton) repeatStopButton.disabled = !(quranPlaybackActive && quranPlaybackMode === "ayah");
+  }
+
+  function updateMushafAyahHighlight() {
+    const playingIndex = quranPlaybackActive ? quranPlayQueue[quranPlayPosition] : -1;
+    religiousView.querySelectorAll("[data-quran-ayah-index]").forEach((button) => {
+      const index = Number(button.dataset.quranAyahIndex);
+      const selected = index === quranSelectedAyahIndex;
+      const playing = index === playingIndex;
+      button.classList.toggle("selected", selected);
+      button.classList.toggle("playing", playing);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
+  function renderQuranPage() {
+    const surah = quranSurahData;
+    const total = quranPages.length;
+    if (!surah || !total || !quranPagesContainer) {
+      quranPagesContainer?.replaceChildren();
+      quranPageStrip?.replaceChildren();
+      return;
+    }
+    quranCurrentPageIndex = Math.min(Math.max(quranCurrentPageIndex, 0), total - 1);
+    const current = quranPages[quranCurrentPageIndex];
+    const showBasmala = surahShowsBasmalaHeader(surah.number) && current.ayahs.some(({ ayah }) => ayah.numberInSurah === 1);
+    const pageCard = document.createElement("article");
+    pageCard.className = "mushaf-page";
+    pageCard.dataset.page = String(current.page);
+    const header = document.createElement("header");
+    header.className = "mushaf-page-header";
+    const ornamentLeft = document.createElement("span");
+    ornamentLeft.className = "mushaf-page-ornament";
+    ornamentLeft.textContent = "۞";
+    const headerBody = document.createElement("div");
+    headerBody.className = "mushaf-page-header-body";
+    const title = document.createElement("strong");
+    const surahLabel = surah.name.replace(/^سُورَةُ\s*/u, "");
+    title.textContent = `سورة ${surahLabel}`;
+    const sub = document.createElement("small");
+    sub.textContent = `صفحة المصحف ${formatAyahNumber(current.page)} · الوجه ${formatAyahNumber(quranCurrentPageIndex + 1)} من ${formatAyahNumber(total)}`;
+    headerBody.append(title, sub);
+    const ornamentRight = document.createElement("span");
+    ornamentRight.className = "mushaf-page-ornament";
+    ornamentRight.textContent = "۞";
+    header.append(ornamentLeft, headerBody, ornamentRight);
+    const body = document.createElement("div");
+    body.className = "mushaf-page-body";
+    if (showBasmala) {
+      const basmala = document.createElement("p");
+      basmala.className = "mushaf-basmala";
+      basmala.textContent = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+      body.appendChild(basmala);
+    }
+    const textWrap = document.createElement("p");
+    textWrap.className = "mushaf-text";
+    current.ayahs.forEach(({ ayah, index }) => {
       const ayahNumber = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : index + 1;
+      const button = document.createElement("button");
       button.type = "button";
-      button.className = "quran-ayah";
+      button.className = "mushaf-ayah";
       button.dataset.quranAyahIndex = String(index);
       button.setAttribute("aria-pressed", "false");
-      button.innerHTML = `<span class="quran-ayah-number">${ayahNumber}</span><span class="quran-ayah-text"></span>`;
-      button.querySelector(".quran-ayah-text").textContent = ayah.text;
-      fragment.appendChild(button);
+      let text = ayah.text || "";
+      if (surah.number !== 1 && ayahNumber === 1) text = stripLeadingBasmala(text);
+      const textSpan = document.createElement("span");
+      textSpan.className = "mushaf-ayah-text";
+      textSpan.textContent = `${text} `;
+      const numberSpan = document.createElement("span");
+      numberSpan.className = "mushaf-ayah-number";
+      numberSpan.textContent = `﴿${formatAyahNumber(ayahNumber)}﴾`;
+      button.append(textSpan, numberSpan);
+      textWrap.append(button, document.createTextNode(" "));
     });
-    ayahList.replaceChildren(fragment);
-    updateQuranAyahSelection(0);
+    body.appendChild(textWrap);
+    const footer = document.createElement("footer");
+    footer.className = "mushaf-page-footer";
+    footer.textContent = `صدق الله العظيم · سورة ${surahLabel}`;
+    pageCard.append(header, body, footer);
+    quranPagesContainer.replaceChildren(pageCard);
+    quranPageStrip.innerHTML = quranPages.map((group, index) =>
+      `<button class="mushaf-page-chip${index === quranCurrentPageIndex ? " active" : ""}" type="button" data-quran-page-index="${index}" aria-pressed="${index === quranCurrentPageIndex}" aria-label="الوجه ${formatAyahNumber(index + 1)} — صفحة المصحف ${formatAyahNumber(group.page)}">${formatAyahNumber(group.page)}</button>`
+    ).join("");
+    const prevButton = religiousView.querySelector("#quranPrevPage");
+    const nextButton = religiousView.querySelector("#quranNextPage");
+    prevButton.disabled = quranCurrentPageIndex <= 0;
+    nextButton.disabled = quranCurrentPageIndex >= total - 1;
+    religiousView.querySelector("#quranPageNumber").textContent = formatAyahNumber(quranCurrentPageIndex + 1);
+    religiousView.querySelector("#quranPageTotal").textContent = formatAyahNumber(total);
+    religiousView.querySelector("#quranMushafPage").textContent = formatAyahNumber(current.page);
+    religiousView.querySelector("#quranSurahTitle").textContent = `سورة ${surahLabel}`;
+    const revelation = surah.revelationType === "Medinan" ? "مدنية" : surah.revelationType === "Meccan" ? "مكية" : (surah.revelationType || "");
+    const metaParts = [];
+    if (Number.isInteger(surah.numberOfAyahs)) metaParts.push(`${formatAyahNumber(surah.numberOfAyahs)} آية`);
+    if (revelation) metaParts.push(revelation);
+    metaParts.push(`${formatAyahNumber(total)} ${total === 1 ? "وجه" : total === 2 ? "وجهان" : "أوجه"}`);
+    if (Number.isInteger(surah.number)) metaParts.push(`ترتيبها ${formatAyahNumber(surah.number)}`);
+    religiousView.querySelector("#quranSurahMeta").textContent = metaParts.join(" · ");
+    updateMushafAyahHighlight();
+    if (window.lucide) window.lucide.createIcons();
   }
 
   function stopQuranPlayback(message = "تم إيقاف التلاوة.", isError = false) {
+    quranPlayToken += 1;
+    const wasAyahMode = quranPlaybackActive && quranPlaybackMode === "ayah";
     quranPlaybackActive = false;
+    quranPlaybackMode = null;
+    quranPlayQueue = [];
+    quranPlayPosition = 0;
     quranAudio.pause();
     quranAudio.removeAttribute("src");
     quranAudio.load();
-    quranPlayButton.disabled = false;
-    quranStopButton.disabled = true;
+    syncQuranPlaybackUi();
+    updateMushafAyahHighlight();
+    if (wasAyahMode) setAyahRepeatStatus(message || "تم إيقاف تكرار الآية.", isError);
     if (message) setQuranPlaybackStatus(message, isError);
   }
 
   async function playCurrentQuranAyah(replay = false) {
-    const ayah = quranSurahData?.ayahs[quranCurrentIndex];
+    const token = quranPlayToken;
+    const ayahIndex = quranPlayQueue[quranPlayPosition];
+    const ayah = quranSurahData?.ayahs[ayahIndex];
     if (!ayah) {
-      stopQuranPlayback("تعذّر العثور على الآية المطلوبة.");
+      stopQuranPlayback("تعذّر العثور على الآية المطلوبة.", true);
       return;
     }
     const audioUrl = [ayah.audio, ...(ayah.audioSecondary || [])].find(hasSecureUrl);
     if (!audioUrl) {
-      stopQuranPlayback(`لا يتوفر رابط صوت صالح للآية ${ayah.numberInSurah || quranCurrentIndex + 1}.`, true);
+      stopQuranPlayback(`لا يتوفر رابط صوت صالح للآية ${ayah.numberInSurah || ayahIndex + 1}.`, true);
       return;
     }
     if (replay) {
-      quranAudio.currentTime = 0;
+      try {
+        quranAudio.currentTime = 0;
+      } catch {
+        quranAudio.src = audioUrl;
+        quranAudio.load();
+      }
     } else {
       quranAudio.src = audioUrl;
       quranAudio.load();
     }
+    updateMushafAyahHighlight();
     try {
       await quranAudio.play();
-      setQuranPlaybackStatus(`الآية ${ayah.numberInSurah || quranCurrentIndex + 1} — التكرار ${quranRepeatIndex} من ${quranRepeatLimit}.`);
+      if (token !== quranPlayToken) return;
+      const ayahNumber = ayah.numberInSurah || ayahIndex + 1;
+      if (quranPlaybackMode === "ayah") {
+        setQuranPlaybackStatus(`تكرار الآية ${formatAyahNumber(ayahNumber)} — المرة ${formatAyahNumber(quranRepeatIndex)} من ${formatAyahNumber(quranRepeatLimit)}.`);
+        setAyahRepeatStatus(`جارٍ تشغيل التكرار ${formatAyahNumber(quranRepeatIndex)} من ${formatAyahNumber(quranRepeatLimit)}.`);
+      } else {
+        const page = quranPages[quranCurrentPageIndex];
+        setQuranPlaybackStatus(`تلاوة صفحة المصحف ${formatAyahNumber(page?.page ?? 1)} — الآية ${formatAyahNumber(ayahNumber)} (${formatAyahNumber(quranPlayPosition + 1)} من ${formatAyahNumber(quranPlayQueue.length)}).`);
+      }
     } catch (error) {
+      if (token !== quranPlayToken) return;
+      const wasAyahMode = quranPlaybackMode === "ayah";
       quranPlaybackActive = false;
-      quranPlayButton.disabled = false;
-      quranStopButton.disabled = true;
+      quranPlaybackMode = null;
+      quranPlayQueue = [];
+      quranPlayPosition = 0;
+      syncQuranPlaybackUi();
+      updateMushafAyahHighlight();
       const message = navigator.onLine
-        ? `تعذّر تشغيل التلاوة: ${error.message || "تحققي من إعدادات الصوت أو جرّبي قارئًا آخر."}`
+        ? `تعذّر تشغيل التلاوة: ${error.message || "تحقّق من إعدادات الصوت أو جرّب قارئًا آخر."}`
         : "انقطع الاتصال بالإنترنت وتعذّر تحميل التلاوة.";
       setQuranPlaybackStatus(message, true);
+      if (wasAyahMode) setAyahRepeatStatus(message, true);
     }
   }
 
-  function startQuranPlayback() {
-    if (!quranSurahData) {
-      setQuranPlaybackStatus("اختاري سورة وانتظري تحميل آياتها أولًا.", true);
+  function startPagePlayback() {
+    if (!quranSurahData || !quranPages.length) {
+      setQuranPlaybackStatus("اختر سورة وانتظر تحميل آياتها أولًا.", true);
       return;
     }
-    const start = Number(quranStartSelect.value);
-    const end = Number(quranEndSelect.value);
-    const repeatCount = Number(quranRepeatInput.value);
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > quranSurahData.ayahs.length) {
-      setQuranPlaybackStatus("تحققي من نطاق الآيات؛ يجب أن تكون آية البداية قبل آية النهاية.", true);
+    const page = quranPages[quranCurrentPageIndex];
+    if (!page?.ayahs?.length) {
+      setQuranPlaybackStatus("هذه الصفحة لا تحتوي على آيات.", true);
       return;
     }
-    if (!Number.isInteger(repeatCount) || repeatCount < 1 || repeatCount > 50) {
-      setQuranPlaybackStatus("حددي عدد تكرار صحيحًا من 1 إلى 50 لكل آية.", true);
-      return;
-    }
-    quranCurrentIndex = start - 1;
-    quranEndIndex = end - 1;
-    quranRepeatLimit = repeatCount;
+    stopTafsirRepeat();
+    stopQuranPlayback("");
+    quranPlaybackMode = "page";
+    quranPlayQueue = page.ayahs.map((entry) => entry.index);
+    quranPlayPosition = 0;
+    quranRepeatLimit = 1;
     quranRepeatIndex = 1;
     quranPlaybackActive = true;
-    quranPlayButton.disabled = true;
-    quranStopButton.disabled = false;
-    updateQuranAyahSelection(quranCurrentIndex, false);
+    syncQuranPlaybackUi();
+    updateMushafAyahHighlight();
     void playCurrentQuranAyah();
   }
 
-  async function loadQuranSurah() {
+  function startAyahRepeat() {
+    if (!quranSurahData || quranSelectedAyahIndex < 0) {
+      setQuranPlaybackStatus("اضغط على آية من المصحف أولًا.", true);
+      return;
+    }
+    const ayah = quranSurahData.ayahs[quranSelectedAyahIndex];
+    if (!ayah) return;
+    const count = clampRepeatCount(ayahRepeatValue);
+    setAyahRepeatValue(count, true);
+    stopTafsirRepeat();
+    stopQuranPlayback("");
+    quranPlaybackMode = "ayah";
+    quranPlayQueue = [quranSelectedAyahIndex];
+    quranPlayPosition = 0;
+    quranRepeatLimit = count;
+    quranRepeatIndex = 1;
+    quranPlaybackActive = true;
+    syncQuranPlaybackUi();
+    updateMushafAyahHighlight();
+    setAyahRepeatStatus(`جارٍ تشغيل تكرار الآية ${formatAyahNumber(ayah.numberInSurah ?? quranSelectedAyahIndex + 1)} ${formatAyahNumber(count)} مرة.`);
+    void playCurrentQuranAyah();
+  }
+
+  function goToQuranPage(index) {
+    if (!quranPages.length) return;
+    const next = Math.min(Math.max(Number(index) || 0, 0), quranPages.length - 1);
+    if (next === quranCurrentPageIndex) return;
+    if (quranPlaybackActive) stopQuranPlayback("تم إيقاف التلاوة عند الانتقال إلى صفحة أخرى.");
+    closeAyahPanel();
+    quranCurrentPageIndex = next;
+    renderQuranPage();
+    const page = quranPages[quranCurrentPageIndex];
+    setQuranPlaybackStatus(`الوجه ${formatAyahNumber(quranCurrentPageIndex + 1)} من ${formatAyahNumber(quranPages.length)} — صفحة المصحف ${formatAyahNumber(page.page)}. اضغط «تلاوة الصفحة» أو اضغط أي آية لتكرارها وقراءة تفسيرها.`);
+    quranPagesContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function loadQuranSurah({ resetPage = true } = {}) {
     const surahNumber = Number(quranSurahSelect.value);
     const edition = quranReciterSelect.value;
     if (!Number.isInteger(surahNumber) || surahNumber < 1 || surahNumber > 114) return;
     const requestId = ++quranRequestId;
     stopQuranPlayback("");
+    closeAyahPanel();
     quranSurahData = null;
-    quranStartSelect.disabled = true;
-    quranEndSelect.disabled = true;
-    religiousView.querySelector("#quranAyahList").replaceChildren();
+    quranPages = [];
+    religiousView.querySelector("#quranPrevPage").disabled = true;
+    religiousView.querySelector("#quranNextPage").disabled = true;
+    quranPagesContainer.innerHTML = `<div class="mushaf-loading"><span class="mushaf-loading-ornament" aria-hidden="true">۞</span><p>جارٍ فتح المصحف وتحميل نص السورة...</p></div>`;
+    quranPageStrip.replaceChildren();
+    religiousView.querySelector("#quranSurahMeta").textContent = "";
     setQuranPlaybackStatus("جارٍ تحميل نص السورة والتلاوة...");
     try {
       const cacheKey = `${surahNumber}:${edition}`;
@@ -2680,17 +2897,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!surah) {
         surah = await fetchQuranData(`${quranApiBase}/surah/${surahNumber}/${encodeURIComponent(edition)}`);
         if (!Array.isArray(surah.ayahs) || surah.ayahs.length === 0) {
-          throw new Error("لم يحتوِ رد المصدر على آيات صالحة.");
+          throw new Error("لم يحتوي رد المصدر على آيات صالحة.");
         }
         quranCache.set(cacheKey, surah);
       }
       if (requestId !== quranRequestId) return;
       quranSurahData = surah;
-      renderQuranAyahs(surah);
-      setQuranPlaybackStatus(`تم تحميل ${surah.name}. اختاري آية أو نطاقًا ثم ابدئي التلاوة.`);
+      quranPages = groupAyahsByPage(surah.ayahs).map((group) => ({
+        page: group.page,
+        ayahs: group.ayahs.map((ayah) => ({ ayah, index: surah.ayahs.indexOf(ayah) }))
+      }));
+      quranCurrentPageIndex = resetPage ? 0 : Math.min(Math.max(quranCurrentPageIndex, 0), Math.max(quranPages.length - 1, 0));
+      quranSelectedAyahIndex = -1;
+      renderQuranPage();
+      setQuranPlaybackStatus(`تم فتح سورة ${surah.name.replace(/^سُورَةُ\s*/u, "")} — ${formatAyahNumber(quranPages.length)} ${quranPages.length === 1 ? "وجه" : quranPages.length === 2 ? "وجهان" : "أوجه"}. اضغط «تلاوة الصفحة» أو اضغط أي آية لتكرارها وقراءة تفسيرها.`);
     } catch (error) {
       if (requestId !== quranRequestId) return;
       updateQuranConnectivity();
+      quranPagesContainer.innerHTML = `<div class="mushaf-loading mushaf-loading--error"><span class="mushaf-loading-ornament" aria-hidden="true">۞</span><p>تعذّر فتح المصحف. تحقّق من الاتصال ثم أعد المحاولة.</p></div>`;
       setQuranPlaybackStatus(
         navigator.onLine ? `تعذّر تحميل السورة: ${error.message}` : "لا يوجد اتصال بالإنترنت؛ تعذّر جلب نص السورة والتلاوة.",
         true
@@ -2698,89 +2922,353 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  let quranSurahCatalogPromise = null;
   async function loadQuranSurahs() {
     updateQuranConnectivity();
     if (quranSurahCatalog) {
       if (!quranSurahData) await loadQuranSurah();
       return;
     }
-    quranSurahSelect.disabled = true;
-    try {
-      const surahs = await fetchQuranData(`${quranApiBase}/surah`);
-      if (!Array.isArray(surahs) || surahs.length !== 114) {
-        throw new Error("لم تكتمل قائمة السور الواردة من المصدر.");
+    if (quranSurahCatalogPromise) {
+      await quranSurahCatalogPromise;
+      return;
+    }
+    quranSurahCatalogPromise = (async () => {
+      quranSurahSelect.disabled = true;
+      try {
+        const surahs = await fetchQuranData(`${quranApiBase}/surah`);
+        if (!Array.isArray(surahs) || surahs.length !== 114) {
+          throw new Error("لم تكتمل قائمة السور الواردة من المصدر.");
+        }
+        quranSurahCatalog = surahs;
+        quranSurahSelect.innerHTML = surahs.map((surah) =>
+          `<option value="${surah.number}">${surah.number}. ${escapeHtml(surah.name)} — ${escapeHtml(surah.englishName)}</option>`
+        ).join("");
+        quranSurahSelect.value = "1";
+        quranSurahSelect.disabled = false;
+        await loadQuranSurah();
+      } catch (error) {
+        quranSurahSelect.disabled = false;
+        updateQuranConnectivity();
+        setQuranPlaybackStatus(
+          navigator.onLine ? `تعذّر تحميل قائمة السور: ${error.message}` : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل قائمة السور.",
+          true
+        );
+      } finally {
+        quranSurahCatalogPromise = null;
       }
-      quranSurahCatalog = surahs;
-      quranSurahSelect.innerHTML = surahs.map((surah) =>
-        `<option value="${surah.number}">${surah.number}. ${escapeHtml(surah.name)} — ${escapeHtml(surah.englishName)}</option>`
-      ).join("");
-      quranSurahSelect.value = "1";
-      quranSurahSelect.disabled = false;
-      await loadQuranSurah();
+    })();
+    await quranSurahCatalogPromise;
+  }
+
+  function setAyahRepeatValue(value, syncInput = true) {
+    ayahRepeatValue = clampRepeatCount(value);
+    const input = ayahPanel.querySelector("#ayahRepeatCount");
+    if (input && syncInput) input.value = String(ayahRepeatValue);
+    ayahPanel.querySelectorAll("[data-repeat-preset]").forEach((button) => {
+      const active = Number(button.dataset.repeatPreset) === ayahRepeatValue;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    ayahPanel.querySelectorAll("[data-repeat-echo]").forEach((element) => {
+      element.textContent = formatAyahNumber(ayahRepeatValue);
+    });
+  }
+
+  function buildAyahPanelMarkup(surah, ayahNumber, ayahText) {
+    const surahLabel = surah.name.replace(/^سُورَةُ\s*/u, "");
+    return `
+      <div class="ayah-panel-head">
+        <div>
+          <span class="ayah-panel-kicker">تدبّر وتكرار</span>
+          <h4 id="ayahPanelTitle">الآية ${formatAyahNumber(ayahNumber)} · سورة ${escapeHtml(surahLabel)}</h4>
+        </div>
+        <button class="ayah-panel-close" id="ayahPanelClose" type="button" aria-label="إغلاق لوحة الآية"><i data-lucide="x"></i></button>
+      </div>
+      <p class="ayah-panel-text">${escapeHtml(ayahText)} <span class="ayah-panel-medallion">﴿${formatAyahNumber(ayahNumber)}﴾</span></p>
+      <div class="ayah-panel-block">
+        <h5><i data-lucide="repeat"></i> عدد مرات التكرار</h5>
+        <div class="repeat-controls">
+          <div class="repeat-stepper">
+            <button type="button" data-repeat-step="-1" aria-label="تقليل عدد المرات">−</button>
+            <input id="ayahRepeatCount" type="number" min="1" max="50" value="${ayahRepeatValue}" inputmode="numeric" aria-label="عدد مرات التكرار من 1 إلى 50">
+            <button type="button" data-repeat-step="1" aria-label="زيادة عدد المرات">+</button>
+          </div>
+          <div class="repeat-presets" role="group" aria-label="اختيارات سريعة لعدد المرات">
+            ${quranRepeatPresets.map((count) => `<button class="repeat-preset${count === ayahRepeatValue ? " active" : ""}" type="button" data-repeat-preset="${count}" aria-pressed="${count === ayahRepeatValue}">×${formatAyahNumber(count)}</button>`).join("")}
+          </div>
+        </div>
+        <p class="repeat-hint">اختر من ١ إلى ٥٠ مرة، ثم كرّر الآية بصوت القارئ أو كرّر قراءة تفسيرها.</p>
+      </div>
+      <div class="ayah-panel-block">
+        <h5><i data-lucide="volume-2"></i> تكرار الآية بصوت القارئ</h5>
+        <div class="ayah-panel-actions">
+          <button class="islamic-primary-btn" id="ayahRepeatPlay" type="button"><i data-lucide="play"></i> تكرار الآية ×<span data-repeat-echo>${formatAyahNumber(ayahRepeatValue)}</span></button>
+          <button class="islamic-soft-btn" id="ayahRepeatStop" type="button" disabled><i data-lucide="square"></i> إيقاف</button>
+        </div>
+        <p class="ayah-repeat-status" id="ayahRepeatStatus" role="status" aria-live="polite"></p>
+      </div>
+      <div class="ayah-panel-block">
+        <h5><i data-lucide="book-open"></i> تفسير الآية</h5>
+        <label class="tafsir-select-label">اختر التفسير
+          <select id="ayahTafsirSelect">
+            ${tafsirEditions.map((edition) => `<option value="${escapeHtml(edition.id)}">${escapeHtml(edition.name)} — ${escapeHtml(edition.author)}</option>`).join("")}
+          </select>
+        </label>
+        <div class="tafsir-box" id="ayahTafsirBox"><p class="tafsir-placeholder">جارٍ إحضار التفسير...</p></div>
+        <div class="ayah-panel-actions">
+          <button class="islamic-primary-btn" id="ayahTafsirRepeat" type="button"><i data-lucide="volume-2"></i> تكرار التفسير ×<span data-repeat-echo>${formatAyahNumber(ayahRepeatValue)}</span></button>
+          <button class="islamic-soft-btn" id="ayahTafsirStop" type="button" disabled><i data-lucide="square"></i> إيقاف</button>
+        </div>
+        <p class="ayah-repeat-status" id="ayahTafsirStatus" role="status" aria-live="polite"></p>
+      </div>
+    `;
+  }
+
+  async function loadAyahTafsir() {
+    const surah = quranSurahData;
+    const ayah = quranSurahData?.ayahs[quranSelectedAyahIndex];
+    const box = ayahPanel.querySelector("#ayahTafsirBox");
+    const select = ayahPanel.querySelector("#ayahTafsirSelect");
+    if (!surah || !ayah || !box) return;
+    const edition = select?.value || tafsirEditions[0].id;
+    const ayahNumber = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : quranSelectedAyahIndex + 1;
+    const requestId = ++tafsirRequestId;
+    ayahPanelTafsir = { surah: surah.number, ayah: ayahNumber, edition, text: "", loading: true };
+    box.innerHTML = `<p class="tafsir-placeholder">جارٍ إحضار التفسير...</p>`;
+    const cacheKey = `${surah.number}:${ayahNumber}:${edition}`;
+    try {
+      let text = quranTafsirCache.get(cacheKey);
+      if (!text) {
+        const data = await fetchQuranData(`${quranApiBase}/ayah/${surah.number}:${ayahNumber}/${encodeURIComponent(edition)}`);
+        text = String(data?.text || "").trim();
+        if (!text) throw new Error("لم يصل نص التفسير.");
+        quranTafsirCache.set(cacheKey, text);
+      }
+      if (requestId !== tafsirRequestId) return;
+      ayahPanelTafsir = { surah: surah.number, ayah: ayahNumber, edition, text, loading: false };
+      const editionMeta = tafsirEditions.find((item) => item.id === edition);
+      box.innerHTML = `<div class="tafsir-heading"><strong>${escapeHtml(editionMeta?.name || "التفسير")}</strong><small>${escapeHtml(editionMeta?.author || "")}</small></div><p class="tafsir-text"></p>`;
+      box.querySelector(".tafsir-text").textContent = text;
     } catch (error) {
-      quranSurahSelect.disabled = false;
-      updateQuranConnectivity();
-      setQuranPlaybackStatus(
-        navigator.onLine ? `تعذّر تحميل قائمة السور: ${error.message}` : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل قائمة السور.",
-        true
-      );
+      if (requestId !== tafsirRequestId) return;
+      ayahPanelTafsir = { surah: surah.number, ayah: ayahNumber, edition, text: "", loading: false };
+      box.innerHTML = `<p class="tafsir-error">${navigator.onLine ? `تعذّر جلب التفسير: ${escapeHtml(error.message || "خطأ غير معروف")}` : "تعذّر جلب التفسير لانقطاع الاتصال بالإنترنت."}</p>`;
     }
   }
 
+  function openAyahPanel(index) {
+    const surah = quranSurahData;
+    const ayah = surah?.ayahs[index];
+    if (!ayah) return;
+    if (quranPlaybackActive && quranPlaybackMode === "ayah") stopQuranPlayback("تم إيقاف تكرار الآية السابقة.");
+    stopTafsirRepeat();
+    quranSelectedAyahIndex = index;
+    updateMushafAyahHighlight();
+    const ayahNumber = Number.isInteger(ayah.numberInSurah) ? ayah.numberInSurah : index + 1;
+    let ayahText = ayah.text || "";
+    if (surah.number !== 1 && ayahNumber === 1) ayahText = stripLeadingBasmala(ayahText);
+    ayahPanel.hidden = false;
+    ayahPanel.dataset.ayahIndex = String(index);
+    ayahPanel.innerHTML = buildAyahPanelMarkup(surah, ayahNumber, ayahText);
+    syncQuranPlaybackUi();
+    if (window.lucide) window.lucide.createIcons();
+    void loadAyahTafsir();
+    if (window.matchMedia("(max-width: 980px)").matches) {
+      ayahPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function closeAyahPanel() {
+    if (!ayahPanel) return;
+    if (quranPlaybackActive && quranPlaybackMode === "ayah") stopQuranPlayback("تم إيقاف تكرار الآية.");
+    stopTafsirRepeat();
+    tafsirRequestId += 1;
+    ayahPanel.hidden = true;
+    ayahPanel.dataset.ayahIndex = "";
+    ayahPanel.replaceChildren();
+    ayahPanelTafsir = { surah: null, ayah: null, edition: null, text: "", loading: false };
+    if (quranSelectedAyahIndex !== -1) {
+      quranSelectedAyahIndex = -1;
+      updateMushafAyahHighlight();
+    }
+  }
+
+  function syncTafsirRepeatUi(active) {
+    const repeatButton = ayahPanel.querySelector("#ayahTafsirRepeat");
+    const stopButton = ayahPanel.querySelector("#ayahTafsirStop");
+    if (repeatButton) repeatButton.disabled = active;
+    if (stopButton) stopButton.disabled = !active;
+  }
+
+  function stopTafsirRepeat(message = "") {
+    const wasActive = tafsirRepeatActive;
+    tafsirRepeatToken += 1;
+    tafsirRepeatActive = false;
+    if (wasActive) stopSpeaking();
+    syncTafsirRepeatUi(false);
+    if (message) setTafsirRepeatStatus(message);
+  }
+
+  function startTafsirRepeat() {
+    const tafsir = ayahPanelTafsir;
+    if (!tafsir.text) {
+      setTafsirRepeatStatus(tafsir.loading ? "انتظر اكتمال تحميل التفسير أولًا." : "تعذّر تشغيل التفسير لعدم توفر نصه.", true);
+      return;
+    }
+    const count = clampRepeatCount(ayahRepeatValue);
+    setAyahRepeatValue(count, true);
+    stopQuranPlayback("");
+    stopTafsirRepeat();
+    const token = ++tafsirRepeatToken;
+    let remaining = count;
+    let current = 1;
+    tafsirRepeatActive = true;
+    syncTafsirRepeatUi(true);
+    const speakOnce = () => {
+      if (token !== tafsirRepeatToken) return;
+      setTafsirRepeatStatus(`جارٍ قراءة التفسير — المرة ${formatAyahNumber(current)} من ${formatAyahNumber(count)}.`);
+      void speakText(tafsir.text, "ar-SA", {
+        onEnd: () => {
+          if (token !== tafsirRepeatToken) return;
+          remaining -= 1;
+          if (remaining > 0) {
+            current += 1;
+            speakOnce();
+            return;
+          }
+          tafsirRepeatActive = false;
+          syncTafsirRepeatUi(false);
+          setTafsirRepeatStatus(`اكتمل تكرار التفسير ${formatAyahNumber(count)} مرة.`);
+        },
+        onError: (message) => {
+          if (token !== tafsirRepeatToken) return;
+          tafsirRepeatActive = false;
+          syncTafsirRepeatUi(false);
+          setTafsirRepeatStatus(message || "تعذّر تشغيل صوت التفسير على هذا الجهاز.", true);
+        }
+      }).catch((error) => {
+        if (token !== tafsirRepeatToken) return;
+        tafsirRepeatActive = false;
+        syncTafsirRepeatUi(false);
+        setTafsirRepeatStatus(error.message || "تعذّر تشغيل صوت التفسير.", true);
+      });
+    };
+    speakOnce();
+  }
+
+  function setAdhkarCategory(categoryId) {
+    adhkarCategory = adhkarCategories.some(({ id }) => id === categoryId) ? categoryId : "all";
+    renderAdhkar();
+  }
+
   function renderAdhkar() {
-    const selectedCategory = religiousView.querySelector("#adhkarCategory").value;
-    const visibleAdhkar = adhkar.filter((item) =>
-      selectedCategory === "all" || item.category === selectedCategory
-    );
+    adhkarCategory = adhkarCategories.some(({ id }) => id === adhkarCategory) ? adhkarCategory : "all";
+    religiousView.querySelectorAll("[data-dhikr-category]").forEach((chip) => {
+      const active = chip.dataset.dhikrCategory === adhkarCategory;
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-pressed", String(active));
+    });
+    const visibleAdhkar = adhkar.filter((item) => adhkarCategory === "all" || item.category === adhkarCategory);
     religiousView.querySelector("#adhkarList").innerHTML = visibleAdhkar.map((item) => {
-      const completed = adhkarCounts.get(item.id) || 0;
-      return `<article class="dhikr-card" data-dhikr-id="${escapeHtml(item.id)}">
-        <div class="dhikr-card-heading"><span>${escapeHtml(item.title)}</span><span>${completed} / ${item.count}</span></div>
+      const completed = Math.min(adhkarCounts.get(item.id) || 0, item.count);
+      const done = completed >= item.count;
+      const percent = Math.min(100, Math.round((completed / item.count) * 100));
+      return `<article class="dhikr-card${done ? " dhikr-card--done" : ""}" data-dhikr-id="${escapeHtml(item.id)}">
+        <div class="dhikr-card-heading">
+          <span class="dhikr-title"><span class="dhikr-ornament" aria-hidden="true">✦</span>${escapeHtml(item.title)}</span>
+          <span class="dhikr-counter${done ? " complete" : ""}">${formatAyahNumber(completed)} / ${formatAyahNumber(item.count)}</span>
+        </div>
         <p class="dhikr-text">${escapeHtml(item.text)}</p>
+        <div class="dhikr-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${item.count}" aria-valuenow="${completed}" aria-label="تقدم الذكر"><span style="width:${percent}%"></span></div>
         <div class="dhikr-card-footer">
           <a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.source)}</a>
           <div class="dhikr-actions">
-            <button class="soft-action" type="button" data-increment-dhikr="${escapeHtml(item.id)}" ${completed >= item.count ? "disabled" : ""}>${completed >= item.count ? "اكتمل" : "تم الذكر"}</button>
+            <button class="islamic-soft-btn dhikr-listen" type="button" data-speak="${escapeHtml(item.text)}" data-language="ar-SA" aria-label="استمع إلى الذكر"><i data-lucide="volume-2"></i> استمع</button>
+            <button class="islamic-primary-btn dhikr-count-btn" type="button" data-increment-dhikr="${escapeHtml(item.id)}" ${done ? "disabled" : ""}>${done ? "اكتمل ✓" : "تم الذكر"}</button>
             <button class="text-action" type="button" data-reset-dhikr="${escapeHtml(item.id)}" ${completed === 0 ? "disabled" : ""}>إعادة</button>
           </div>
         </div>
       </article>`;
     }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function activateReligiousTab(selectedTab) {
+    const tab = selectedTab === "adhkar" ? "adhkar" : "quran";
+    religiousView.querySelectorAll("[data-religious-tab]").forEach((button) => {
+      const selected = button.dataset.religiousTab === tab;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-selected", String(selected));
+    });
+    religiousView.querySelector("#quranPanel").hidden = tab !== "quran";
+    religiousView.querySelector("#adhkarPanel").hidden = tab !== "adhkar";
+    if (tab === "quran") void loadQuranSurahs();
+    else renderAdhkar();
   }
 
   religiousView.querySelectorAll("[data-religious-tab]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const selectedTab = button.dataset.religiousTab;
-      religiousView.querySelectorAll("[data-religious-tab]").forEach((tab) => {
-        const selected = tab === button;
-        tab.classList.toggle("active", selected);
-        tab.setAttribute("aria-selected", String(selected));
-      });
-      religiousView.querySelector("#quranPanel").hidden = selectedTab !== "quran";
-      religiousView.querySelector("#adhkarPanel").hidden = selectedTab !== "adhkar";
-      if (selectedTab === "quran") void loadQuranSurahs();
-      else renderAdhkar();
-    });
+    button.addEventListener("click", () => activateReligiousTab(button.dataset.religiousTab));
   });
-  religiousView.querySelector("#adhkarCategory").addEventListener("change", renderAdhkar);
-  religiousView.querySelector("#quranSurah").addEventListener("change", () => void loadQuranSurah());
-  religiousView.querySelector("#quranReciter").addEventListener("change", () => void loadQuranSurah());
-  religiousView.querySelector("#quranStartAyah").addEventListener("change", () => {
-    const start = Number(quranStartSelect.value);
-    if (Number(quranEndSelect.value) < start) quranEndSelect.value = String(start);
-    updateQuranAyahSelection(start - 1, false);
+  religiousView.querySelector("#adhkarCategoryChips").addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-dhikr-category]");
+    if (chip) setAdhkarCategory(chip.dataset.dhikrCategory);
   });
-  religiousView.querySelector("#quranEndAyah").addEventListener("change", () => {
-    const end = Number(quranEndSelect.value);
-    if (Number(quranStartSelect.value) > end) quranStartSelect.value = String(end);
-    updateQuranAyahSelection(Number(quranStartSelect.value) - 1, false);
-  });
-  religiousView.querySelector("#quranAyahList").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-quran-ayah-index]");
-    if (button) updateQuranAyahSelection(Number(button.dataset.quranAyahIndex));
-  });
-  quranPlayButton.addEventListener("click", startQuranPlayback);
+  quranSurahSelect.addEventListener("change", () => void loadQuranSurah({ resetPage: true }));
+  quranReciterSelect.addEventListener("change", () => void loadQuranSurah({ resetPage: false }));
+  quranPlayButton.addEventListener("click", startPagePlayback);
   quranStopButton.addEventListener("click", () => stopQuranPlayback());
+  religiousView.querySelector("#quranPrevPage").addEventListener("click", () => goToQuranPage(quranCurrentPageIndex - 1));
+  religiousView.querySelector("#quranNextPage").addEventListener("click", () => goToQuranPage(quranCurrentPageIndex + 1));
+  quranPageStrip.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-quran-page-index]");
+    if (chip) goToQuranPage(Number(chip.dataset.quranPageIndex));
+  });
+  quranPagesContainer.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-quran-ayah-index]");
+    if (button) openAyahPanel(Number(button.dataset.quranAyahIndex));
+  });
+  ayahPanel.addEventListener("click", (event) => {
+    if (event.target.closest("#ayahPanelClose")) {
+      closeAyahPanel();
+      return;
+    }
+    const stepButton = event.target.closest("[data-repeat-step]");
+    if (stepButton) {
+      setAyahRepeatValue(ayahRepeatValue + Number(stepButton.dataset.repeatStep));
+      return;
+    }
+    const presetButton = event.target.closest("[data-repeat-preset]");
+    if (presetButton) {
+      setAyahRepeatValue(Number(presetButton.dataset.repeatPreset));
+      return;
+    }
+    if (event.target.closest("#ayahRepeatPlay")) {
+      startAyahRepeat();
+      return;
+    }
+    if (event.target.closest("#ayahRepeatStop")) {
+      stopQuranPlayback("تم إيقاف تكرار الآية.");
+      return;
+    }
+    if (event.target.closest("#ayahTafsirRepeat")) {
+      startTafsirRepeat();
+      return;
+    }
+    if (event.target.closest("#ayahTafsirStop")) {
+      stopTafsirRepeat("تم إيقاف تكرار التفسير.");
+    }
+  });
+  ayahPanel.addEventListener("input", (event) => {
+    if (event.target.id === "ayahRepeatCount") setAyahRepeatValue(event.target.value, false);
+  });
+  ayahPanel.addEventListener("change", (event) => {
+    if (event.target.id === "ayahRepeatCount") setAyahRepeatValue(event.target.value, true);
+    if (event.target.id === "ayahTafsirSelect") {
+      stopTafsirRepeat();
+      void loadAyahTafsir();
+    }
+  });
   quranAudio.addEventListener("ended", () => {
     if (!quranPlaybackActive) return;
     if (quranRepeatIndex < quranRepeatLimit) {
@@ -2788,27 +3276,46 @@ document.addEventListener("DOMContentLoaded", async () => {
       void playCurrentQuranAyah(true);
       return;
     }
-    if (quranCurrentIndex < quranEndIndex) {
-      quranCurrentIndex += 1;
+    if (quranPlayPosition < quranPlayQueue.length - 1) {
+      quranPlayPosition += 1;
       quranRepeatIndex = 1;
-      updateQuranAyahSelection(quranCurrentIndex, false);
+      updateMushafAyahHighlight();
       void playCurrentQuranAyah();
       return;
     }
+    quranPlayToken += 1;
+    const wasAyahMode = quranPlaybackMode === "ayah";
+    const lastAyah = quranSurahData?.ayahs[quranPlayQueue[quranPlayPosition]];
+    const finishedRepeatLimit = quranRepeatLimit;
     quranPlaybackActive = false;
-    quranPlayButton.disabled = false;
-    quranStopButton.disabled = true;
-    setQuranPlaybackStatus("اكتملت تلاوة نطاق الآيات المحدد.");
+    quranPlaybackMode = null;
+    quranPlayQueue = [];
+    quranPlayPosition = 0;
+    syncQuranPlaybackUi();
+    updateMushafAyahHighlight();
+    if (wasAyahMode) {
+      const ayahNumber = lastAyah?.numberInSurah ?? quranSelectedAyahIndex + 1;
+      const doneMessage = `اكتمل تكرار الآية ${formatAyahNumber(ayahNumber)} ${formatAyahNumber(finishedRepeatLimit)} مرة.`;
+      setAyahRepeatStatus(doneMessage);
+      setQuranPlaybackStatus(doneMessage);
+    } else {
+      const page = quranPages[quranCurrentPageIndex];
+      setQuranPlaybackStatus(`اكتملت تلاوة صفحة المصحف ${formatAyahNumber(page?.page ?? 1)} — الوجه ${formatAyahNumber(quranCurrentPageIndex + 1)} من ${formatAyahNumber(quranPages.length)}.`);
+    }
   });
   quranAudio.addEventListener("error", () => {
     if (!quranPlaybackActive) return;
+    quranPlayToken += 1;
+    const wasAyahMode = quranPlaybackMode === "ayah";
     quranPlaybackActive = false;
-    quranPlayButton.disabled = false;
-    quranStopButton.disabled = true;
-    setQuranPlaybackStatus(
-      navigator.onLine ? "تعذّر تحميل ملف التلاوة. تحققي من الاتصال أو اختاري قارئًا آخر." : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل التلاوة.",
-      true
-    );
+    quranPlaybackMode = null;
+    quranPlayQueue = [];
+    quranPlayPosition = 0;
+    syncQuranPlaybackUi();
+    updateMushafAyahHighlight();
+    const message = navigator.onLine ? "تعذّر تحميل ملف التلاوة. تحقّق من الاتصال أو اختر قارئًا آخر." : "لا يوجد اتصال بالإنترنت؛ تعذّر تحميل التلاوة.";
+    setQuranPlaybackStatus(message, true);
+    if (wasAyahMode) setAyahRepeatStatus(message, true);
   });
   religiousView.querySelector("#adhkarList").addEventListener("click", (event) => {
     const incrementButton = event.target.closest("[data-increment-dhikr]");
@@ -2825,6 +3332,129 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("online", updateQuranConnectivity);
   window.addEventListener("offline", updateQuranConnectivity);
   updateQuranConnectivity();
+
+  function renderProphets() {
+    if (!prophetsView) return;
+    const grid = prophetsView.querySelector("#prophetsGrid");
+    const reader = prophetsView.querySelector("#prophetReader");
+    const status = prophetsView.querySelector("#prophetsStatus");
+    if (!grid || !reader || !status) return;
+    activeProphetId = null;
+    reader.hidden = true;
+    reader.replaceChildren();
+    grid.hidden = false;
+    const activeFilter = prophetStoryFilters.find((filter) => filter.id === prophetFilter) || prophetStoryFilters[0];
+    prophetsView.querySelectorAll("[data-prophet-filter]").forEach((chip) => {
+      const active = chip.dataset.prophetFilter === activeFilter.id;
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-pressed", String(active));
+    });
+    const stories = filterProphetStories(activeFilter.id);
+    status.textContent = `${formatAyahNumber(stories.length)} ${stories.length === 1 ? "قصة" : "قصص"} · ${activeFilter.label}`;
+    grid.innerHTML = stories.map((story) => `
+      <article class="prophet-card prophet-card--${story.kind}">
+        <div class="prophet-card-top">
+          <span class="prophet-cover" aria-hidden="true">${story.cover}</span>
+          <div class="prophet-card-heading">
+            <div class="prophet-badges">
+              <span class="prophet-badge prophet-badge--${story.kind}">${escapeHtml(story.kindLabel)}</span>
+              ${story.ululAzm ? `<span class="prophet-badge prophet-badge--azm">من أولي العزم</span>` : ""}
+            </div>
+            <h3>${escapeHtml(story.name)}</h3>
+            <p class="prophet-card-title">${escapeHtml(story.title)}</p>
+          </div>
+        </div>
+        <p class="prophet-summary">${escapeHtml(story.summary)}</p>
+        <p class="prophet-meta"><span>${escapeHtml(story.era)}</span><span>${escapeHtml(story.place)}</span><span>${formatAyahNumber(story.sections.length)} فصول</span></p>
+        <div class="prophet-card-actions">
+          <button class="islamic-primary-btn" type="button" data-prophet-open="${escapeHtml(story.id)}"><i data-lucide="book-open"></i> اقرأ القصة</button>
+          <button class="islamic-soft-btn prophet-listen-btn" type="button" data-speak="${escapeHtml(getProphetStoryText(story))}" data-language="ar-SA" aria-label="استمع إلى قصة ${escapeHtml(story.shortName)}" title="استمع للقصة"><i data-lucide="volume-2"></i> استمع</button>
+        </div>
+      </article>
+    `).join("");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function openProphetStory(storyId, { scroll = true } = {}) {
+    const story = getProphetStoryById(storyId);
+    if (!story || !prophetsView) return;
+    const grid = prophetsView.querySelector("#prophetsGrid");
+    const reader = prophetsView.querySelector("#prophetReader");
+    if (!grid || !reader) return;
+    activeProphetId = story.id;
+    grid.hidden = true;
+    reader.hidden = false;
+    const storyText = getProphetStoryText(story);
+    reader.innerHTML = `
+      <article class="prophet-story">
+        <header class="prophet-story-head">
+          <button class="back-btn prophet-back-btn" type="button" data-prophet-back><i data-lucide="arrow-right"></i> العودة لكل القصص</button>
+          <div class="prophet-story-title">
+            <span class="prophet-cover prophet-cover--lg" aria-hidden="true">${story.cover}</span>
+            <div>
+              <div class="prophet-badges">
+                <span class="prophet-badge prophet-badge--${story.kind}">${escapeHtml(story.kindLabel)}</span>
+                ${story.ululAzm ? `<span class="prophet-badge prophet-badge--azm">من أولي العزم</span>` : ""}
+              </div>
+              <h3>${escapeHtml(story.name)}</h3>
+              <p class="prophet-card-title">${escapeHtml(story.title)}</p>
+              <p class="prophet-meta"><span>${escapeHtml(story.era)}</span><span>${escapeHtml(story.place)}</span><span>${formatAyahNumber(story.sections.length)} فصول</span></p>
+            </div>
+          </div>
+          <div class="prophet-story-actions">
+            <button class="islamic-primary-btn" type="button" data-speak="${escapeHtml(storyText)}" data-language="ar-SA"><i data-lucide="volume-2"></i> استمع للقصة كاملة</button>
+          </div>
+        </header>
+        <div class="prophet-story-layout">
+          <div class="prophet-story-main">
+            <p class="prophet-story-lead">${escapeHtml(story.summary)}</p>
+            ${story.sections.map((section, index) => `
+              <section class="prophet-section">
+                <h4><span class="prophet-section-number">${formatAyahNumber(index + 1)}</span> ${escapeHtml(section.heading)}</h4>
+                <p>${escapeHtml(section.text)}</p>
+              </section>
+            `).join("")}
+          </div>
+          <aside class="prophet-story-aside">
+            <section class="prophet-verse-box">
+              <h4><i data-lucide="book-open"></i> آيات من القصة</h4>
+              ${story.verses.map((verse) => `<blockquote class="prophet-verse"><p>${escapeHtml(verse.text)}</p><cite>${escapeHtml(verse.ref)}</cite></blockquote>`).join("")}
+            </section>
+            <section class="prophet-lessons-box">
+              <h4><i data-lucide="sparkles"></i> دروس وعبر</h4>
+              <ul>${story.lessons.map((lesson) => `<li>${escapeHtml(lesson)}</li>`).join("")}</ul>
+            </section>
+          </aside>
+        </div>
+      </article>
+    `;
+    if (window.lucide) window.lucide.createIcons();
+    if (scroll) reader.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function setProphetFilter(filterId, { render = true } = {}) {
+    prophetFilter = prophetStoryFilters.some((filter) => filter.id === filterId) ? filterId : "all";
+    if (render) renderProphets();
+  }
+
+  prophetsView.addEventListener("click", (event) => {
+    const filterChip = event.target.closest("[data-prophet-filter]");
+    if (filterChip) {
+      setProphetFilter(filterChip.dataset.prophetFilter);
+      return;
+    }
+    const openButton = event.target.closest("[data-prophet-open]");
+    if (openButton) {
+      openProphetStory(openButton.dataset.prophetOpen);
+      return;
+    }
+    const backButton = event.target.closest("[data-prophet-back]");
+    if (backButton) {
+      stopActiveSpeech();
+      renderProphets();
+      prophetsView.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
 
   function formatArabicCount(count, singular, dual, plural, accusative) {
     if (count === 1) return singular;
@@ -3122,6 +3752,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "تعلم الكبار": renderAdultCourses,
     "التأسيس": () => void renderFoundation(),
     "القرآن والأذكار": () => void loadQuranSurahs(),
+    "قصص الأنبياء والرسل": renderProphets,
     "لوحة الإدارة": () => void loadAdminUsers(true),
     "الإعدادات": () => {
       const profile = appStore.getState().profile;
@@ -3138,6 +3769,100 @@ document.addEventListener("DOMContentLoaded", async () => {
       } catch (error) {
         showToast(`تعذّر تحميل القسم: ${error.message}`);
       }
+    });
+  });
+
+  document.querySelectorAll(".nav-group-toggle").forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      const group = toggle.closest(".nav-group");
+      const items = group?.querySelector(".nav-group-items");
+      const nextExpanded = toggle.getAttribute("aria-expanded") === "false";
+      toggle.setAttribute("aria-expanded", String(nextExpanded));
+      group?.classList.toggle("collapsed", !nextExpanded);
+      if (items) items.hidden = !nextExpanded;
+    });
+  });
+
+  let subNavInProgress = false;
+  function clearSubitemActive() {
+    document.querySelectorAll(".nav-subitem.active").forEach((item) => {
+      item.classList.remove("active");
+      item.removeAttribute("aria-current");
+    });
+  }
+  document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+    item.addEventListener("click", () => {
+      if (subNavInProgress) return;
+      clearSubitemActive();
+      const group = item.closest(".nav-group");
+      if (group) {
+        const toggle = group.querySelector(".nav-group-toggle");
+        const items = group.querySelector(".nav-group-items");
+        if (toggle && items && items.hidden) {
+          toggle.setAttribute("aria-expanded", "true");
+          group.classList.remove("collapsed");
+          items.hidden = false;
+        }
+      }
+    });
+  });
+
+  function focusFoundationSection(kind) {
+    const sections = [...foundationView.querySelectorAll(".foundation-section")];
+    const target = sections.find((section) => {
+      const title = section.querySelector("summary")?.textContent || "";
+      return kind === "numbers" ? title.includes("الأعداد") : title.includes("الحروف");
+    }) || sections[0];
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    target.classList.add("search-highlight");
+    window.setTimeout(() => target.classList.remove("search-highlight"), 2200);
+  }
+
+  async function runSubNavAction(subitem) {
+    const view = subitem.dataset.subView;
+    const action = subitem.dataset.subAction || "";
+    const tab = subitem.dataset.subTab || "";
+    const filter = subitem.dataset.subFilter || "";
+    const navItem = [...document.querySelectorAll(".nav-item[data-view]")].find((item) => item.dataset.view === view);
+    if (!navItem) return;
+    subNavInProgress = true;
+    try {
+      navItem.click();
+    } finally {
+      subNavInProgress = false;
+    }
+    clearSubitemActive();
+    subitem.classList.add("active");
+    subitem.setAttribute("aria-current", "page");
+    if (view === "القرآن والأذكار" && tab) {
+      activateReligiousTab(tab);
+    } else if (view === "مكتبة الحكايات" && tab) {
+      talesAudience = tab === "children" ? "children" : "adults";
+      if (talesAudience === "children") talesGenre = "all";
+      renderTales();
+    } else if (view === "التأسيس") {
+      await renderFoundation();
+      focusFoundationSection(action === "foundation-numbers" ? "numbers" : "letters");
+    } else if (view === "تعلم الكبار" && action === "adult-cefr") {
+      const cefrButton = adultsView.querySelector("#adultCefrBtn");
+      if (cefrButton) cefrButton.click();
+    } else if (view === "قصص الأنبياء والرسل" && filter) {
+      setProphetFilter(filter);
+    } else if (view === "القصص" && filter) {
+      const audienceSelect = storiesView.querySelector("#storiesAudience");
+      if (audienceSelect) {
+        audienceSelect.value = filter;
+        audienceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  document.querySelectorAll(".nav-subitem[data-sub-view]").forEach((subitem) => {
+    subitem.addEventListener("click", () => {
+      void runSubNavAction(subitem);
     });
   });
 
@@ -3437,8 +4162,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     test: { label: "الاختبارات", icon: "clipboard-check" },
     story: { label: "القصص", icon: "book-heart" },
     novel: { label: "الروايات", icon: "book-marked" },
-    foundation: { label: "التأسيس: الحروف والأعداد", icon: "languages" },
+    foundation: { label: "التأسيس: الحروف والكلمات والجمل والأعداد", icon: "languages" },
     dhikr: { label: "الأذكار", icon: "sparkles" },
+    prophet: { label: "قصص الأنبياء والرسل", icon: "scroll-text" },
     surah: { label: "سور القرآن", icon: "book-open" }
   };
   const searchGroupLimit = 5;
@@ -3503,8 +4229,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       { title: "التأسيس: الحروف والأعداد", view: "التأسيس", keywords: "الحروف الأعداد" },
       { title: "القصص", view: "القصص", keywords: "قصص" },
       { title: "مكتبة الحكايات", view: "مكتبة الحكايات", keywords: "حكايات روايات للكبار رومانسي درامي مغامرات غموض أطفال" },
-      { title: "القرآن الكريم", view: "القرآن والأذكار", tab: "quran", keywords: "السور التلاوة الآيات" },
-      { title: "الأذكار", view: "القرآن والأذكار", tab: "adhkar", keywords: "ذكر" },
+      { title: "القرآن الكريم", view: "القرآن والأذكار", tab: "quran", keywords: "السور التلاوة الآيات المصحف أوجه تفسير تكرار" },
+      { title: "الأذكار", view: "القرآن والأذكار", tab: "adhkar", keywords: "ذكر حصن المسلم" },
+      { title: "قصص الأنبياء والرسل", view: "قصص الأنبياء والرسل", keywords: "أنبياء رسل أولو العزم آدم نوح هود صالح إبراهيم يوسف أيوب موسى يونس سليمان عيسى محمد" },
       { title: "الخلفيات", view: "الخلفيات", keywords: "المظهر الثيم" },
       { title: "الإعدادات", view: "الإعدادات", keywords: "الملف الشخصي الحساب كلمة المرور" }
     ];
@@ -3592,6 +4319,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         snippet: buildSearchSnippet(item.text, 110),
         keywords: [item.text, item.source, "ذكر أذكار"].filter(Boolean).join(" "),
         id: item.id, category: item.category
+      });
+    }
+
+    for (const story of prophetStories) {
+      entries.push({
+        type: "prophet", group: "prophet",
+        title: `قصة ${story.name}`,
+        subtitle: `قصص الأنبياء والرسل · ${story.kindLabel}${story.ululAzm ? " من أولي العزم" : ""} · ${story.era} · ${story.place}`,
+        snippet: buildSearchSnippet(story.summary, 110),
+        keywords: [
+          story.name, story.shortName, story.title, story.kindLabel, story.era, story.place,
+          story.ululAzm ? "أولو العزم" : "", getProphetStoryText(story), "قصة قصص نبي رسول أنبياء رسل"
+        ].filter(Boolean).join(" "),
+        id: story.id
       });
     }
 
@@ -3787,26 +4528,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     searchActiveIndex = -1;
   }
 
-  function activateReligiousTab(selectedTab) {
-    religiousView.querySelectorAll("[data-religious-tab]").forEach((tab) => {
-      const selected = tab.dataset.religiousTab === selectedTab;
-      tab.classList.toggle("active", selected);
-      tab.setAttribute("aria-selected", String(selected));
-    });
-    religiousView.querySelector("#quranPanel").hidden = selectedTab !== "quran";
-    religiousView.querySelector("#adhkarPanel").hidden = selectedTab !== "adhkar";
-  }
-
   function openDhikrResult(result) {
     showView("القرآن والأذكار", "القرآن والأذكار");
     activateReligiousTab("adhkar");
-    religiousView.querySelector("#adhkarCategory").value = result.category;
-    renderAdhkar();
+    setAdhkarCategory(result.category);
     const card = religiousView.querySelector(`[data-dhikr-id="${CSS.escape(result.id)}"]`);
     if (!card) return;
     card.scrollIntoView({ behavior: "smooth", block: "center" });
     card.classList.add("search-highlight");
     setTimeout(() => card.classList.remove("search-highlight"), 2200);
+  }
+
+  function openProphetResult(storyId) {
+    showView("قصص الأنبياء والرسل", "قصص الأنبياء والرسل");
+    prophetFilter = "all";
+    renderProphets();
+    openProphetStory(storyId);
   }
 
   async function openSurahResult(surahNumber) {
@@ -3858,8 +4595,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (result.tab) {
           showView(result.view, result.view);
           activateReligiousTab(result.tab);
-          if (result.tab === "quran") void loadQuranSurahs();
-          else renderAdhkar();
+          if (result.tab === "adhkar") setAdhkarCategory("all");
         } else {
           document.querySelector(`.nav-item[data-view="${result.view}"]`)?.click();
         }
@@ -3878,6 +4614,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         openDhikrResult(result);
       } else if (result.type === "surah") {
         void openSurahResult(result.number);
+      } else if (result.type === "prophet") {
+        openProphetResult(result.id);
       } else if (result.type === "foundation") {
         void openFoundationResult(result);
       }

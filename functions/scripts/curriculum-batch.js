@@ -57,15 +57,15 @@ function validateFoundationWordGroups(foundation, context, letters) {
   foundation.letters.forEach((letter, letterIndex) => {
     const examples = foundation.wordGroups[letter.letter];
     const letterContext = `${context}، الحرف ${letterIndex + 1}`;
-    assert(Array.isArray(examples) && examples.length >= 2,
-      `${letterContext}: أضيفي كلمتين على الأقل.`);
+    assert(Array.isArray(examples) && examples.length >= 3,
+      `${letterContext}: أضيفي ثلاث كلمات على الأقل.`);
     examples.forEach((example, exampleIndex) => {
       const exampleContext = `${letterContext}، الكلمة ${exampleIndex + 1}`;
       ["word", "meaning", "pronunciation"].forEach((field) =>
         requireText(example[field], field, exampleContext)
       );
-      assert(Array.isArray(example.sentences) && example.sentences.length >= 2,
-        `${exampleContext}: أضيفي جملتين على الأقل.`);
+      assert(Array.isArray(example.sentences) && example.sentences.length >= 3,
+        `${exampleContext}: أضيفي ثلاث جمل على الأقل.`);
       example.sentences.forEach((sentence, sentenceIndex) => {
         const sentenceContext = `${exampleContext}، الجملة ${sentenceIndex + 1}`;
         if (typeof sentence === "string") {

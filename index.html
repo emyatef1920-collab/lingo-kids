@@ -89,12 +89,70 @@
       <button class="nav-item" data-view="الاختبارات"><i data-lucide="clipboard-check"></i><span>الاختبارات</span></button>
       <button class="nav-item" data-view="الجدول"><i data-lucide="calendar-days"></i><span>الجدول</span></button>
       <button class="nav-item" data-view="الرسائل"><i data-lucide="messages-square"></i><span>الرسائل</span></button>
-      <button class="nav-item" data-view="تعلم الأطفال"><i data-lucide="toy-brick"></i><span>تعلم الأطفال</span></button>
-      <button class="nav-item" data-view="تعلم الكبار"><i data-lucide="graduation-cap"></i><span>تعلم الكبار</span></button>
-      <button class="nav-item" data-view="التأسيس"><i data-lucide="languages"></i><span>التأسيس</span></button>
-      <button class="nav-item" data-view="القصص"><i data-lucide="book-heart"></i><span>القصص</span></button>
-      <button class="nav-item" data-view="مكتبة الحكايات"><i data-lucide="sparkles"></i><span>مكتبة الحكايات</span></button>
-      <button class="nav-item" data-view="القرآن والأذكار"><i data-lucide="book-heart"></i><span>القرآن والأذكار</span></button>
+
+      <div class="nav-group" data-nav-group="learning">
+        <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="navGroupLearning">
+          <span class="nav-group-icon"><i data-lucide="graduation-cap"></i></span><span class="nav-group-label">التعلّم</span><i data-lucide="chevron-down" class="nav-group-chevron"></i>
+        </button>
+        <div class="nav-group-items" id="navGroupLearning">
+          <button class="nav-item" data-view="التأسيس"><i data-lucide="languages"></i><span>التأسيس</span></button>
+          <div class="nav-subitems" aria-label="خيارات التأسيس">
+            <button class="nav-subitem" type="button" data-sub-view="التأسيس" data-sub-action="foundation-letters">الحروف والكلمات والجمل</button>
+            <button class="nav-subitem" type="button" data-sub-view="التأسيس" data-sub-action="foundation-numbers">الأعداد والجمل</button>
+          </div>
+          <button class="nav-item" data-view="تعلم الأطفال"><i data-lucide="toy-brick"></i><span>تعلم الأطفال</span></button>
+          <div class="nav-subitems" aria-label="خيارات تعلم الأطفال">
+            <button class="nav-subitem" type="button" data-sub-view="تعلم الأطفال" data-sub-action="kids-lessons">الدروس والأنشطة</button>
+            <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="children">روايات الأطفال</button>
+          </div>
+          <button class="nav-item" data-view="تعلم الكبار"><i data-lucide="graduation-cap"></i><span>تعلم الكبار</span></button>
+          <div class="nav-subitems" aria-label="خيارات تعلم الكبار">
+            <button class="nav-subitem" type="button" data-sub-view="تعلم الكبار" data-sub-action="adult-levels">المستويات التعليمية</button>
+            <button class="nav-subitem" type="button" data-sub-view="تعلم الكبار" data-sub-action="adult-cefr">خارطة المستويات A1–C2</button>
+            <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="adults">روايات الكبار</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-group" data-nav-group="religion">
+        <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="navGroupReligion">
+          <span class="nav-group-icon"><i data-lucide="moon-star"></i></span><span class="nav-group-label">ديني</span><i data-lucide="chevron-down" class="nav-group-chevron"></i>
+        </button>
+        <div class="nav-group-items" id="navGroupReligion">
+          <button class="nav-item" data-view="القرآن والأذكار"><i data-lucide="book-open"></i><span>القرآن والأذكار</span></button>
+          <div class="nav-subitems" aria-label="خيارات القرآن والأذكار">
+            <button class="nav-subitem" type="button" data-sub-view="القرآن والأذكار" data-sub-tab="quran">القرآن الكريم — أوجه المصحف</button>
+            <button class="nav-subitem" type="button" data-sub-view="القرآن والأذكار" data-sub-tab="adhkar">الأذكار اليومية</button>
+          </div>
+          <button class="nav-item" data-view="قصص الأنبياء والرسل"><i data-lucide="scroll-text"></i><span>قصص الأنبياء والرسل</span></button>
+          <div class="nav-subitems" aria-label="خيارات قصص الأنبياء والرسل">
+            <button class="nav-subitem" type="button" data-sub-view="قصص الأنبياء والرسل" data-sub-filter="all">كل قصص الأنبياء والرسل</button>
+            <button class="nav-subitem" type="button" data-sub-view="قصص الأنبياء والرسل" data-sub-filter="prophets">قصص الأنبياء</button>
+            <button class="nav-subitem" type="button" data-sub-view="قصص الأنبياء والرسل" data-sub-filter="messengers">قصص الرسل</button>
+            <button class="nav-subitem" type="button" data-sub-view="قصص الأنبياء والرسل" data-sub-filter="ululazm">أولو العزم</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-group" data-nav-group="tales">
+        <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="navGroupTales">
+          <span class="nav-group-icon"><i data-lucide="book-heart"></i></span><span class="nav-group-label">القصص والحكايات</span><i data-lucide="chevron-down" class="nav-group-chevron"></i>
+        </button>
+        <div class="nav-group-items" id="navGroupTales">
+          <button class="nav-item" data-view="القصص"><i data-lucide="book-heart"></i><span>القصص</span></button>
+          <div class="nav-subitems" aria-label="خيارات القصص">
+            <button class="nav-subitem" type="button" data-sub-view="القصص" data-sub-filter="children">قصص الأطفال</button>
+            <button class="nav-subitem" type="button" data-sub-view="القصص" data-sub-filter="adults">قصص الكبار</button>
+            <button class="nav-subitem" type="button" data-sub-view="المكتبة">كل القصص والروايات</button>
+          </div>
+          <button class="nav-item" data-view="مكتبة الحكايات"><i data-lucide="sparkles"></i><span>مكتبة الحكايات</span></button>
+          <div class="nav-subitems" aria-label="خيارات مكتبة الحكايات">
+            <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="adults">حكايات الكبار</button>
+            <button class="nav-subitem" type="button" data-sub-view="مكتبة الحكايات" data-sub-tab="children">حكايات الأطفال</button>
+          </div>
+        </div>
+      </div>
+
       <button class="nav-item" data-view="لوحة الإدارة" id="adminNavItem" hidden><i data-lucide="shield"></i><span>لوحة الإدارة</span></button>
     </nav>
 

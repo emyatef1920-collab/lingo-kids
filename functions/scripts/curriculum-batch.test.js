@@ -61,8 +61,8 @@ test("validates complete letter, word, sentence, and number data for all four fo
     assert.equal(foundation.numbers.length, 11);
     foundation.letters.forEach((letter) => {
       const words = foundation.wordGroups[letter.letter];
-      assert.ok(words.length >= 2, `${foundation.languageId} ${letter.letter} must have two words`);
-      words.forEach((word) => assert.ok(word.sentences.length >= 2));
+      assert.ok(words.length >= 3, `${foundation.languageId} ${letter.letter} must have at least three words`);
+      words.forEach((word) => assert.ok(word.sentences.length >= 3, `${foundation.languageId} ${word.word} must have at least three sentences`));
     });
   });
 });
@@ -73,10 +73,16 @@ test("rejects a foundation missing one letter's group of examples", () => {
   assert.throws(() => validateBatch(incompleteBatch), /مجموعة كلمات لكل حرف/);
 });
 
-test("rejects a word with fewer than two example sentences", () => {
+test("rejects a word with fewer than three example sentences", () => {
   const incompleteBatch = JSON.parse(JSON.stringify(foundationBatch));
   incompleteBatch.foundations[1].wordGroups.A[0].sentences.pop();
-  assert.throws(() => validateBatch(incompleteBatch), /جملتين على الأقل/);
+  assert.throws(() => validateBatch(incompleteBatch), /ثلاث جمل على الأقل/);
+});
+
+test("rejects a letter with fewer than three example words", () => {
+  const incompleteBatch = JSON.parse(JSON.stringify(foundationBatch));
+  incompleteBatch.foundations[1].wordGroups.A.pop();
+  assert.throws(() => validateBatch(incompleteBatch), /ثلاث كلمات على الأقل/);
 });
 
 test("validates the complete 20-page original story and its four aligned language editions", () => {
