@@ -111,6 +111,136 @@ export const DEFAULT_RAMADAN_EPISODES = Object.freeze([
     hidden: false,
     updatedAt: "2026-02-20T00:00:00.000Z",
     updatedBy: "إدارة نبض"
+  }),
+  Object.freeze({
+    id: "ramadan-fanoos-karam",
+    title: "فانوس الكرم",
+    age: "6–10 سنوات",
+    duration: "2 دقيقة",
+    youtubeId: "",
+    youtubeUrl: "",
+    scenes: Object.freeze([
+      Object.freeze({
+        visual: "غروب رمضان والفوانيس منوّرة في الشارع، وطفل يجهّز طبق تمر وعصير ليشاركه مع الجيران.",
+        dialogue: "النهاردة أول يوم هشارك فطوري مع الجيران."
+      }),
+      Object.freeze({
+        visual: "الطفل يقدّم طبق تمر وعصير للجيران بابتسامة على باب بيتهم.",
+        dialogue: "الكرم مش بكثرة الحاجة، الكرم بالنية الطيبة."
+      })
+    ]),
+    quiz: Object.freeze({
+      prompt: "إيه أكتر حاجة بتفرح الجيران وقت الإفطار؟",
+      choices: Object.freeze(["المشاركة والكرم", "كثرة الكلام", "اللعب حتى الفجر"]),
+      answerIndex: 0
+    }),
+    hidden: false,
+    updatedAt: "2026-02-20T00:00:00.000Z",
+    updatedBy: "إدارة نبض"
+  }),
+  Object.freeze({
+    id: "ramadan-sabr-madfa",
+    title: "سرّ الصبر على المدفع",
+    age: "5–9 سنوات",
+    duration: "2 دقيقة",
+    youtubeId: "",
+    youtubeUrl: "",
+    scenes: Object.freeze([
+      Object.freeze({
+        visual: "ساعة الحائط تقترب من المغرب، وطفلة تجلس بجوار النافذة تنتظر الأذان.",
+        dialogue: "الصبر بيخلّي لحظة الإفطار أحلى وأجمل."
+      }),
+      Object.freeze({
+        visual: "الأسرة مجتمعة حول مائدة الإفطار، والطفلة ترفع يديها معهم بالدعاء.",
+        dialogue: "الحمد لله الذي أطعمنا وسقانا."
+      })
+    ]),
+    quiz: Object.freeze({
+      prompt: "بنقول إيه لما نبدأ الإفطار؟",
+      choices: Object.freeze(["الحمد لله الذي أطعمنا وسقانا", "نلعب قبل الأكل", "ننسى الدعاء"]),
+      answerIndex: 0
+    }),
+    hidden: false,
+    updatedAt: "2026-02-20T00:00:00.000Z",
+    updatedBy: "إدارة نبض"
+  }),
+  Object.freeze({
+    id: "ramadan-laylat-qadr",
+    title: "ليلة القدر ونجمة الأمل",
+    age: "7–12 سنة",
+    duration: "2 دقيقة",
+    youtubeId: "",
+    youtubeUrl: "",
+    scenes: Object.freeze([
+      Object.freeze({
+        visual: "سماء صافية ونجوم مضيئة، وأخ وأخته يتأمّلان السماء من الشرفة.",
+        dialogue: "أجمل هدية نطلبها في الدعاء هي الخير والسلام."
+      }),
+      Object.freeze({
+        visual: "الأخ والأخت يكتبان أمنية طيبة في دفتر صغير تحت ضوء خفيف.",
+        dialogue: "الدعاء مع العمل الصالح بيصنع فرق."
+      })
+    ]),
+    quiz: Object.freeze({
+      prompt: "إيه أكتر عادة حلوة ممكن نعملها في العشر الأواخر؟",
+      choices: Object.freeze(["الدعاء والعمل الصالح", "السهر بلا فائدة", "ترك قراءة القرآن"]),
+      answerIndex: 0
+    }),
+    hidden: false,
+    updatedAt: "2026-02-20T00:00:00.000Z",
+    updatedBy: "إدارة نبض"
+  }),
+  Object.freeze({
+    id: "ramadan-eid-hakeeba",
+    title: "حقيبة العيد الصغيرة",
+    age: "6–11 سنة",
+    duration: "2 دقيقة",
+    youtubeId: "",
+    youtubeUrl: "",
+    scenes: Object.freeze([
+      Object.freeze({
+        visual: "أطفال يرتّبون حقيبة صغيرة فيها كتب وقصص وألعاب نظيفة قبل العيد.",
+        dialogue: "فرحة العيد بتكبر لما نشاركها مع غيرنا."
+      }),
+      Object.freeze({
+        visual: "الأطفال يسلّمون الحقيبة للصغار بابتسامة وفرح.",
+        dialogue: "كل عام وأنتم بخير."
+      })
+    ]),
+    quiz: Object.freeze({
+      prompt: "ليه بنفرح لما نهدي غيرنا في العيد؟",
+      choices: Object.freeze(["لأن الفرحة تكبر لما نشاركها", "لأننا نريد هدايا أكثر", "لأن العيد يطول"]),
+      answerIndex: 0
+    }),
+    hidden: false,
+    updatedAt: "2026-02-20T00:00:00.000Z",
+    updatedBy: "إدارة نبض"
+  }),
+  Object.freeze({
+    id: "ramadan-hasanat-daftar",
+    title: "دفتر حسنات رمضان",
+    age: "6–12 سنة",
+    duration: "2 دقيقة",
+    youtubeId: "",
+    youtubeUrl: "",
+    scenes: Object.freeze([
+      Object.freeze({
+        visual: "دفتر مفتوح مرسوم على صفحته شمس وفانوس، وطفل يكتب خطوة صغيرة لليوم.",
+        dialogue: "خطوة صغيرة كل يوم أحسن من خطوة كبيرة مرة واحدة."
+      }),
+      Object.freeze({
+        visual: "الطفل يغلق الدفتر برضا وهو يبتسم بعد أن دوّن حسناته.",
+        dialogue: "بكرا نكمل بنفس الحماس."
+      })
+    ]),
+    quiz: Object.freeze({
+      prompt: "إيه خطوة صغيرة هتلتزم بيها النهاردة؟",
+      choices: Object.freeze(["كلمة طيبة ومساعدة في البيت", "تأجيل الحسنات لبكرة", "انتظار الآخرين"]),
+      answerIndex: 0
+    }),
+    hidden: false,
+    updatedAt: "2026-02-20T00:00:00.000Z",
+    updatedBy: "إدارة نبض"
   })
 ]);
 
