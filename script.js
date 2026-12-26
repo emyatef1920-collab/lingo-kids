@@ -820,6 +820,103 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="catalog-list" id="blockedUsersList"></div>
     </section>
   `);
+  const PACKAGES_WHATSAPP_MESSAGE = "مرحبًا فريق نبض، أرغب في تفعيل «الباقة المميزة» (فتح الأرشيف الكامل ومراجعة الأخطاء الموسّعة).";
+  const PACKAGES_WHATSAPP_CONTACTS = Object.freeze([
+    Object.freeze({ display: "01141754681", international: "201141754681" }),
+    Object.freeze({ display: "01011998109", international: "201011998109" })
+  ]);
+  const packagesWhatsAppActions = PACKAGES_WHATSAPP_CONTACTS.map(({ display, international }) => {
+    const waHref = `https://wa.me/${international}?text=${encodeURIComponent(PACKAGES_WHATSAPP_MESSAGE)}`;
+    return `
+      <a class="plan-wa-btn" href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer"
+        data-whatsapp-package="premium" data-whatsapp-phone="${international}"
+        aria-label="تفعيل الباقة المميزة عبر واتساب على الرقم ${display} — يفتح في نافذة جديدة">
+        <span class="plan-wa-icon" aria-hidden="true"><i data-lucide="message-circle"></i></span>
+        <span class="plan-wa-copy">
+          <small>اضغط للتفعيل عبر واتساب</small>
+          <strong class="plan-wa-number" dir="ltr">${display}</strong>
+        </span>
+        <i data-lucide="chevron-left" class="plan-wa-chevron" aria-hidden="true"></i>
+      </a>
+    `;
+  }).join("");
+  const packagesView = addView("الباقات والاشتراكات", "learning-view dynamic-view packages-view", `
+    <div class="learning-heading">
+      <div>
+        <span class="view-kicker">خطط الاشتراك في نبض</span>
+        <h2>الباقات والاشتراكات</h2>
+        <p>اختر الباقة التي تناسبك: ابدأ مجانًا بخطوة تعلّم يومية، أو فعّل الباقة المميزة لفتح الأرشيف الكامل ومراجعة الأخطاء بعمق. التفعيل يتم بالتنسيق المباشر عبر واتساب، ولا توجد بوابة دفع إلكترونية داخل الموقع.</p>
+      </div>
+      <div class="adult-mascot" aria-hidden="true">👑</div>
+    </div>
+    <p class="packages-notice" role="note">
+      <i data-lucide="shield" aria-hidden="true"></i>
+      <span><strong>تنبيه:</strong> لا تتم أي عملية دفع داخل نبض حاليًا؛ أزرار واتساب تفتح محادثة برسالة جاهزة، ثم ينسّق فريق نبض معك التفعيل يدويًا.</span>
+    </p>
+    <div class="packages-grid">
+      <article class="plan-card plan-card-free" data-plan="free" aria-labelledby="planFreeTitle">
+        <header class="plan-card-head">
+          <span class="plan-icon" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+          <span class="plan-badge is-free">مجاني</span>
+        </header>
+        <div class="plan-card-title">
+          <h3 id="planFreeTitle">الباقة المجانية</h3>
+          <p>بداية مناسبة لتجربة نبض والالتزام بخطوة تعلّم كل يوم.</p>
+        </div>
+        <p class="plan-price"><strong>مجانًا</strong><span>متاحة للجميع دون تفعيل</span></p>
+        <ul class="plan-features" aria-label="مزايا الباقة المجانية">
+          <li><i data-lucide="check" aria-hidden="true"></i><span><strong>تمرين اليوم</strong> اليومي وتتبّع سلسلة الـ Streak.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>الدروس و<strong>الاختبارات الأساسية</strong> في مسارات الأطفال والكبار.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>حفظ الأخطاء الأساسية في <strong>«مراجعة أخطائي»</strong>.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>استكشاف المكتبة والقصص المتاحة في نبض.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>متابعة تقدمك ونتائج اختباراتك من لوحة الرئيسية.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>إضافة مواعيد الدراسة والمراجعة إلى جدولك.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>القرآن والأذكار وقصص الأنبياء والرسل ضمن المحتوى المتاح.</span></li>
+        </ul>
+        <p class="plan-free-tip">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <span><strong>هل تريد الأرشيف الكامل؟</strong> راجع مزايا الباقة المميزة وأرقام واتساب للترقية في أي وقت.</span>
+        </p>
+        <button class="plan-action plan-action-free" type="button" data-go-view="الرئيسية">
+          <i data-lucide="play" aria-hidden="true"></i>
+          <span>ابدأ مجانًا الآن</span>
+        </button>
+      </article>
+      <article class="plan-card plan-card-premium" data-plan="premium" aria-labelledby="planPremiumTitle">
+        <header class="plan-card-head">
+          <span class="plan-icon" aria-hidden="true"><i data-lucide="crown"></i></span>
+          <span class="plan-badge is-premium">مميز</span>
+        </header>
+        <div class="plan-card-title">
+          <h3 id="planPremiumTitle">الباقة المميزة</h3>
+          <p>تجربة أكثر اكتمالًا تفتح لك الأرشيف الكامل وتوسّع مراجعة الأخطاء.</p>
+        </div>
+        <p class="plan-price"><strong>اشتراك مميز</strong><span>التسعير والتفعيل عبر واتساب</span></p>
+        <ul class="plan-features" aria-label="مزايا الباقة المميزة">
+          <li class="is-highlight"><i data-lucide="archive" aria-hidden="true"></i><span><strong>فتح الأرشيف الكامل:</strong> كل القراءات والقصص والروايات المنشورة في نبض دون حدود.</span></li>
+          <li class="is-highlight"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span><strong>مراجعة الأخطاء الموسّعة:</strong> راجع أخطاءك من تمرين اليوم والاختبارات بعمق، وأعد المحاولة حتى الإتقان.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>جميع مسارات الأطفال والكبار ومستويات A1–C2.</span></li>
+          <li><i data-lucide="check" aria-hidden="true"></i><span>أولوية في المزايا الجديدة ودعم مباشر عبر واتساب.</span></li>
+        </ul>
+        <div class="plan-activate">
+          <p class="plan-activate-label"><i data-lucide="message-circle" aria-hidden="true"></i> تفعيل مباشر عبر واتساب</p>
+          <div class="plan-wa-actions" role="group" aria-label="أرقام تفعيل الباقة المميزة عبر واتساب">
+            ${packagesWhatsAppActions}
+          </div>
+          <p class="plan-activate-note">اضغط على الرقم المناسب لفتح واتساب برسالة تفعيل جاهزة. لا يوجد دفع إلكتروني داخل الموقع.</p>
+        </div>
+      </article>
+    </div>
+    <section class="packages-steps" aria-labelledby="packagesStepsTitle">
+      <h3 id="packagesStepsTitle">كيف يتم التفعيل؟</h3>
+      <ol class="packages-steps-list">
+        <li><span class="packages-step-num" aria-hidden="true">1</span><div><strong>اختر رقم واتساب</strong><p>اضغط على أحد الرقمين أعلاه لفتح محادثة مباشرة مع فريق نبض.</p></div></li>
+        <li><span class="packages-step-num" aria-hidden="true">2</span><div><strong>أرسل رسالة التفعيل الجاهزة</strong><p>ستظهر الرسالة مكتوبة مسبقًا؛ أرسلها ونسّق تفاصيل الاشتراك والتسعير.</p></div></li>
+        <li><span class="packages-step-num" aria-hidden="true">3</span><div><strong>ابدأ بمزايا الباقة المميزة</strong><p>بعد تأكيد التفعيل يدويًا تُفتح لك مزايا الأرشيف الكامل ومراجعة الأخطاء الموسّعة.</p></div></li>
+      </ol>
+      <p class="packages-steps-note"><i data-lucide="lock" aria-hidden="true"></i> التفعيل يدوي عبر واتساب فقط، ولا تُجمع أي بيانات دفع داخل الموقع.</p>
+    </section>
+  `);
   const settingsView = addView("الإعدادات", "learning-view dynamic-view", `
     <div class="learning-heading"><div><span class="view-kicker">إدارة الحساب</span><h2>الإعدادات</h2>
     <p>حدّث ملفك الشخصي وكلمة المرور وإعدادات المظهر.</p></div><div class="adult-mascot" aria-hidden="true">⚙️</div></div>
